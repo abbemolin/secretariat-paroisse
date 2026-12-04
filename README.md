@@ -42,11 +42,15 @@ Les utilisateurs (curé, vicaire, secrétaire) ont leur **propre compte dans l'a
   Génère l'**extrait de baptême B14** et le **B6 – entrée en catéchuménat** (formulaires reproduits, sur papier blanc),
   et l'extrait du registre des sépultures. Le n° d'acte est saisi à la main.
 - **Documents** : Drive du secrétariat (Dossiers, Modèles, Partage) + vue **« À ranger »** pour reclasser le reste du Drive.
-- **Partitions de la messe** (tuile Liturgie, ouverte à toute l'équipe) : n'importe quelle messe du missel de 1962, cherchée par son nom ou par sa date ;
+- **Partitions** (tuile Liturgie, ouverte à toute l'équipe), onglet **Messe** : n'importe quelle messe du missel de 1962, cherchée par son nom ou par sa date ;
   livret composé selon les règles de la paroisse (Kyriale selon la classe et le temps, Credo III, *Ite missa est*, préface
   en partition seule — toutes les préfaces du Missel de 1962 et des usages locaux, 3 tons —, oraisons latines traduites, antienne mariale du temps), pièces à cocher, choix entre deux mélodies
   (retenu pour la messe), taille des oraisons, **aperçu A4**, **PDF**, rangement dans le Drive (`Partage/Livrets`) et
   **envoi** à un groupe de contacts. Partitions et textes : données publiques de l'AppMesse (`data/livret/`).
+  Onglet **Vêpres** : les Vêpres du soir d'un jour (calendrier propre, premières Vêpres la veille des fêtes), notées par
+  l'AppMesse (`data/breviaire/…/Vespera-gregorien.json`) : antiennes, psaumes sur leur ton (entièrement notés, ou ton noté
+  puis texte pointé), capitule, hymne, verset, Magnificat, oraison, conclusion, traductions. Antienne sans partition dans
+  l'office : retrouvée dans GregoBase par son texte. Même aperçu, PDF, Drive et envoi.
 - **Notifications** : dans l'appli (cloche) et **sur le téléphone** (à activer dans Mon compte).
 - **Réglages** : paroisse, signatures, réponses types, journal de toutes les actions.
 - Rôles : **Administrateur** (tout), **Curé / prêtre** (courrier, agenda, dossiers, documents), **Secrétaire** (idem + réglages).

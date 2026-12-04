@@ -5,8 +5,8 @@ import { chargerExsurge } from '../liturgie/exsurge.js'
 const PT = 25.4 / 72
 export const LARG_SVG = 720
 const ROUGE = [179, 18, 43], VIOLET = [91, 42, 110], GRIS = [95, 90, 100], NOIR = [20, 20, 24]
-const POLICES = [['ebg-r.ttf', 'EBGaramond', 'normal', 'EB Garamond Livret', 'normal'], ['ebg-i.ttf', 'EBGaramond', 'italic', 'EB Garamond Livret', 'italic'],
-  ['cinzel.ttf', 'Cinzel', 'normal', 'Cinzel Livret', 'normal']]
+const POLICES = [['ebg-r.ttf', 'EBGaramond', 'normal', 'EB Garamond Livret', 'normal', '400'], ['ebg-i.ttf', 'EBGaramond', 'italic', 'EB Garamond Livret', 'italic', '400'],
+  ['ebg-b.ttf', 'EBGaramond', 'bold', 'EB Garamond Livret', 'normal', '700'], ['cinzel.ttf', 'Cinzel', 'normal', 'Cinzel Livret', 'normal', '400']]
 export const SERIF = "'EB Garamond Livret', 'EB Garamond', 'Cormorant Garamond', Georgia, serif"
 export const TITRE = "'Cinzel Livret', Cinzel, 'Cormorant Garamond', serif"
 
@@ -16,9 +16,9 @@ export function chargerPolices() {
   if (!polices) {
     polices = (async () => {
       const b64 = {}
-      for (const [f, , , famille, style] of POLICES) {
+      for (const [f, , , famille, style, weight] of POLICES) {
         const buf = await (await fetch(`./livret/${f}`)).arrayBuffer()
-        try { const ff = new FontFace(famille, buf.slice(0), { style }); await ff.load(); document.fonts.add(ff) } catch { /* police système */ }
+        try { const ff = new FontFace(famille, buf.slice(0), { style, weight }); await ff.load(); document.fonts.add(ff) } catch { /* police système */ }
         let s = ''; const u = new Uint8Array(buf)
         for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000))
         b64[f] = btoa(s)
@@ -118,6 +118,31 @@ async function nouveauDoc() {
   return doc
 }
 
+/** Texte enrichi (gras, italique) → lignes de segments placés { s, st, x } (x en mm depuis le début de ligne). */
+function envelopper(doc, runs, size, largeur) {
+  const mots = []
+  let cur = []
+  for (const r of runs) {
+    for (const pt of String(r.s).split(/(\s+)/)) {
+      if (/^\s+$/.test(pt)) { if (cur.length) mots.push(cur); cur = [] } else if (pt) cur.push({ s: pt, st: r.st })
+    }
+  }
+  if (cur.length) mots.push(cur)
+  const larg = (seg) => { doc.setFont('EBGaramond', seg.st); doc.setFontSize(size); return doc.getTextWidth(seg.s) }
+  doc.setFont('EBGaramond', 'normal'); doc.setFontSize(size)
+  const esp = doc.getTextWidth(' ')
+  const lignes = []
+  let ligne = [], x = 0
+  for (const m of mots) {
+    const w = m.reduce((a, sg) => a + larg(sg), 0)
+    if (ligne.length && x + esp + w > largeur) { lignes.push(ligne); ligne = []; x = 0 }
+    if (ligne.length) x += esp
+    for (const sg of m) { ligne.push({ ...sg, x }); x += larg(sg) }
+  }
+  if (ligne.length) lignes.push(ligne)
+  return lignes
+}
+
 /**
  * Mise en page commune à l'aperçu et au PDF.
  * entete : { titre, sousTitre } ; blocs : [{ titre, latin, couleur ('rouge'|'noir'), ref, partition: {svg,w,h} | null, texte, trad }]
@@ -145,11 +170,15 @@ export function mettreEnPage(doc, entete, blocs, o) {
     const tTr = b.texte ? Math.max(9.5, tLa - 2) : 9.5, ilTr = tTr * PT * 1.22
     police('EBGaramond', 'italic', tTr)
     const lignesTr = o.traductions && b.trad ? doc.splitTextToSize(b.trad, LW - 4) : []
+    // versets de psaume en texte pointé (après le ton noté)
+    const tV = o.tailleOraisons, ilV = tV * PT * 1.28, RETRAIT = 6
+    const versets = (b.versets || []).map((v) => ({ num: v.num, lignes: envelopper(doc, v.runs, tV, LW - RETRAIT) }))
+    const hVersets = versets.reduce((a, v) => a + v.lignes.length * ilV + 0.9, versets.length ? 1.5 : 0)
     const hTete = 7 + (b.ref ? 6.5 : 0)
     const hTexte = lignesLa.length ? lignesLa.length * ilLa + 1.5 : 0
     const hTr = lignesTr.length ? lignesTr.length * ilTr + 3 : 0
     const nouvellePage = () => { ops = []; pages.push(ops); y = HAUT }
-    const total = hTete + hScore + hTexte + hTr + 6
+    const total = hTete + hScore + hVersets + hTexte + hTr + 6
     const premiere = b.partition ? (bornes(b.partition, 0, 1)[1]) * ech : 0
     if (y + total > BAS && y > HAUT + 1 && (total <= BAS - HAUT || y + hTete + premiere > BAS)) nouvellePage()
     txt(b.titre, L, y + 5, 'Cinzel', 'normal', 14, b.couleur === 'noir' ? NOIR : ROUGE)
@@ -172,6 +201,16 @@ export function mettreEnPage(doc, entete, blocs, o) {
         y += (y1 - y0) * ech
         a = k
         if (a < n) nouvellePage()
+      }
+    }
+    if (versets.length) {
+      y += 1.5
+      for (const v of versets) {
+        const h = v.lignes.length * ilV
+        if (y + h > BAS) nouvellePage()
+        if (v.num) txt(v.num, L + RETRAIT - 1.5, y + tV * PT * 0.95, 'EBGaramond', 'normal', tV * 0.72, GRIS, 'right')
+        v.lignes.forEach((lg, j) => lg.forEach((sg) => txt(sg.s, L + RETRAIT + sg.x, y + tV * PT * 0.95 + j * ilV, 'EBGaramond', sg.st, tV, sg.st === 'bold' ? NOIR : NOIR)))
+        y += h + 0.9
       }
     }
     if (lignesTr.length && y + hTr > BAS) nouvellePage()
@@ -199,7 +238,7 @@ export async function versPdf(doc, pages, progres = () => {}) {
     for (const o of pages[n]) {
       if (o.t === 'text') {
         doc.setFont(o.f, o.st); doc.setFontSize(o.size); doc.setTextColor(...o.c)
-        doc.text(o.s, o.x, o.y, o.a === 'center' ? { align: 'center' } : undefined)
+        doc.text(o.s, o.x, o.y, o.a === 'center' || o.a === 'right' ? { align: o.a } : undefined)
       } else if (o.t === 'line') {
         doc.setDrawColor(...o.c); doc.setLineWidth(o.lw); doc.line(o.x1, o.y1, o.x2, o.y2)
       } else {
@@ -218,7 +257,7 @@ export function versApercu(pages) {
   return pages.map((ops) => '<svg viewBox="0 0 210 297" xmlns="http://www.w3.org/2000/svg" style="display:block;width:100%;height:100%">' + ops.map((o) => {
     if (o.t === 'text') {
       const fam = o.f === 'Cinzel' ? TITRE : SERIF
-      return `<text x="${o.x}" y="${o.y}" font-family="${esc(fam)}" font-weight="${o.f === 'Cinzel' ? 600 : 400}" font-style="${o.st}" font-size="${(o.size * PT).toFixed(3)}" fill="${rgb(o.c)}"${o.a === 'center' ? ' text-anchor="middle"' : ''}>${esc(o.s)}</text>`
+      return `<text x="${o.x}" y="${o.y}" font-family="${esc(fam)}" font-weight="${o.f === 'Cinzel' ? 600 : o.st === 'bold' ? 700 : 400}" font-style="${o.st === 'italic' ? 'italic' : 'normal'}" font-size="${(o.size * PT).toFixed(3)}" fill="${rgb(o.c)}"${o.a === 'center' ? ' text-anchor="middle"' : o.a === 'right' ? ' text-anchor="end"' : ''}>${esc(o.s)}</text>`
     }
     if (o.t === 'line') return `<line x1="${o.x1}" y1="${o.y1}" x2="${o.x2}" y2="${o.y2}" stroke="${rgb(o.c)}" stroke-width="${o.lw}"/>`
     const inner = o.p.svg.innerHTML.replace(/font-family:EBGaramond;/g, `font-family:${SERIF.replace(/"/g, "'")};`)
