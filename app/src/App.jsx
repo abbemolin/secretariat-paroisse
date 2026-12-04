@@ -503,7 +503,8 @@ function Cadre() {
 
         <nav className="fixed bottom-0 left-0 right-0 z-40 flex border-t border-nuit-100 bg-white safe-bottom lg:hidden">
           {bas.map((x) => <LienMenu key={x.to} {...x} mobile />)}
-          {NOM_TUILE[tuile]
+          {/* dans une tuile, « Plus » quand des pages n'ont pas de place en bas (Partitions, Calendrier propre) ; l'Accueil reste en haut */}
+          {NOM_TUILE[tuile] && !aplatir(menu).some((m) => !m.bas)
             ? <NavLink to="/" className="flex flex-1 flex-col items-center gap-0.5 py-2 text-xs text-nuit-600/80"><Home className="h-5 w-5" />Accueil</NavLink>
             : <button onClick={() => setPlus(true)} className="flex flex-1 flex-col items-center gap-0.5 py-2 text-xs text-nuit-600/80"><MoreHorizontal className="h-5 w-5" />Plus</button>}
         </nav>
