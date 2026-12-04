@@ -439,7 +439,12 @@ const PieceVepres = memo(function PieceVepres({ livret: l, p, majPiece }) {
         {p.type === 'gabc' && sp === undefined && <span className="text-sm italic text-nuit-600/60">Gravure…</span>}
         {p.type === 'gabc' && sp === null && <p className="text-sm text-red-700">Partition indisponible.</p>}
         {strophes
-          ? strophes.map((st, k) => <div key={k} className={k ? 'mt-3' : ''}><Score source={st} />{trad(k === strophes.length - 1 ? tr.slice(k).join('\n\n') : tr[k], true)}</div>)
+          ? strophes.map((st, k) => {
+            const t = k === strophes.length - 1 ? tr.slice(k).join('\n\n') : tr[k]
+            return l.traductions && t
+              ? <div key={k} className={`grid grid-cols-[64%_1fr] items-start gap-4 ${k ? 'mt-2' : ''}`}><Score source={st} /><p className="mt-1 whitespace-pre-line italic leading-snug text-nuit-600" style={{ fontFamily: SERIF, fontSize: `${(Math.max(8, l.tailleOraisons - 1) * 1.45).toFixed(1)}px` }}>{t}</p></div>
+              : <div key={k} className={k ? 'mt-3' : ''}><Score source={st} /></div>
+          })
           : sp?.source && <Score source={sp.source} />}
         {cols
           ? <Colonnes cols={cols} traductions={l.traductions} taille={l.tailleOraisons} />

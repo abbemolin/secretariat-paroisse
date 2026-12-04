@@ -99,8 +99,9 @@ export async function blocs(l, biblio, progres = () => {}, k = 1) {
         const dernier = k === sp.strophes.length - 1
         const trad = dernier ? tr.slice(k).join('\n\n') : tr[k] || ''
         // l'hymne n'est jamais réduite ; traduction en vers, en retrait, sous chaque strophe
-        out.push({ titre: k ? '' : titrePiece(l, p), latin: k ? '' : p.latin, couleur: 'rouge', ref: k ? '' : refPiece(l, p, sp), suite: k > 0 && !(l.traductions && trad),
-          partition: await svgPourPdfBase(sp.strophes[k]), trad, tradVers: true })
+        const cote = !!(l.traductions && trad)   // traduction à droite de la strophe : portée gravée plus étroite, même taille
+        out.push({ titre: k ? '' : titrePiece(l, p), latin: k ? '' : p.latin, couleur: 'rouge', ref: k ? '' : refPiece(l, p, sp), suite: k > 0 && !cote,
+          partition: await svgPourPdfBase(sp.strophes[k], cote ? Math.round(LARG_SVG * 0.64) : LARG_SVG), trad, tradVers: true, tradCote: cote })
       }
       continue
     }
