@@ -6,7 +6,7 @@ import { telechargerBlob } from '../pdf.js'
 import { Chargement, EnTete, Erreur, Modale, dateCourte, useConfirmer, useNotif } from '../ui.jsx'
 import { bibliotheque, chercherMesses, indexChants, indexMesses, lireMesse, messesDuJour, plat } from '../livret/donnees.js'
 import { CREDOS, KYRIALES, MARIALES, MENTIONS_MARIA, NOMS_KYRIALE, NOMS_PREFACE, PREFACES_MISSEL, PREFACES_PROPRES, PIECES_AJOUT, PREFACES_QUO_MAGIS, TONS_PREFACE, composer, pieceAjoutee, sousTitre, tonDisponible } from '../livret/regles.js'
-import { TRAD_MARIALES, apercu, nomFichier, pdf, refPiece, sourcePiece, titrePiece } from '../livret/livret.js'
+import { PAGES_MAX_VEPRES, TRAD_MARIALES, apercu, nomFichier, pdf, refPiece, sourcePiece, titrePiece } from '../livret/livret.js'
 import { SERIF, TITRE, chargerPolices, dessiner } from '../livret/rendu.js'
 import { colonnesVepres, composerVepres, versetsTexte } from '../livret/vepres.js'
 
@@ -234,7 +234,11 @@ function Editeur({ livret: l, setLivret, biblio, setChoix, fermer }) {
     try { const r = await pdf(l, biblio, setEtat); setEtat(''); await f(r) }
     catch (e) { setEtat(''); notifier(e.message, 'erreur') } finally { setOccupe(false) }
   }
-  const telecharger = () => avecPdf(({ blob, pages }) => { telechargerBlob(blob, nomFichier(l)); notifier(`PDF prêt (${pages} page${pages > 1 ? 's' : ''})`) })
+  const trop = (n) => `Le livret fait ${n} pages A4, même réduit : décochez quelques pièces pour tenir en ${PAGES_MAX_VEPRES} pages.`
+  const telecharger = () => avecPdf(({ blob, pages, depasse }) => {
+    telechargerBlob(blob, nomFichier(l))
+    notifier(depasse ? trop(pages) : `PDF prêt (${pages} page${pages > 1 ? 's' : ''})`, depasse ? 'erreur' : undefined)
+  })
   const drive = () => avecPdf(async ({ base64 }) => {
     const r = await api('livret.drive', { base64, nom: nomFichier(l), livretId: l.id || '' })
     notifier('PDF rangé dans Documents › Partage › Livrets')
@@ -242,7 +246,7 @@ function Editeur({ livret: l, setLivret, biblio, setChoix, fermer }) {
   })
   const voir = async () => {
     setOccupe(true)
-    try { setVue(await apercu(l, biblio, setEtat)) } catch (e) { notifier(e.message, 'erreur') } finally { setEtat(''); setOccupe(false) }
+    try { const v = await apercu(l, biblio, setEtat); setVue(v); if (v.depasse) notifier(trop(v.length), 'erreur') } catch (e) { notifier(e.message, 'erreur') } finally { setEtat(''); setOccupe(false) }
   }
   const choisir = async (p, id) => {
     majPiece(p.cle, { gabc: id, valide: true, aChoisir: false })
