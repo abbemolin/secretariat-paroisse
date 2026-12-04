@@ -139,7 +139,7 @@ async function nouveauDoc() {
 }
 
 /** Texte enrichi (gras, italique) → lignes de segments placés { s, st, x } (x en mm depuis le début de ligne). */
-function envelopper(doc, runs, size, largeur) {
+function envelopper(doc, runs, size, largeur, justifier = false) {
   const mots = []
   let cur = []
   for (const r of runs) {
@@ -151,16 +151,22 @@ function envelopper(doc, runs, size, largeur) {
   const larg = (seg) => { doc.setFont('EBGaramond', seg.st); doc.setFontSize(size); return doc.getTextWidth(seg.s) }
   doc.setFont('EBGaramond', 'normal'); doc.setFontSize(size)
   const esp = doc.getTextWidth(' ')
+  // lignes de mots (chaque mot : segments placés), puis justification : l'espace restant réparti entre les mots
   const lignes = []
   let ligne = [], x = 0
   for (const m of mots) {
     const w = m.reduce((a, sg) => a + larg(sg), 0)
-    if (ligne.length && x + esp + w > largeur) { lignes.push(ligne); ligne = []; x = 0 }
+    if (ligne.length && x + esp + w > largeur) { lignes.push({ mots: ligne, w: x }); ligne = []; x = 0 }
     if (ligne.length) x += esp
-    for (const sg of m) { ligne.push({ ...sg, x }); x += larg(sg) }
+    const mot = []
+    for (const sg of m) { mot.push({ ...sg, x }); x += larg(sg) }
+    ligne.push(mot)
   }
-  if (ligne.length) lignes.push(ligne)
-  return lignes
+  if (ligne.length) lignes.push({ mots: ligne, w: x, derniere: true })
+  return lignes.map((lg) => {
+    const ecart = justifier && !lg.derniere && lg.mots.length > 1 ? (largeur - lg.w) / (lg.mots.length - 1) : 0
+    return lg.mots.flatMap((mot, i) => mot.map((sg) => ({ ...sg, x: sg.x + i * ecart })))
+  })
 }
 
 /**
@@ -202,8 +208,8 @@ export function mettreEnPage(doc, entete, blocs, o) {
     const NUM = (b.colonnes || []).some((c) => c.num) ? 5 : 0, GAP = 6
     const wLa = deuxCol ? (LW - GAP) * 0.53 : LW, xFr = L + wLa + GAP, wFr = LW - wLa - GAP
     const rangs = (b.colonnes || []).map((c) => {
-      const la = envelopper(doc, c.la, tV, wLa - NUM)
-      const fr = deuxCol && c.fr ? envelopper(doc, [{ s: c.fr, st: 'italic' }], tF, wFr) : []
+      const la = envelopper(doc, c.la, tV, wLa - NUM, !!o.justifier)
+      const fr = deuxCol && c.fr ? envelopper(doc, [{ s: c.fr, st: 'italic' }], tF, wFr, !!o.justifier) : []
       return { num: c.num, la, fr, h: Math.max(la.length * ilV, fr.length * ilF) }
     })
     const hVersets = rangs.reduce((a, r) => a + r.h + 1.1, rangs.length ? 1.5 : 0)
