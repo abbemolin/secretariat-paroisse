@@ -79,7 +79,13 @@ export async function blocs(l, biblio, progres = () => {}, k = 1) {
     progres(`Gravure : ${titrePiece(l, p)} (${i + 1}/${actifs.length})`)
     if (l.genre === 'vepres' && (p.psaume || p.sansNotes)) {
       const sp = p.type === 'gabc' ? await sourcePiece(l, p, biblio) : null
-      out.push({ titre: p.sansTitre ? '' : p.titre, latin: p.latin, couleur: 'rouge', ref: p.ref, partition: sp ? await svgPourPdf(sp.source) : null, colonnes: colonnesVepres(p, sp?.versets) })
+      // ton du psaume : s'il déborde de peu sur une 2e ligne, on le grave un peu plus serré pour qu'il tienne sur une seule
+      let part = sp ? await svgPourPdf(sp.source) : null
+      if (part && part.lignes.length === 2) {
+        const serre = await svgPourPdfBase(sp.source, Math.round(LARG_SVG * 1.18 / k))
+        if (serre.lignes.length === 1) part = serre
+      }
+      out.push({ titre: p.sansTitre ? '' : p.titre, latin: p.latin, couleur: 'rouge', ref: p.ref, partition: part, colonnes: colonnesVepres(p, sp?.versets) })
       continue
     }
     if (p.hymne && p.type === 'texte') {   // hymne sans partition : chaque strophe latine suivie de sa traduction
