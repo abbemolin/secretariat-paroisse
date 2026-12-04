@@ -51,8 +51,8 @@ Les utilisateurs (curé, vicaire, secrétaire) ont leur **propre compte dans l'a
   l'AppMesse (`data/breviaire/…/Vespera-gregorien.json`) : antiennes notées, psaumes et Magnificat (ton noté sur le 1er
   verset, puis texte pointé latin | français en deux colonnes), hymne notée strophe par strophe avec sa traduction,
   capitule et oraison (le texte seul) en latin | français, verset et *Benedicamus Domino* notés (sans
-  *Domine exaudi*, *Fidelium animæ* ni mémoires ; *Deus in adjutorium* en texte, sans titre), sans aucun trait ; hymne jamais
-  réduite, traduction en vers à droite de chaque strophe ; les traductions suivent la taille des textes. PDF de
+  *Domine exaudi*, *Fidelium animæ* ni mémoires ; *Deus in adjutorium* en texte, sans titre), sans aucun trait ; toutes les portées à la même taille ;
+  traduction de l'hymne en vers à droite de chaque strophe ; les traductions suivent la taille des textes. PDF de
   8 pages A4 au plus (marges de 8 mm, puis espacements, portées et textes réduits peu à peu si besoin). Antienne sans partition dans
   l'office : retrouvée dans GregoBase par son texte. Même aperçu, PDF, Drive et envoi.
 - **Notifications** : dans l'appli (cloche) et **sur le téléphone** (à activer dans Mon compte).
