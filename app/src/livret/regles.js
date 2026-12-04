@@ -14,10 +14,12 @@ export const TONS_PREFACE = { solemnis: 'Ton solennel', ferialis: 'Ton férial',
 export const NOMS_PREFACE = { Communis: 'commune', Nat: 'de la Nativité', Epi: 'de l’Épiphanie', Quad: 'du Carême', Quad5: 'de la Sainte Croix',
   Pasch: 'pascale', Asc: 'de l’Ascension', Cord: 'du Sacré-Cœur', Regis: 'du Christ-Roi', Spiritu: 'du Saint-Esprit', Pent: 'du Saint-Esprit',
   Trinitate: 'de la Sainte Trinité', Maria: 'de la Sainte Vierge', Joseph: 'de saint Joseph', Apostolis: 'des Apôtres', Defunctorum: 'des défunts',
-  Sacramento: 'du Saint-Sacrement', Dedicatio: 'de la Dédicace', Sanctis: 'de tous les saints', Baptista: 'de saint Jean-Baptiste' }
-/** Menu des préfaces : celles du Missel romain de 1962, puis les usages locaux présents dans GregoBase. */
+  Sacramento: 'du Saint-Sacrement', Dedicatio: 'de la Dédicace', Sanctis: 'de tous les saints et des patrons', Baptista: 'de saint Jean-Baptiste',
+  Angelis: 'des Anges', Martyribus: 'des Martyrs', Nuptiis: 'du Mariage', Adv: 'de l’Avent' }
+/** Menu des préfaces : Missel romain de 1962, préfaces ajoutées par le décret Quo magis (2020), préfaces propres. */
 export const PREFACES_MISSEL = ['Communis', 'Nat', 'Epi', 'Quad', 'Quad5', 'Pasch', 'Asc', 'Cord', 'Regis', 'Spiritu', 'Trinitate', 'Maria', 'Joseph', 'Apostolis', 'Defunctorum']
-export const PREFACES_LOCALES = ['Sacramento', 'Dedicatio', 'Sanctis', 'Baptista']
+export const PREFACES_QUO_MAGIS = ['Angelis', 'Baptista', 'Martyribus', 'Sacramento', 'Dedicatio', 'Sanctis', 'Nuptiis']
+export const PREFACES_PROPRES = ['Adv']
 /** Mentions de la préface de la Sainte Vierge (« Et te in … »). */
 export const MENTIONS_MARIA = ['Veneratióne', 'Conceptióne immaculáta', 'Nativitáte', 'Annuntiatióne', 'Visitatióne', 'Purificatióne',
   'Assumptióne', 'Festivitáte', 'Transfixióne', 'Præsentatióne', 'Commemoratióne', 'Apparitióne']

@@ -5,7 +5,7 @@ import { api } from '../api.js'
 import { telechargerBlob } from '../pdf.js'
 import { Chargement, EnTete, Erreur, Modale, dateCourte, useConfirmer, useNotif } from '../ui.jsx'
 import { bibliotheque, chercherMesses, indexChants, indexMesses, lireMesse, messesDuJour, plat } from '../livret/donnees.js'
-import { CREDOS, KYRIALES, MARIALES, MENTIONS_MARIA, NOMS_KYRIALE, NOMS_PREFACE, PREFACES_LOCALES, PREFACES_MISSEL, TONS_PREFACE, composer, sousTitre, tonDisponible } from '../livret/regles.js'
+import { CREDOS, KYRIALES, MARIALES, MENTIONS_MARIA, NOMS_KYRIALE, NOMS_PREFACE, PREFACES_MISSEL, PREFACES_PROPRES, PREFACES_QUO_MAGIS, TONS_PREFACE, composer, sousTitre, tonDisponible } from '../livret/regles.js'
 import { TRAD_MARIALES, apercu, nomFichier, pdf, refPiece, sourcePiece, titrePiece } from '../livret/livret.js'
 import { SERIF, TITRE, chargerPolices, dessiner } from '../livret/rendu.js'
 
@@ -215,7 +215,8 @@ function Editeur({ livret: l, setLivret, biblio, setChoix, fermer }) {
             maj({ preface: { ...l.preface, cle, ton: tonDisponible(biblio, cle, l.preface.ton) ? l.preface.ton : 'solemnis', mention: cle === 'Maria' ? l.preface.mention || 'Veneratióne' : l.preface.mention } })
           }}>
             <optgroup label="Missel romain de 1962">{PREFACES_MISSEL.map((k) => <option key={k} value={k}>{NOMS_PREFACE[k].replace(/^./, (c) => c.toUpperCase())}</option>)}</optgroup>
-            <optgroup label="Usages locaux">{PREFACES_LOCALES.map((k) => <option key={k} value={k}>{NOMS_PREFACE[k].replace(/^./, (c) => c.toUpperCase())}</option>)}</optgroup>
+            <optgroup label="Décret Quo magis (2020)">{PREFACES_QUO_MAGIS.filter((k) => biblio.prefaces?.[k]?.solemnis).map((k) => <option key={k} value={k}>{NOMS_PREFACE[k].replace(/^./, (c) => c.toUpperCase())}</option>)}</optgroup>
+            <optgroup label="Préfaces propres">{PREFACES_PROPRES.filter((k) => biblio.prefaces?.[k]?.solemnis).map((k) => <option key={k} value={k}>{NOMS_PREFACE[k].replace(/^./, (c) => c.toUpperCase())}</option>)}</optgroup>
           </select>
         </Reglage>
         <Reglage etiquette="Ton de la préface">
