@@ -43,7 +43,27 @@ export async function dessiner(boite, source, largeur) {
   if (lettrine && tete) score.annotation = new exsurge.Annotation(ctxt, tete)
   await new Promise((fin) => score.performLayoutAsync(ctxt, () =>
     score.layoutChantLines(ctxt, largeur || boite.clientWidth || 700, () => { boite.innerHTML = score.createSvg(ctxt); fin() })))
-  return boite.querySelector('svg')
+  const svg = boite.querySelector('svg')
+  raccourcirDernierePortee(svg)
+  return svg
+}
+
+/** La dernière ligne s'arrête à la double barre : la portée ne court plus, vide, jusqu'au bord. */
+function raccourcirDernierePortee(svg) {
+  const lignes = svg ? svg.querySelectorAll('g.chantLine') : []
+  const g = lignes[lignes.length - 1]
+  if (!g) return
+  let fin = 0
+  for (const el of g.querySelectorAll(':scope > g.ChantNotationElement')) {
+    const tx = +((el.getAttribute('transform') || '').match(/translate\(([-\d.]+)/) || [])[1] || 0
+    let bb = null
+    try { bb = el.getBBox() } catch { /* hors du document */ }
+    if (bb) fin = Math.max(fin, tx + bb.x + bb.width)
+  }
+  if (!fin) return
+  g.querySelectorAll(':scope > line.staffLine').forEach((l) => {
+    if (+l.getAttribute('x2') > fin + 2) l.setAttribute('x2', String(Math.ceil(fin + 1)))
+  })
 }
 
 /** Partition gravée à 720 px et préparée pour svg2pdf (glyphes recopiés, couleurs explicites, viewBox). */
