@@ -1,11 +1,11 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { ArrowLeft, CalendarDays, Check, Download, Eye, FileMusic, FolderUp, Loader2, Minus, Plus, Save, Search, Send, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowUp, CalendarDays, Check, Download, Eye, FileMusic, FolderUp, Loader2, Minus, Plus, Save, Search, Send, Trash2 } from 'lucide-react'
 import { api } from '../api.js'
 import { telechargerBlob } from '../pdf.js'
 import { Chargement, EnTete, Erreur, Modale, dateCourte, useConfirmer, useNotif } from '../ui.jsx'
 import { bibliotheque, chercherMesses, indexChants, indexMesses, lireMesse, messesDuJour, plat } from '../livret/donnees.js'
-import { CREDOS, KYRIALES, MARIALES, MENTIONS_MARIA, NOMS_KYRIALE, NOMS_PREFACE, PREFACES_MISSEL, PREFACES_PROPRES, PREFACES_QUO_MAGIS, TONS_PREFACE, composer, sousTitre, tonDisponible } from '../livret/regles.js'
+import { CREDOS, KYRIALES, MARIALES, MENTIONS_MARIA, NOMS_KYRIALE, NOMS_PREFACE, PREFACES_MISSEL, PREFACES_PROPRES, PIECES_AJOUT, PREFACES_QUO_MAGIS, TONS_PREFACE, composer, pieceAjoutee, sousTitre, tonDisponible } from '../livret/regles.js'
 import { TRAD_MARIALES, apercu, nomFichier, pdf, refPiece, sourcePiece, titrePiece } from '../livret/livret.js'
 import { SERIF, TITRE, chargerPolices, dessiner } from '../livret/rendu.js'
 
@@ -156,9 +156,27 @@ function Editeur({ livret: l, setLivret, biblio, setChoix, fermer }) {
   const [vue, setVue] = useState(null)       // aperçu : tableau de SVG
   const [envoi, setEnvoi] = useState(false)
   const [autre, setAutre] = useState(null)   // pièce dont on cherche une autre partition
+  const [ajout, setAjout] = useState(false)
   const maj = (f) => setLivret((x) => ({ ...x, ...(typeof f === 'function' ? f(x) : f) }))
   const majPiece = (cle, f) => setLivret((x) => ({ ...x, pieces: x.pieces.map((p) => (p.cle === cle ? { ...p, ...f } : p)) }))
   const nbActifs = l.pieces.filter((p) => p.actif).length
+  const deplacer = useCallback((cle, d) => setLivret((x) => {
+    const i = x.pieces.findIndex((p) => p.cle === cle), j = i + d
+    if (i < 0 || j < 0 || j >= x.pieces.length) return x
+    const pieces = [...x.pieces]; [pieces[i], pieces[j]] = [pieces[j], pieces[i]]
+    return { ...x, pieces }
+  }), [setLivret])
+  const retirer = useCallback((cle) => setLivret((x) => ({ ...x, pieces: x.pieces.filter((p) => p.cle !== cle) })), [setLivret])
+  const ajouter = (piece, apres) => {
+    setLivret((x) => {
+      const pieces = [...x.pieces]
+      const i = apres === '' ? 0 : pieces.findIndex((p) => p.cle === apres) + 1
+      pieces.splice(i > 0 || apres === '' ? i : pieces.length, 0, piece)
+      return { ...x, pieces }
+    })
+    setAjout(false)
+    notifier(`${piece.titre} ajouté au livret`)
+  }
 
   const enregistrer = async () => {
     setOccupe(true)
@@ -262,12 +280,16 @@ function Editeur({ livret: l, setLivret, biblio, setChoix, fermer }) {
 
       {/* Pièces */}
       <div className="space-y-3">
-        {l.pieces.map((p) => <Piece key={p.cle} livret={l} p={p} biblio={biblio} majPiece={majPiece} choisir={choisir} autre={() => setAutre(p)} />)}
+        {l.pieces.map((p) => <Piece key={p.cle} livret={l} p={p} biblio={biblio} majPiece={majPiece} choisir={choisir} autre={() => setAutre(p)} deplacer={deplacer} retirer={retirer} />)}
+      </div>
+      <div className="mt-3 flex justify-center">
+        <button className="btn-clair" onClick={() => setAjout(true)}><Plus className="h-4 w-4" />Ajouter une pièce</button>
       </div>
       <p className="mt-4 text-center text-xs text-nuit-600/70">Partitions : GregoBase (Graduale Romanum 1961, Liber Usualis, Missel 1962) gravées avec Exsurge. Textes : Divinum Officium. Traductions indicatives.</p>
 
       {vue && <Apercu pages={vue} onFermer={() => setVue(null)} telecharger={telecharger} occupe={occupe} />}
       {envoi && <Envoi livret={l} biblio={biblio} onFermer={() => setEnvoi(false)} />}
+      {ajout && <AjoutPiece livret={l} biblio={biblio} onFermer={() => setAjout(false)} ajouter={ajouter} />}
       {autre && <AutrePartition piece={autre} onFermer={() => setAutre(null)} choisir={(id) => { choisir(autre, id); setAutre(null) }} />}
     </div>
   )
@@ -277,7 +299,7 @@ function Reglage({ etiquette, children }) {
   return <div className="min-w-0"><span className="etiquette">{etiquette}</span>{children}</div>
 }
 
-const Piece = memo(function Piece({ livret: l, p, biblio, majPiece, choisir, autre }) {
+const Piece = memo(function Piece({ livret: l, p, biblio, majPiece, choisir, autre, deplacer, retirer }) {
   const titre = titrePiece(l, p)
   const rouge = p.type !== 'ordinaire'
   const cands = p.candidats || []
@@ -286,7 +308,14 @@ const Piece = memo(function Piece({ livret: l, p, biblio, majPiece, choisir, aut
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h2 className={`text-xl font-semibold ${rouge ? 'text-[#b3122b]' : 'text-nuit'}`} style={{ fontFamily: TITRE }}>{titre}</h2>
         {(p.mariale ? 'ton simple' : p.latin) && <span className="italic text-nuit-600/80" style={{ fontFamily: SERIF }}>{p.mariale ? 'ton simple' : p.latin}</span>}
-        <label className="ml-auto flex min-h-[36px] items-center gap-1.5 text-sm text-nuit-600"><input type="checkbox" checked={p.actif} onChange={(e) => majPiece(p.cle, { actif: e.target.checked })} />Dans le livret</label>
+        <div className="ml-auto flex items-center gap-1">
+          {p.supprimable && (<>
+            <button className="btn-icone" onClick={() => deplacer(p.cle, -1)} aria-label="Monter" title="Monter"><ArrowUp className="h-4 w-4" /></button>
+            <button className="btn-icone" onClick={() => deplacer(p.cle, 1)} aria-label="Descendre" title="Descendre"><ArrowDown className="h-4 w-4" /></button>
+            <button className="btn-icone" onClick={() => retirer(p.cle)} aria-label="Retirer du livret" title="Retirer du livret"><Trash2 className="h-4 w-4" /></button>
+          </>)}
+          <label className="flex min-h-[36px] items-center gap-1.5 text-sm text-nuit-600"><input type="checkbox" checked={p.actif} onChange={(e) => majPiece(p.cle, { actif: e.target.checked })} />Dans le livret</label>
+        </div>
       </div>
       {p.aChoisir && p.actif && <p className="mt-1 rounded bg-or-50 px-2 py-1 text-xs text-nuit">Deux mélodies possibles pour ce texte : vérifiez et choisissez ci-dessous.</p>}
       {cands.length > 0 && p.actif && (
@@ -376,9 +405,57 @@ function Apercu({ pages, onFermer, telecharger, occupe }) {
 }
 
 function AutrePartition({ piece, onFermer, choisir }) {
+  return (
+    <Modale titre="Choisir une autre partition" onFermer={onFermer} large>
+      <RechercheGB qInitial={String(piece.texteLa || '').split(/\s+/).slice(0, 2).join(' ')} partieInitiale={PARTIE_GB[piece.partie] || ''} choisir={(c) => choisir(c.id)} />
+    </Modale>
+  )
+}
+
+const ANNOTATIONS = { an: 'Ant.', hy: 'Hymn.', se: 'Seq.', in: 'Intr.', gr: 'Grad.', tr: 'Tract.', of: 'Off.', co: 'Comm.' }
+
+/** Ajouter une pièce : chants courants (motets, hymnes, antiennes) ou n'importe quelle partition GregoBase. */
+function AjoutPiece({ livret: l, biblio, onFermer, ajouter }) {
+  const defaut = ['Communio', 'Postcommunio', 'Ite'].map((c) => l.pieces.find((p) => p.cle === c)).find(Boolean)
+  const [apres, setApres] = useState(defaut?.cle || l.pieces[l.pieces.length - 1]?.cle || '')
+  const [cherche, setCherche] = useState(false)
+  const autres = biblio.autres || {}
+  return (
+    <Modale titre="Ajouter une pièce" onFermer={onFermer} large>
+      <label className="mb-3 block text-sm"><span className="etiquette">Placer</span>
+        <select className="champ" value={apres} onChange={(e) => setApres(e.target.value)}>
+          <option value="">Au début du livret</option>
+          {l.pieces.map((p) => <option key={p.cle} value={p.cle}>Après : {titrePiece(l, p)}</option>)}
+        </select>
+      </label>
+      <div className="mb-3 flex gap-2 text-sm">
+        <button className={cherche ? 'btn-clair' : 'btn-principal'} onClick={() => setCherche(false)}>Chants courants</button>
+        <button className={cherche ? 'btn-principal' : 'btn-clair'} onClick={() => setCherche(true)}><Search className="h-4 w-4" />Chercher une partition</button>
+      </div>
+      {cherche
+        ? <RechercheGB qInitial="" partieInitiale="" choisir={(c) => ajouter(pieceAjoutee(c.id, c.i.replace(/\s*\(.*\)\s*$/, ''), ANNOTATIONS[c.p] || ''), apres)} />
+        : (
+          <div className="space-y-3">
+            {PIECES_AJOUT.map(([rubrique, liste]) => (
+              <div key={rubrique}>
+                <h3 className="etiquette">{rubrique}</h3>
+                <div className="flex flex-wrap gap-2">
+                  {liste.filter(([k]) => autres[k]).map(([k, titre, annot]) => (
+                    <button key={k} className="btn-clair px-3 py-1.5 text-sm" onClick={() => ajouter(pieceAjoutee(autres[k], titre, annot), apres)}>{titre}</button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+    </Modale>
+  )
+}
+
+function RechercheGB({ qInitial, partieInitiale, choisir }) {
   const [chants, setChants] = useState(null)
-  const [q, setQ] = useState(String(piece.texteLa || '').split(/\s+/).slice(0, 2).join(' '))
-  const [partie, setPartie] = useState(PARTIE_GB[piece.partie] || '')
+  const [q, setQ] = useState(qInitial)
+  const [partie, setPartie] = useState(partieInitiale)
   useEffect(() => { indexChants().then(setChants) }, [])
   const res = useMemo(() => {
     if (!chants) return []
@@ -394,7 +471,7 @@ function AutrePartition({ piece, onFermer, choisir }) {
     return l
   }, [chants, q, partie])
   return (
-    <Modale titre="Choisir une autre partition" onFermer={onFermer} large>
+    <div>
       <div className="mb-3 flex flex-wrap gap-2">
         <input className="champ flex-1" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Incipit (ex. Ave Maria)" autoFocus />
         <select className="champ w-auto" value={partie} onChange={(e) => setPartie(e.target.value)}>
@@ -405,14 +482,14 @@ function AutrePartition({ piece, onFermer, choisir }) {
       {!chants ? <Chargement /> : !res.length ? <p className="text-sm text-nuit-600">Aucune partition.</p> : (
         <ul className="divide-y divide-nuit-50">
           {res.map((c) => (
-            <li key={c.id}><button className="flex w-full items-baseline gap-2 px-1 py-2 text-left hover:bg-nuit-50/60" onClick={() => choisir(c.id)}>
+            <li key={c.id}><button className="flex w-full items-baseline gap-2 px-1 py-2 text-left hover:bg-nuit-50/60" onClick={() => choisir(c)}>
               <span className="min-w-0 flex-1"><span className="block">{c.i}</span><span className="block text-xs text-nuit-600/80">{[NOMS_PARTIES[c.p], c.m ? 'mode ' + c.m : '', c.v, c.s].filter(Boolean).join(' · ')}</span></span>
               <span className="text-xs text-nuit-600/60">n° {c.id}</span>
             </button></li>
           ))}
         </ul>
       )}
-    </Modale>
+    </div>
   )
 }
 

@@ -20,6 +20,23 @@ export const NOMS_PREFACE = { Communis: 'commune', Nat: 'de la Nativité', Epi: 
 export const PREFACES_MISSEL = ['Communis', 'Nat', 'Epi', 'Quad', 'Quad5', 'Pasch', 'Asc', 'Cord', 'Regis', 'Spiritu', 'Trinitate', 'Maria', 'Joseph', 'Apostolis', 'Defunctorum']
 export const PREFACES_QUO_MAGIS = ['Angelis', 'Baptista', 'Martyribus', 'Sacramento', 'Dedicatio', 'Sanctis', 'Nuptiis']
 export const PREFACES_PROPRES = ['Adv']
+/** Chants que l'on peut ajouter au livret (clés de bibliotheque.autres), par rubrique. */
+export const PIECES_AJOUT = [
+  ['Saint-Sacrement', [['adoro_te', 'Adoro te devote', 'Hymn.'], ['o_salutaris', 'O salutaris Hostia', 'Hymn.'], ['ave_verum', 'Ave verum', ''],
+    ['tantum_ergo', 'Tantum ergo', 'Hymn.'], ['pange_lingua', 'Pange lingua', 'Hymn.'], ['panis_angelicus', 'Panis angelicus', 'Hymn.'],
+    ['ecce_panis', 'Ecce panis Angelorum', 'Hymn.'], ['jesu_dulcis', 'Jesu dulcis memoria', 'Hymn.'], ['cor_jesu', 'Cor Jesu', '']]],
+  ['Saint-Esprit, action de grâce', [['veni_creator', 'Veni Creator Spiritus', 'Hymn.'], ['veni_sancte', 'Veni Sancte Spiritus', 'Ant.'],
+    ['ubi_caritas', 'Ubi caritas', ''], ['te_deum', 'Te Deum (ton simple)', 'Hymn.'], ['christus_vincit', 'Christus vincit', '']]],
+  ['Sainte Vierge', [['ave_maria', 'Ave Maria', ''], ['sub_tuum', 'Sub tuum præsidium', 'Ant.'], ['ave_maris_stella', 'Ave maris stella', 'Hymn.'],
+    ['inviolata', 'Inviolata', ''], ['salve_regina', 'Salve Regina (ton solennel)', 'Ant.'], ['regina_caeli', 'Regina cæli (ton solennel)', 'Ant.'],
+    ['alma_solennel', 'Alma Redemptoris Mater (ton solennel)', 'Ant.'], ['ave_regina_solennel', 'Ave Regina cælorum (ton solennel)', 'Ant.']]],
+  ['Avent, Carême', [['rorate_caeli', 'Rorate cæli', ''], ['attende_domine', 'Attende Domine', ''], ['parce_domine', 'Parce Domine', 'Ant.']]],
+]
+const TRAD_ASPERSION = {
+  asperges: 'Vous m’aspergerez avec l’hysope, Seigneur, et je serai purifié ; vous me laverez, et je deviendrai plus blanc que la neige. Ps. Ayez pitié de moi, ô Dieu, selon votre grande miséricorde. Gloire au Père…',
+  vidi_aquam: 'J’ai vu l’eau sortir du côté droit du temple, alléluia ; et tous ceux que cette eau a atteints ont été sauvés et ils diront : alléluia, alléluia. Ps. Louez le Seigneur, car il est bon, car éternelle est sa miséricorde. Gloire au Père…',
+}
+
 /** Mentions de la préface de la Sainte Vierge (« Et te in … »). */
 export const MENTIONS_MARIA = ['Veneratióne', 'Conceptióne immaculáta', 'Nativitáte', 'Annuntiatióne', 'Visitatióne', 'Purificatióne',
   'Assumptióne', 'Festivitáte', 'Transfixióne', 'Præsentatióne', 'Commemoratióne', 'Apparitióne']
@@ -40,18 +57,34 @@ export function mentionPreface(m) {
 
 const estRequiem = (m) => /^Commune\/C9$/.test(m.id) || m.prefatio === 'Defunctorum'
 const dimanche = (m) => /^Tempora\/.*-0$/.test(m.id)
+/** Dimanche : d'après la date choisie (une férie reprend la messe du dimanche), sinon d'après la messe. */
+const estDimanche = (m, date) => (date ? new Date(date + 'T12:00').getDay() === 0 : dimanche(m))
 
 /** Kyriale par défaut. */
-export function kyrialeParDefaut(m, temps) {
+export function kyrialeParDefaut(m, temps, date) {
   if (estRequiem(m)) return 'XVIII'
   if (temps === 'Paques') return 'I'
   if (m.marial || m.v) return m.categorie === 'Commune' || m.classe <= 2 ? 'IX' : 'X'
-  if (['Avent', 'Careme', 'Passion', 'Septuagesime'].includes(temps) && m.categorie === 'Tempora') return dimanche(m) ? 'XVII' : 'XVIII'
+  if (['Avent', 'Careme', 'Passion', 'Septuagesime'].includes(temps) && m.categorie === 'Tempora') return estDimanche(m, date) ? 'XVII' : 'XVIII'
   if (m.categorie === 'Tempora' && dimanche(m)) return m.classe === 1 ? 'I' : 'XI'
   if (m.classe === 1) return 'II'
   if (m.classe === 2) return m.prefatio === 'Apostolis' ? 'IV' : 'VIII'
   if (m.classe === 3) return 'XII'
   return 'XVI'
+}
+
+/** Préface par défaut : celle du missel ; en semaine de l'Avent, la préface de l'Avent (usage de France) au lieu de la préface commune. */
+export function prefaceParDefaut(m, temps, biblio, date) {
+  let cle = m.prefatio === 'Pent' ? 'Spiritu' : m.prefatio || 'Communis'
+  // une férie de l'Avent reprend la messe du dimanche, qui porte la préface de la Trinité
+  if (cle === 'Trinitate' && temps === 'Avent' && dimanche(m) && date && !estDimanche(m, date)) cle = 'Communis'
+  if (cle === 'Communis' && temps === 'Avent' && !estDimanche(m, date) && biblio?.prefaces?.Adv?.solemnis) return 'Adv'
+  return cle
+}
+
+/** Pièce à ajouter au livret (chant de la bibliothèque ou partition GregoBase choisie). */
+export function pieceAjoutee(id, titre, annotation = '') {
+  return { cle: `ajout-${Date.now().toString(36)}`, type: 'propre', titre, latin: '', gabc: id, annotation, sansEuouae: true, ajout: true, supprimable: true, actif: true }
 }
 
 /**
@@ -90,23 +123,42 @@ export function composer(m, biblio, o = {}) {
     if (!x?.la) return null
     return { cle, type: 'oraison', titre, latin, texteLa: (orémus ? 'Orémus. ' : '') + x.la, trad: (orémus ? 'Prions. ' : '') + (x.fr || ''), actif: true }
   }
-  const kyr = kyrialeParDefaut(m, temps)
+  // Alléluia ou trait selon le temps (messes votives complètes, ex. mariage) ; second alléluia réservé au temps pascal
+  const careme = ['Septuagesime', 'Careme', 'Passion'].includes(temps)
+  const aTp = m.pieces.some((x) => x.tp)   // pieces[i] vient de m.pieces[i]
+  pieces.forEach((p, i) => {
+    const src = m.pieces[i]
+    if (src?.tp) p.actif = tp
+    if (p.partie === 'Graduale' && tp && aTp) p.actif = false
+    if (p.partie === 'Tractus' && m.pieces.some((x) => x.partie === 'Alleluia')) p.actif = careme
+    if (p.partie === 'Alleluia' && careme && m.pieces.some((x) => x.partie === 'Tractus')) p.actif = false
+  })
+  const kyr = kyrialeParDefaut(m, temps, o.date)
+  const ferie = dimanche(m) && !estDimanche(m, o.date)   // férie qui reprend la messe du dimanche : pas de Credo
+  // Aspersion avant la grand-messe du dimanche : Asperges me, ou Vidi aquam au temps pascal
+  const asp = tp ? 'vidi_aquam' : 'asperges'
+  if (!requiem && biblio.autres?.[asp]) {
+    ordre.push({ cle: 'Asperges', type: 'propre', titre: tp ? 'Vidi aquam' : 'Asperges me', latin: 'Aspersion', gabc: biblio.autres[asp],
+      annotation: 'Ant.', ajout: true, actif: estDimanche(m, o.date), trad: TRAD_ASPERSION[asp] })
+  }
   prend('Introitus')
   ordre.push({ cle: 'Kyrie', type: 'ordinaire', titre: 'Kyrie', ordinaire: 'kyrie', actif: true })
   ordre.push({ cle: 'Gloria', type: 'ordinaire', titre: 'Gloria', ordinaire: 'gloria', actif: !!m.gloria && !requiem })
   const col = oraison('Oratio', 'Collecte', 'Oratio', null, true); if (col) ordre.push(col)
   ;['Graduale', 'Alleluia', 'Alleluia2', 'Tractus', 'Sequentia'].forEach(prend)
-  ordre.push({ cle: 'Credo', type: 'ordinaire', titre: 'Credo', ordinaire: 'credo', actif: !!m.credo })
+  ordre.push({ cle: 'Credo', type: 'ordinaire', titre: 'Credo', ordinaire: 'credo', actif: !!m.credo && !ferie })
   prend('Offertorium')
   const sec = oraison('Secreta', 'Secrète', 'Secreta', null, false); if (sec) ordre.push(sec)
   ordre.push({ cle: 'Prefatio', type: 'ordinaire', titre: 'Préface', latin: 'Præfatio', ordinaire: 'preface', actif: true })
   ordre.push({ cle: 'Sanctus', type: 'ordinaire', titre: 'Sanctus', ordinaire: 'sanctus', actif: true })
+  const bn = oraison('Benedictio', 'Bénédiction nuptiale', 'Benedictio nuptialis', null, true); if (bn) ordre.push(bn)
   ordre.push({ cle: 'Agnus', type: 'ordinaire', titre: 'Agnus Dei', ordinaire: 'agnus', actif: true })
   prend('Communio')
   const pc = oraison('Postcommunio', 'Postcommunion', 'Postcommunio', null, true); if (pc) ordre.push(pc)
   ordre.push(requiem
     ? { cle: 'Requiescant', type: 'ordinaire', titre: 'Requiescant in pace', ordinaire: 'requiescant', actif: true }
     : { cle: 'Ite', type: 'ordinaire', titre: 'Ite, missa est', ordinaire: 'ite', actif: true })
+  const bf = oraison('BenedictioFinalis', 'Bénédiction des époux', 'Deus Abraham', null, false); if (bf) ordre.push(bf)
   // pièces restantes (au cas où)
   pieces.filter((p) => !ordre.includes(p)).forEach((p) => ordre.splice(ordre.findIndex((x) => x.cle === 'Credo'), 0, p))
   // Ajouts de la paroisse : après une messe Rorate, « Ecce Dominus veniet »
@@ -119,7 +171,7 @@ export function composer(m, biblio, o = {}) {
 
   return {
     messeId: m.id, titre: m.fr, titreLa: m.la, date: o.date || '', temps, tp,
-    kyriale: kyr, credo: 'III', preface: { cle: m.prefatio === 'Pent' ? 'Spiritu' : m.prefatio || 'Communis', ton: 'solemnis', mention: m.prefatio === 'Maria' ? mentionPreface(m.prefatio_mot) : '' },
+    kyriale: kyr, credo: 'III', preface: { cle: prefaceParDefaut(m, temps, biblio, o.date), ton: 'solemnis', mention: m.prefatio === 'Maria' ? mentionPreface(m.prefatio_mot) : '' },
     requiem, traductions: true, tailleOraisons: 11.5, pieces: ordre,
     soustitre: ''
   }
