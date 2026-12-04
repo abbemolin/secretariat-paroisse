@@ -11,7 +11,7 @@ var FICHIERS_ATTENDUS = {
     'Agenda.gs': ['calendrier_', 'chercherRendezVous_', 126],
     'Catechisme.gs': ['feuilleCate_', 'mailPaiementCate_', 474],
     'Catechumenes.gs': ['prenomNom_', 'exportCatechumenes_', 130],
-    'Code.gs': ['doGet', 'marquerNotificationsLues_', 848],
+    'Code.gs': ['doGet', 'marquerNotificationsLues_', 859],
     'Comptes.gs': ['feuilleComptes_', 'entretienComptes_', 790],
     'Confirmands.gs': ['confessionDe_', 'changerTypeConf_', 244],
     'Contacts.gs': ['sansAccentsC_', 'contactsRoute_', 984],
@@ -32,6 +32,7 @@ var FICHIERS_ATTENDUS = {
     'Intentions.gs': ['intId_', 'offrandeTexte_', 306],
     'Liturgie.gs': ['commentairesBible_', 'ordoMesses_', 261],
     'Livres.gs': ['feuilleCommandes_', 'mailCommande_', 194],
+    'Livret.gs': ['livretsTous_', 'envoyerLivret_', 121],
     'Lots.gs': ['idsLot_', 'paroissiensLotRoute_', 209],
     'Modeles.gs': ['modeles_', 'courrierRoute_', 77],
     'Newsletter.gs': ['nlReglages_', 'annulerNewsletter_', 413],
@@ -45,7 +46,7 @@ var FICHIERS_ATTENDUS = {
     'Rgpd.gs': ['rgpdListe_', 'rgpdRoute_', 160],
     'Sacrements.gs': ['demanderSacrementApp_', 'ecrireCausesDons_', 137],
     'Statistiques.gs': ['statSacrements_', 'statistiquesRoute_', 77],
-    'Stockage.gs': ['proprietesReelles_', 'ecrireStock_', 73],
+    'Stockage.gs': ['proprietesReelles_', 'ecrireStock_', 74],
     'Tri.gs': ['triReglages_', 'triDuFil_', 274]
 };
 function verifierFichiers() {
