@@ -8,7 +8,7 @@ import { bibliotheque, chercherMesses, indexChants, indexMesses, lireMesse, mess
 import { CREDOS, KYRIALES, MARIALES, MENTIONS_MARIA, NOMS_KYRIALE, NOMS_PREFACE, PREFACES_MISSEL, PREFACES_PROPRES, PIECES_AJOUT, PREFACES_QUO_MAGIS, TONS_PREFACE, composer, pieceAjoutee, sousTitre, tonDisponible } from '../livret/regles.js'
 import { PAGES_MAX_VEPRES, TRAD_MARIALES, apercu, nomFichier, pdf, refPiece, sourcePiece, titrePiece } from '../livret/livret.js'
 import { SERIF, TITRE, chargerPolices, dessiner } from '../livret/rendu.js'
-import { colonnesVepres, composerVepres, versetsTexte } from '../livret/vepres.js'
+import { colonnesVepres, composerVepres, tradTon, versetsTexte } from '../livret/vepres.js'
 
 const CATEGORIES = { Tempora: 'Temps', Sancti: 'Saints', Commune: 'Communs et votives' }
 const NOMS_PARTIES = { in: 'Introït', gr: 'Graduel', al: 'Alléluia', tr: 'Trait', se: 'Séquence', of: 'Offertoire', co: 'Communion', an: 'Antienne', ky: 'Ordinaire', hy: 'Hymne', va: 'Divers' }
@@ -446,6 +446,7 @@ const PieceVepres = memo(function PieceVepres({ livret: l, p, majPiece }) {
               : <div key={k} className={k ? 'mt-3' : ''}><Score source={st} /></div>
           })
           : sp?.source && <Score source={sp.source} />}
+        {sp?.versets && l.traductions && tradTon(p) && <p className="mt-1 italic leading-snug text-nuit-600" style={{ fontFamily: SERIF, fontSize: `${(Math.max(8, l.tailleOraisons - 1.5) * 1.45).toFixed(1)}px` }}>{tradTon(p)}</p>}
         {cols
           ? <Colonnes cols={cols} traductions={l.traductions} taille={l.tailleOraisons} />
           : p.hymne && p.type === 'texte'

@@ -1,7 +1,7 @@
 // Livret → blocs mis en page (partitions gravées, textes) → aperçu ou PDF.
 import { gabc, indexChants } from './donnees.js'
 import { minusculesInitiales, preparer } from './gabc.js'
-import { colonnesVepres, decouperPsaume, gabcVepres, nettoyerEnTete, strophesHymne } from './vepres.js'
+import { colonnesVepres, tradTon, decouperPsaume, gabcVepres, nettoyerEnTete, strophesHymne } from './vepres.js'
 import { MARIALES, NOMS_PREFACE, partition, sousTitre } from './regles.js'
 import { LARG_SVG, mettreEnPage, nouveauDoc, svgPourPdf as svgPourPdfBase, versApercu, versPdf } from './rendu.js'
 
@@ -81,7 +81,7 @@ export async function blocs(l, biblio, progres = () => {}, k = 1) {
       const sp = p.type === 'gabc' ? await sourcePiece(l, p, biblio) : null
       const part = sp ? await svgPourPdf(sp.source) : null   // toutes les portées du livret à la même taille
       // ni le ton sous le titre du psaume (il reste sur la portée), ni « Oratio » à côté de l'oraison
-      out.push({ titre: p.sansTitre ? '' : p.titre, latin: p.cle === 'Oraison' ? '' : p.latin, couleur: 'rouge', ref: p.psaume ? '' : p.ref, partition: part, colonnes: colonnesVepres(p, sp?.versets) })
+      out.push({ titre: p.sansTitre ? '' : p.titre, latin: p.cle === 'Oraison' ? '' : p.latin, couleur: 'rouge', ref: p.psaume ? '' : p.ref, partition: part, colonnes: colonnesVepres(p, sp?.versets), tradTon: sp?.versets ? tradTon(p) : '' })
       continue
     }
     if (p.hymne && p.type === 'texte') {   // hymne sans partition : chaque strophe latine suivie de sa traduction

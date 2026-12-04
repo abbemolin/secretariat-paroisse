@@ -212,7 +212,11 @@ export function mettreEnPage(doc, entete, blocs, o) {
       const fr = deuxCol && c.fr ? envelopper(doc, [{ s: c.fr, st: 'italic' }], tF, wFr, !!o.justifier) : []
       return { num: c.num, la, fr, h: Math.max(la.length * ilV, fr.length * ilF) }
     })
-    const hVersets = rangs.reduce((a, r) => a + r.h + 1.1, rangs.length ? 1.5 : 0)
+    // traduction du 1er verset d'un psaume, juste sous le ton noté
+    police('EBGaramond', 'italic', tF)
+    const lignesTon = o.traductions && b.tradTon ? doc.splitTextToSize(b.tradTon, LW) : []
+    const hTon = lignesTon.length ? lignesTon.length * ilF + 1.5 : 0
+    const hVersets = hTon + rangs.reduce((a, r) => a + r.h + 1.1, rangs.length ? 1.5 : 0)
     const hTete = b.titre ? 7 + (b.ref ? 6.5 : 0) : 0
     const hTexte = lignesLa.length ? lignesLa.length * ilLa + 1.5 : 0
     const hTr = cote ? 0 : lignesTr.length ? lignesTr.length * ilTr + 3 : 0
@@ -256,6 +260,11 @@ export function mettreEnPage(doc, entete, blocs, o) {
         a = k
         if (a < n) nouvellePage()
       }
+    }
+    if (lignesTon.length) {
+      y += 1
+      lignesTon.forEach((s, j) => txt(s, L, y + tF * PT * 0.95 + j * ilF, 'EBGaramond', 'italic', tF, GRIS))
+      y += lignesTon.length * ilF + 0.5
     }
     if (rangs.length) {
       y += 1.5
