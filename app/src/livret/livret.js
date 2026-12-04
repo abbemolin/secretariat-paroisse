@@ -3,7 +3,7 @@ import { gabc, indexChants } from './donnees.js'
 import { minusculesInitiales, preparer } from './gabc.js'
 import { colonnesVepres, decouperPsaume, gabcVepres, nettoyerEnTete, strophesHymne } from './vepres.js'
 import { MARIALES, NOMS_PREFACE, partition, sousTitre } from './regles.js'
-import { mettreEnPage, nouveauDoc, svgPourPdf, versApercu, versPdf } from './rendu.js'
+import { LARG_SVG, mettreEnPage, nouveauDoc, svgPourPdf as svgPourPdfBase, versApercu, versPdf } from './rendu.js'
 
 const ROMAIN = { 1: 'I', 2: 'II', 3: 'III', 4: 'IV', 5: 'V', 6: 'VI', 7: 'VII', 8: 'VIII' }
 
@@ -69,8 +69,9 @@ export function refPiece(l, p, sp) {
   return [ref, p.ordinaire === 'preface' ? '' : sp?.mode, sp?.meta?.s].filter(Boolean).join(' · ')
 }
 
-/** Blocs du livret pour la mise en page (seulement les pièces cochées). */
-export async function blocs(l, biblio, progres = () => {}) {
+/** Blocs du livret pour la mise en page (seulement les pièces cochées). k < 1 : portées plus petites (gravées plus larges). */
+export async function blocs(l, biblio, progres = () => {}, k = 1) {
+  const svgPourPdf = (source) => svgPourPdfBase(source, Math.round(LARG_SVG / k))
   const actifs = l.pieces.filter((p) => p.actif)
   const out = []
   for (let i = 0; i < actifs.length; i++) {
@@ -112,24 +113,39 @@ export async function blocs(l, biblio, progres = () => {}) {
   return out
 }
 
+// Vêpres : 8 pages A4 au plus, marges de 8 mm ; au-delà, réduction progressive (espacements, puis portées et textes)
+export const PAGES_MAX_VEPRES = 8
+const ETAPES = [{ k: 1, esp: 1, t: 1 }, { k: 1, esp: 0.6, t: 1 }, { k: 0.88, esp: 0.6, t: 0.94 }, { k: 0.78, esp: 0.5, t: 0.88 }, { k: 0.7, esp: 0.4, t: 0.82 }]
+
 /** Pages mises en page (pour l'aperçu et le PDF). */
 export async function paginer(l, biblio, progres) {
   const doc = await nouveauDoc()
-  const b = await blocs(l, biblio, progres)
-  const pages = mettreEnPage(doc, { titre: l.titre, sousTitre: l.soustitre || sousTitre(l) }, b, { tailleOraisons: l.tailleOraisons, traductions: l.traductions })
-  return { doc, pages }
+  const entete = { titre: l.titre, sousTitre: l.soustitre || sousTitre(l) }
+  const base = { tailleOraisons: l.tailleOraisons, traductions: l.traductions }
+  if (l.genre !== 'vepres') return { doc, pages: mettreEnPage(doc, entete, await blocs(l, biblio, progres), base) }
+  const parK = new Map()
+  let pages = null, etape = 0
+  for (; etape < ETAPES.length; etape++) {
+    const e = ETAPES[etape]
+    if (!parK.has(e.k)) parK.set(e.k, await blocs(l, biblio, (t) => progres(etape ? `Réduction pour tenir en ${PAGES_MAX_VEPRES} pages… ${t}` : t), e.k))
+    pages = mettreEnPage(doc, entete, parK.get(e.k), { ...base, marge: 8, esp: e.esp, t: e.t })
+    if (pages.length <= PAGES_MAX_VEPRES) break
+  }
+  return { doc, pages, reduit: etape > 0, depasse: pages.length > PAGES_MAX_VEPRES }
 }
 
 export async function apercu(l, biblio, progres) {
-  const { pages } = await paginer(l, biblio, progres)
-  return versApercu(pages)
+  const { pages, depasse } = await paginer(l, biblio, progres)
+  const svg = versApercu(pages)
+  svg.depasse = depasse
+  return svg
 }
 
 export async function pdf(l, biblio, progres = () => {}) {
-  const { doc, pages } = await paginer(l, biblio, progres)
+  const { doc, pages, depasse } = await paginer(l, biblio, progres)
   const blob = await versPdf(doc, pages, (n, t) => progres(`PDF : page ${n}/${t}`))
   const base64 = await new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = ko; r.readAsDataURL(blob) })
-  return { blob, base64, pages: pages.length }
+  return { blob, base64, pages: pages.length, depasse }
 }
 
 export const nomFichier = (l) => `${String(l.titre || 'Livret de chant').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim()}${l.date ? ' ' + l.date : ''}.pdf`

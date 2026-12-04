@@ -260,6 +260,15 @@ function partager(ps, html) {
   return out
 }
 
+/** Oraison : le texte seul (sans ℣. ℟., Orémus, conclusion « Per Dóminum… » ni Amen). */
+function corpsOraison(lignes) {
+  const l = (lignes || []).filter((x) => !/^[℣℟]/.test(x))
+  const k = l.findIndex((x) => /^(Or[ée]mus|Prions)\b/i.test(x))
+  const corps = k >= 0 ? l.slice(k + 1) : l
+  const sansConclusion = corps.length > 1 ? corps.slice(0, -1) : corps
+  return sansConclusion.length ? sansConclusion : corps
+}
+
 /** Traductions (et texte latin des pièces sans notes) : chaque pièce prend le passage de sa ligne. */
 function traduire(pieces, fr, la) {
   const parLigne = new Map()
@@ -273,6 +282,7 @@ function traduire(pieces, fr, la) {
       else if (p.hymne) { p.tradStrophes = x.strophes || []; p.trad = p.tradStrophes.join('\n') }
       else { p.lignesFr = x.lignes || []; p.trad = p.lignesFr.join(' ') }
       if (p.sansNotes) p.lignesLa = l.get(p)?.lignes || []
+      if (p.cle === 'Oraison') { p.lignesLa = corpsOraison(p.lignesLa); p.lignesFr = corpsOraison(p.lignesFr); p.trad = p.lignesFr.join(' ') }
     }
   }
 }

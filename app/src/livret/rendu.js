@@ -47,12 +47,12 @@ export async function dessiner(boite, source, largeur) {
 }
 
 /** Partition gravée à 720 px et préparée pour svg2pdf (glyphes recopiés, couleurs explicites, viewBox). */
-export async function svgPourPdf(source) {
+export async function svgPourPdf(source, largeur = LARG_SVG) {
   const boite = document.createElement('div')
-  boite.style.cssText = `position:absolute;left:-10000px;top:0;width:${LARG_SVG}px`
+  boite.style.cssText = `position:absolute;left:-10000px;top:0;width:${largeur}px`
   document.body.appendChild(boite)
   try {
-    const svg = await dessiner(boite, source, LARG_SVG)
+    const svg = await dessiner(boite, source, largeur)
     const NS = 'http://www.w3.org/2000/svg'
     // hauteur de chaque ligne de portée (pour couper une longue pièce entre deux pages)
     const haut = svg.getBoundingClientRect().top
@@ -146,11 +146,12 @@ function envelopper(doc, runs, size, largeur) {
 /**
  * Mise en page commune à l'aperçu et au PDF.
  * entete : { titre, sousTitre } ; blocs : [{ titre, latin, couleur ('rouge'|'noir'), ref, partition: {svg,w,h} | null, texte, trad }]
- * o : { tailleOraisons, traductions }
+ * o : { tailleOraisons, traductions, marge (mm, 16 par défaut), esp (facteur des espacements), t (facteur des textes) }
  * Renvoie des pages d'opérations (texte, trait, partition) en mm.
  */
 export function mettreEnPage(doc, entete, blocs, o) {
-  const L = 16, R = 194, LW = R - L, HAUT = 16, BAS = 281
+  const M = o.marge || 16, ESP = o.esp || 1, T = o.t || 1
+  const L = M, R = 210 - M, LW = R - L, HAUT = Math.max(9, M), BAS = 297 - M
   const pages = [[]]
   let ops = pages[0], y = HAUT
   const txt = (s, x, yy, f, st, size, c, a = 'left') => ops.push({ t: 'text', s, x, y: yy, f, st, size, c, a })
@@ -164,14 +165,14 @@ export function mettreEnPage(doc, entete, blocs, o) {
     let hScore = 0
     const ech = b.partition ? LW / b.partition.w : 1
     if (b.partition) hScore = b.partition.h * ech
-    const tLa = o.tailleOraisons, ilLa = tLa * PT * 1.3
+    const tLa = o.tailleOraisons * T, ilLa = tLa * PT * 1.3
     police('EBGaramond', 'normal', tLa)
     const lignesLa = b.texte ? doc.splitTextToSize(b.texte, LW) : []
-    const tTr = b.texte ? Math.max(9.5, tLa - 2) : 9.5, ilTr = tTr * PT * 1.22
+    const tTr = b.texte ? Math.max(8.5, tLa - 2) : Math.max(8, 9.5 * T), ilTr = tTr * PT * 1.22
     police('EBGaramond', 'italic', tTr)
     const lignesTr = o.traductions && b.trad ? doc.splitTextToSize(b.trad, LW - 4) : []
     // deux colonnes : latin (texte pointé des psaumes) | français, ligne à ligne
-    const tV = o.tailleOraisons, ilV = tV * PT * 1.28, tF = Math.max(9, tV - 1.5), ilF = tF * PT * 1.25
+    const tV = o.tailleOraisons * T, ilV = tV * PT * 1.28, tF = Math.max(8, tV - 1.5), ilF = tF * PT * 1.25
     const deuxCol = o.traductions && (b.colonnes || []).some((c) => c.fr)
     const NUM = (b.colonnes || []).some((c) => c.num) ? 5 : 0, GAP = 6
     const wLa = deuxCol ? (LW - GAP) * 0.53 : LW, xFr = L + wLa + GAP, wFr = LW - wLa - GAP
@@ -239,7 +240,7 @@ export function mettreEnPage(doc, entete, blocs, o) {
       lignesTr.forEach((s, j) => txt(s, L + 3, y + tTr * PT * 0.95 + j * ilTr, 'EBGaramond', 'italic', tTr, GRIS))
       y += lignesTr.length * ilTr + 1
     }
-    y += 6
+    y += 6 * ESP
   }
   return pages
 }
