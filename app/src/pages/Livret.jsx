@@ -8,7 +8,7 @@ import { bibliotheque, chercherMesses, indexChants, indexMesses, lireMesse, mess
 import { CREDOS, KYRIALES, MARIALES, MENTIONS_MARIA, NOMS_KYRIALE, NOMS_PREFACE, PREFACES_MISSEL, PREFACES_PROPRES, PIECES_AJOUT, PREFACES_QUO_MAGIS, TONS_PREFACE, composer, pieceAjoutee, sousTitre, tonDisponible } from '../livret/regles.js'
 import { TRAD_MARIALES, apercu, nomFichier, pdf, refPiece, sourcePiece, titrePiece } from '../livret/livret.js'
 import { SERIF, TITRE, chargerPolices, dessiner } from '../livret/rendu.js'
-import { composerVepres, versetsTexte } from '../livret/vepres.js'
+import { colonnesVepres, composerVepres, versetsTexte } from '../livret/vepres.js'
 
 const CATEGORIES = { Tempora: 'Temps', Sancti: 'Saints', Commune: 'Communs et votives' }
 const NOMS_PARTIES = { in: 'Introït', gr: 'Graduel', al: 'Alléluia', tr: 'Trait', se: 'Séquence', of: 'Offertoire', co: 'Communion', an: 'Antienne', ky: 'Ordinaire', hy: 'Hymne', va: 'Divers' }
@@ -262,13 +262,7 @@ function Editeur({ livret: l, setLivret, biblio, setChoix, fermer }) {
 
       {/* Réglages */}
       {vepres ? (
-        <div className="carte mb-3 grid grid-cols-2 gap-3 p-3 sm:grid-cols-3">
-          <Reglage etiquette="Psaumes">
-            <select className="champ" value={l.psaumes} onChange={(e) => maj({ psaumes: e.target.value })}>
-              <option value="compact">Ton noté, puis texte pointé</option>
-              <option value="note">Entièrement notés</option>
-            </select>
-          </Reglage>
+        <div className="carte mb-3 grid grid-cols-2 gap-3 p-3">
           <Reglage etiquette="Textes (PDF)">
             <div className="flex items-center gap-1">
               <button className="btn-clair px-2 py-1.5" onClick={() => maj({ tailleOraisons: Math.max(9, l.tailleOraisons - 0.5) })} disabled={l.tailleOraisons <= 9} aria-label="Réduire les textes"><Minus className="h-4 w-4" /></button>
@@ -346,7 +340,9 @@ function Editeur({ livret: l, setLivret, biblio, setChoix, fermer }) {
 
       {/* Pièces */}
       <div className="space-y-3">
-        {l.pieces.map((p) => <Piece key={p.cle} livret={l} p={p} biblio={biblio} majPiece={majPiece} choisir={choisir} autre={() => setAutre(p)} deplacer={deplacer} retirer={retirer} />)}
+        {l.pieces.map((p) => (vepres
+          ? <PieceVepres key={p.cle} livret={l} p={p} majPiece={majPiece} />
+          : <Piece key={p.cle} livret={l} p={p} biblio={biblio} majPiece={majPiece} choisir={choisir} autre={() => setAutre(p)} deplacer={deplacer} retirer={retirer} />))}
       </div>
       {!vepres && (
         <div className="mt-3 flex justify-center">
@@ -413,6 +409,79 @@ const Piece = memo(function Piece({ livret: l, p, biblio, majPiece, choisir, aut
     </section>
   )
 })
+
+/** Vêpres : partition(s), psaumes et pièces sans notes en deux colonnes, hymne strophe par strophe avec sa traduction. */
+const PieceVepres = memo(function PieceVepres({ livret: l, p, majPiece }) {
+  const [sp, setSp] = useState(undefined)
+  useEffect(() => {
+    let vivant = true
+    if (p.type !== 'gabc') { setSp(null); return undefined }
+    sourcePiece(l, p, null).then((x) => vivant && setSp(x)).catch(() => vivant && setSp(null))
+    return () => { vivant = false }
+  }, [p.type, p.src, p.gregobase])   // eslint-disable-line react-hooks/exhaustive-deps
+  const cols = p.psaume || p.sansNotes ? colonnesVepres(p, sp?.versets) : null
+  const trad = (t) => l.traductions && t && <p className="mt-2 whitespace-pre-line border-l-2 border-[#5b2a6e] pl-3 text-sm italic text-nuit-600" style={{ fontFamily: SERIF }}>{t}</p>
+  const strophes = sp?.strophes?.length > 1 ? sp.strophes : null
+  const tr = p.tradStrophes || []
+  return (
+    <section className={`carte p-3 sm:p-4 ${p.actif ? '' : 'opacity-45'}`}>
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h2 className="text-xl font-semibold text-[#b3122b]" style={{ fontFamily: TITRE }}>{p.titre}</h2>
+        {p.latin && <span className="italic text-nuit-600/80" style={{ fontFamily: SERIF }}>{p.latin}</span>}
+        <label className="ml-auto flex min-h-[36px] items-center gap-1.5 text-sm text-nuit-600"><input type="checkbox" checked={p.actif} onChange={(e) => majPiece(p.cle, { actif: e.target.checked })} />Dans le livret</label>
+      </div>
+      {p.actif && (<>
+        {p.ref && <p className="mb-1 text-xs text-nuit-600/80">{p.ref}</p>}
+        {p.type === 'gabc' && sp === undefined && <span className="text-sm italic text-nuit-600/60">Gravure…</span>}
+        {p.type === 'gabc' && sp === null && <p className="text-sm text-red-700">Partition indisponible.</p>}
+        {strophes
+          ? strophes.map((st, k) => <div key={k} className={k ? 'mt-3' : ''}><Score source={st} />{trad(k === strophes.length - 1 ? tr.slice(k).join('\n') : tr[k])}</div>)
+          : sp?.source && <Score source={sp.source} />}
+        {cols
+          ? <Colonnes cols={cols} traductions={l.traductions} taille={l.tailleOraisons} />
+          : p.hymne && p.type === 'texte'
+            ? String(p.texteLa || '').split('\n').map((t, k, st) => (
+              <div key={k} className={k ? 'mt-3' : ''}><Oraison p={{ texteLa: t }} taille={l.tailleOraisons} />{trad(k === st.length - 1 ? (p.tradStrophes || []).slice(k).join('\n') : p.tradStrophes?.[k])}</div>))
+            : <>{p.type === 'texte' && <Oraison p={p} taille={l.tailleOraisons} />}{!strophes && trad(p.trad)}</>}
+      </>)}
+    </section>
+  )
+})
+
+function Score({ source }) {
+  const boite = useRef(null)
+  useEffect(() => {
+    let largeur = 0, minuterie = null
+    const graver = () => {
+      const el = boite.current
+      if (!el || Math.abs(el.clientWidth - largeur) < 8) return
+      largeur = el.clientWidth
+      chargerPolices().catch(() => {}).then(() => dessiner(el, source)).catch(() => { el.textContent = 'Partition indisponible.' })
+    }
+    graver()
+    const ro = new ResizeObserver(() => { clearTimeout(minuterie); minuterie = setTimeout(graver, 250) })
+    if (boite.current) ro.observe(boite.current)
+    return () => { ro.disconnect(); clearTimeout(minuterie) }
+  }, [source])
+  return <div ref={boite} className="livret-partition min-h-[60px] text-nuit" />
+}
+
+function Colonnes({ cols, traductions, taille }) {
+  const deux = traductions && cols.some((c) => c.fr)
+  return (
+    <div className={`mt-2 grid gap-x-4 gap-y-1 ${deux ? 'grid-cols-2' : 'grid-cols-1'}`} style={{ fontFamily: SERIF }}>
+      {cols.map((c, i) => (
+        <div key={i} className="contents">
+          <p className="relative pl-5 leading-snug text-nuit" style={{ fontSize: `${(taille * 1.45).toFixed(1)}px` }}>
+            {c.num && <span className="absolute left-0 top-[0.2em] w-4 text-right text-[0.68em] text-nuit-600/70">{c.num}</span>}
+            {c.la.map((r, k) => (r.st === 'bold' ? <b key={k}>{r.s}</b> : r.st === 'italic' ? <i key={k}>{r.s}</i> : <span key={k}>{r.s}</span>))}
+          </p>
+          {deux && <p className="border-l border-nuit-100 pl-3 text-sm italic leading-snug text-nuit-600">{c.fr}</p>}
+        </div>
+      ))}
+    </div>
+  )
+}
 
 function Versets({ versets, taille }) {
   if (!versets?.length) return null

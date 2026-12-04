@@ -1,7 +1,7 @@
 // Livret → blocs mis en page (partitions gravées, textes) → aperçu ou PDF.
 import { gabc, indexChants } from './donnees.js'
 import { minusculesInitiales, preparer } from './gabc.js'
-import { decouperPsaume, gabcVepres, nettoyerEnTete, versetsTexte } from './vepres.js'
+import { colonnesVepres, decouperPsaume, gabcVepres, nettoyerEnTete, strophesHymne } from './vepres.js'
 import { MARIALES, NOMS_PREFACE, partition, sousTitre } from './regles.js'
 import { mettreEnPage, nouveauDoc, svgPourPdf, versApercu, versPdf } from './rendu.js'
 
@@ -55,10 +55,11 @@ async function sourceVepres(l, p) {
     const [tete, ...corps] = source.split('%%')
     source = tete + '%%\n' + minusculesInitiales(corps.join('%%').trim())
   }
-  if (p.psaume && l.psaumes === 'compact') {
+  if (p.psaume) {   // toujours : le ton noté sur le 1er verset, puis le psaume en texte pointé (latin | français)
     const d = decouperPsaume(source)
     if (d) return { source: d.ton, versets: d.versets }
   }
+  if (p.hymne) { const st = strophesHymne(source); return { source: st[0], strophes: st } }
   return { source }
 }
 
@@ -75,13 +76,31 @@ export async function blocs(l, biblio, progres = () => {}) {
   for (let i = 0; i < actifs.length; i++) {
     const p = actifs[i]
     progres(`Gravure : ${titrePiece(l, p)} (${i + 1}/${actifs.length})`)
+    if (l.genre === 'vepres' && (p.psaume || p.sansNotes)) {
+      const sp = p.type === 'gabc' ? await sourcePiece(l, p, biblio) : null
+      out.push({ titre: p.titre, latin: p.latin, couleur: 'rouge', ref: p.ref, partition: sp ? await svgPourPdf(sp.source) : null, colonnes: colonnesVepres(p, sp?.versets) })
+      continue
+    }
+    if (p.hymne && p.type === 'texte') {   // hymne sans partition : chaque strophe latine suivie de sa traduction
+      const st = String(p.texteLa || '').split('\n'), tr = p.tradStrophes || []
+      st.forEach((t, k) => out.push({ titre: k ? '' : p.titre, latin: k ? '' : p.latin, couleur: 'rouge', ref: k ? '' : p.ref, suite: k > 0, texte: t,
+        trad: k === st.length - 1 ? tr.slice(k).join('\n') : tr[k] || '' }))
+      continue
+    }
     if (p.type === 'oraison' || p.type === 'texte') {
-      out.push(p.psaume
-        ? { titre: p.titre, latin: p.latin, couleur: 'rouge', ref: p.ref, versets: versetsTexte(p), trad: p.trad }
-        : { titre: p.titre, latin: p.latin, couleur: 'rouge', texte: p.texteLa, trad: p.trad })
+      out.push({ titre: p.titre, latin: p.latin, couleur: 'rouge', texte: p.texteLa, trad: p.trad })
       continue
     }
     const sp = await sourcePiece(l, p, biblio)
+    if (sp?.strophes?.length > 1) {   // hymne : chaque strophe suivie de sa traduction
+      const tr = p.tradStrophes || []
+      for (let k = 0; k < sp.strophes.length; k++) {
+        const dernier = k === sp.strophes.length - 1
+        out.push({ titre: k ? '' : titrePiece(l, p), latin: k ? '' : p.latin, couleur: 'rouge', ref: k ? '' : refPiece(l, p, sp), suite: k > 0,
+          partition: await svgPourPdf(sp.strophes[k]), trad: dernier ? tr.slice(k).join('\n') : tr[k] || '' })
+      }
+      continue
+    }
     const trad = p.mariale ? TRAD_MARIALES[p.mariale] : p.ordinaire ? '' : p.trad
     out.push({
       titre: titrePiece(l, p), latin: p.mariale ? 'ton simple' : p.type === 'ordinaire' && p.ordinaire !== 'preface' ? '' : p.latin,

@@ -170,21 +170,34 @@ export function mettreEnPage(doc, entete, blocs, o) {
     const tTr = b.texte ? Math.max(9.5, tLa - 2) : 9.5, ilTr = tTr * PT * 1.22
     police('EBGaramond', 'italic', tTr)
     const lignesTr = o.traductions && b.trad ? doc.splitTextToSize(b.trad, LW - 4) : []
-    // versets de psaume en texte pointé (après le ton noté)
-    const tV = o.tailleOraisons, ilV = tV * PT * 1.28, RETRAIT = 6
-    const versets = (b.versets || []).map((v) => ({ num: v.num, lignes: envelopper(doc, v.runs, tV, LW - RETRAIT) }))
-    const hVersets = versets.reduce((a, v) => a + v.lignes.length * ilV + 0.9, versets.length ? 1.5 : 0)
-    const hTete = 7 + (b.ref ? 6.5 : 0)
+    // deux colonnes : latin (texte pointé des psaumes) | français, ligne à ligne
+    const tV = o.tailleOraisons, ilV = tV * PT * 1.28, tF = Math.max(9, tV - 1.5), ilF = tF * PT * 1.25
+    const deuxCol = o.traductions && (b.colonnes || []).some((c) => c.fr)
+    const NUM = (b.colonnes || []).some((c) => c.num) ? 5 : 0, GAP = 6
+    const wLa = deuxCol ? (LW - GAP) * 0.53 : LW, xFr = L + wLa + GAP, wFr = LW - wLa - GAP
+    const rangs = (b.colonnes || []).map((c) => {
+      const la = envelopper(doc, c.la, tV, wLa - NUM)
+      const fr = deuxCol && c.fr ? envelopper(doc, [{ s: c.fr, st: 'italic' }], tF, wFr) : []
+      return { num: c.num, la, fr, h: Math.max(la.length * ilV, fr.length * ilF) }
+    })
+    const hVersets = rangs.reduce((a, r) => a + r.h + 1.1, rangs.length ? 1.5 : 0)
+    const hTete = b.titre ? 7 + (b.ref ? 6.5 : 0) : 0
     const hTexte = lignesLa.length ? lignesLa.length * ilLa + 1.5 : 0
     const hTr = lignesTr.length ? lignesTr.length * ilTr + 3 : 0
     const nouvellePage = () => { ops = []; pages.push(ops); y = HAUT }
+    if (b.suite) y -= 4   // strophe suivante d'une hymne : collée à la précédente
     const total = hTete + hScore + hVersets + hTexte + hTr + 6
     const premiere = b.partition ? (bornes(b.partition, 0, 1)[1]) * ech : 0
-    if (y + total > BAS && y > HAUT + 1 && (total <= BAS - HAUT || y + hTete + premiere > BAS)) nouvellePage()
-    txt(b.titre, L, y + 5, 'Cinzel', 'normal', 14, b.couleur === 'noir' ? NOIR : ROUGE)
-    if (b.latin) { police('Cinzel', 'normal', 14); txt(b.latin, L + doc.getTextWidth(b.titre) + 3, y + 5, 'EBGaramond', 'italic', 11, GRIS) }
-    y += 7
-    if (b.ref) { txt(b.ref, L, y + 2.5, 'EBGaramond', 'normal', 8.5, GRIS); y += 6.5 }
+    // psaume en colonnes : il peut commencer en bas de page si le ton et trois versets y tiennent
+    const debutColonnes = rangs.length ? hTete + hScore + 1.5 + rangs.slice(0, 3).reduce((a, r) => a + r.h + 1.1, 0) : 0
+    if (rangs.length && y + total > BAS && y > HAUT + 1 && y + debutColonnes > BAS) nouvellePage()
+    else if (!rangs.length && y + total > BAS && y > HAUT + 1 && (total <= BAS - HAUT || y + hTete + premiere > BAS)) nouvellePage()
+    if (b.titre) {
+      txt(b.titre, L, y + 5, 'Cinzel', 'normal', 14, b.couleur === 'noir' ? NOIR : ROUGE)
+      if (b.latin) { police('Cinzel', 'normal', 14); txt(b.latin, L + doc.getTextWidth(b.titre) + 3, y + 5, 'EBGaramond', 'italic', 11, GRIS) }
+      y += 7
+      if (b.ref) { txt(b.ref, L, y + 2.5, 'EBGaramond', 'normal', 8.5, GRIS); y += 6.5 }
+    }
     if (b.partition) {
       // la partition entière si elle tient, sinon ligne par ligne sur plusieurs pages (jamais réduite)
       const p = b.partition, n = p.lignes.length
@@ -203,14 +216,15 @@ export function mettreEnPage(doc, entete, blocs, o) {
         if (a < n) nouvellePage()
       }
     }
-    if (versets.length) {
+    if (rangs.length) {
       y += 1.5
-      for (const v of versets) {
-        const h = v.lignes.length * ilV
-        if (y + h > BAS) nouvellePage()
-        if (v.num) txt(v.num, L + RETRAIT - 1.5, y + tV * PT * 0.95, 'EBGaramond', 'normal', tV * 0.72, GRIS, 'right')
-        v.lignes.forEach((lg, j) => lg.forEach((sg) => txt(sg.s, L + RETRAIT + sg.x, y + tV * PT * 0.95 + j * ilV, 'EBGaramond', sg.st, tV, sg.st === 'bold' ? NOIR : NOIR)))
-        y += h + 0.9
+      for (const r of rangs) {
+        if (y + r.h > BAS) nouvellePage()
+        if (r.num) txt(r.num, L + NUM - 1.5, y + tV * PT * 0.95, 'EBGaramond', 'normal', tV * 0.72, GRIS, 'right')
+        r.la.forEach((lg, j) => lg.forEach((sg) => txt(sg.s, L + NUM + sg.x, y + tV * PT * 0.95 + j * ilV, 'EBGaramond', sg.st, tV, NOIR)))
+        r.fr.forEach((lg, j) => lg.forEach((sg) => txt(sg.s, xFr + sg.x, y + tF * PT * 0.95 + j * ilF, 'EBGaramond', 'italic', tF, GRIS)))
+        if (deuxCol) ops.push({ t: 'line', x1: xFr - GAP / 2, y1: y - 0.6, x2: xFr - GAP / 2, y2: y + r.h + 0.5, c: [205, 198, 210], lw: 0.25 })
+        y += r.h + 1.1
       }
     }
     if (lignesTr.length && y + hTr > BAS) nouvellePage()

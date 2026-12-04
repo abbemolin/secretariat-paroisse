@@ -48,8 +48,9 @@ Les utilisateurs (curé, vicaire, secrétaire) ont leur **propre compte dans l'a
   (retenu pour la messe), taille des oraisons, **aperçu A4**, **PDF**, rangement dans le Drive (`Partage/Livrets`) et
   **envoi** à un groupe de contacts. Partitions et textes : données publiques de l'AppMesse (`data/livret/`).
   Onglet **Vêpres** : les Vêpres du soir d'un jour (calendrier propre, premières Vêpres la veille des fêtes), notées par
-  l'AppMesse (`data/breviaire/…/Vespera-gregorien.json`) : antiennes, psaumes sur leur ton (entièrement notés, ou ton noté
-  puis texte pointé), capitule, hymne, verset, Magnificat, oraison, conclusion, traductions. Antienne sans partition dans
+  l'AppMesse (`data/breviaire/…/Vespera-gregorien.json`) : antiennes notées, psaumes et Magnificat (ton noté sur le 1er
+  verset, puis texte pointé latin | français en deux colonnes), hymne notée strophe par strophe avec sa traduction,
+  *Deus in adjutorium*, capitule et oraison en texte (latin | français), verset et conclusion notés. Antienne sans partition dans
   l'office : retrouvée dans GregoBase par son texte. Même aperçu, PDF, Drive et envoi.
 - **Notifications** : dans l'appli (cloche) et **sur le téléphone** (à activer dans Mon compte).
 - **Réglages** : paroisse, signatures, réponses types, journal de toutes les actions.
