@@ -163,7 +163,9 @@ export function mettreEnPage(doc, entete, blocs, o) {
   y += 22
   for (const b of blocs) {
     let hScore = 0
-    const ech = b.partition ? LW / b.partition.w : 1
+    // hymne : strophe notée à gauche (64 %), traduction en vers à droite
+    const cote = !!(b.tradCote && b.partition && o.traductions && b.trad), wS = LW * 0.64, xT = L + wS + 5, wT = LW - wS - 5
+    const ech = b.partition ? (cote ? wS : LW) / b.partition.w : 1
     if (b.partition) hScore = b.partition.h * ech
     const tLa = o.tailleOraisons * T, ilLa = tLa * PT * 1.3
     police('EBGaramond', 'normal', tLa)
@@ -173,7 +175,7 @@ export function mettreEnPage(doc, entete, blocs, o) {
     if (b.tradVers) tTr = Math.max(9.5, o.tailleOraisons - 1)   // hymne : jamais réduite, traduction comprise
     police('EBGaramond', 'italic', tTr)
     const ilTr = tTr * PT * (b.tradVers ? 1.3 : 1.22)
-    const lignesTr = o.traductions && b.trad ? doc.splitTextToSize(b.trad, LW - xTr - 1) : []
+    const lignesTr = o.traductions && b.trad ? doc.splitTextToSize(b.trad, cote ? wT : LW - xTr - 1) : []
     // deux colonnes : latin (texte pointé des psaumes) | français, ligne à ligne
     const tV = o.tailleOraisons * T, ilV = tV * PT * 1.28, tF = Math.max(8, tV - 1.5), ilF = tF * PT * 1.25
     const deuxCol = o.traductions && (b.colonnes || []).some((c) => c.fr)
@@ -187,7 +189,8 @@ export function mettreEnPage(doc, entete, blocs, o) {
     const hVersets = rangs.reduce((a, r) => a + r.h + 1.1, rangs.length ? 1.5 : 0)
     const hTete = b.titre ? 7 + (b.ref ? 6.5 : 0) : 0
     const hTexte = lignesLa.length ? lignesLa.length * ilLa + 1.5 : 0
-    const hTr = lignesTr.length ? lignesTr.length * ilTr + 3 : 0
+    const hTr = cote ? 0 : lignesTr.length ? lignesTr.length * ilTr + 3 : 0
+    if (cote) hScore = Math.max(hScore, lignesTr.length * ilTr + 2)
     const nouvellePage = () => { ops = []; pages.push(ops); y = HAUT }
     if (b.suite) y -= 4   // strophe suivante d'une hymne : collée à la précédente
     const total = hTete + hScore + hVersets + hTexte + hTr + 6
@@ -201,6 +204,14 @@ export function mettreEnPage(doc, entete, blocs, o) {
       if (b.latin) { police('Cinzel', 'normal', 14); txt(b.latin, L + doc.getTextWidth(b.titre) + 3, y + 5, 'EBGaramond', 'italic', 11, GRIS) }
       y += 7
       if (b.ref) { txt(b.ref, L, y + 2.5, 'EBGaramond', 'normal', 8.5, GRIS); y += 6.5 }
+    }
+    if (cote) {
+      const p = b.partition, hS = p.h * ech
+      if (y + hScore > BAS && y > HAUT + 1) nouvellePage()
+      ops.push({ t: 'svg', p, a: 0, b: p.lignes.length, x: L, y, w: wS, h: hS })
+      lignesTr.forEach((s, j) => txt(s, xT, y + 2 + tTr * PT * 0.95 + j * ilTr, 'EBGaramond', 'italic', tTr, GRIS))
+      y += hScore + 3 * ESP
+      continue
     }
     if (b.partition) {
       // la partition entière si elle tient, sinon ligne par ligne sur plusieurs pages (jamais réduite)
