@@ -5,7 +5,7 @@ import { api } from '../api.js'
 import { telechargerBlob } from '../pdf.js'
 import { Chargement, EnTete, Erreur, Modale, dateCourte, useConfirmer, useNotif } from '../ui.jsx'
 import { bibliotheque, chercherMesses, indexChants, indexMesses, lireMesse, messesDuJour, plat } from '../livret/donnees.js'
-import { CREDOS, KYRIALES, MARIALES, NOMS_KYRIALE, TONS_PREFACE, composer, sousTitre } from '../livret/regles.js'
+import { CREDOS, KYRIALES, MARIALES, MENTIONS_MARIA, NOMS_KYRIALE, NOMS_PREFACE, PREFACES_LOCALES, PREFACES_MISSEL, TONS_PREFACE, composer, sousTitre, tonDisponible } from '../livret/regles.js'
 import { TRAD_MARIALES, apercu, nomFichier, pdf, refPiece, sourcePiece, titrePiece } from '../livret/livret.js'
 import { SERIF, TITRE, chargerPolices, dessiner } from '../livret/rendu.js'
 
@@ -14,7 +14,7 @@ const NOMS_PARTIES = { in: 'Introït', gr: 'Graduel', al: 'Alléluia', tr: 'Trai
 const PARTIE_GB = { Introitus: 'in', Graduale: 'gr', Alleluia: 'al', Tractus: 'tr', Sequentia: 'se', Offertorium: 'of', Communio: 'co' }
 const isoAuj = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 
-/** Livret de chant : n'importe quelle messe du missel de 1962, composée selon les règles de la paroisse. */
+/** Partitions de la messe : n'importe quelle messe du missel de 1962, composée selon les règles de la paroisse. */
 export default function Livret() {
   const notifier = useNotif()
   const [params, setParams] = useSearchParams()
@@ -55,7 +55,7 @@ export default function Livret() {
     else if (params.get('messe')) ouvrirMesse(params.get('messe'), params.get('date') || '')
   }, [biblio, params, ouvrirLivret, ouvrirMesse])
 
-  if (erreur) return <div className="space-y-3"><EnTete titre="Livret de chant" /><Erreur erreur={erreur} reessayer={() => { setErreur(null); bibliotheque().then(setBiblio).catch(setErreur) }} /><p className="text-sm text-nuit-600">Les données du livret sont publiées par l’AppMesse (dossier data/livret).</p></div>
+  if (erreur) return <div className="space-y-3"><EnTete titre="Partitions de la messe" /><Erreur erreur={erreur} reessayer={() => { setErreur(null); bibliotheque().then(setBiblio).catch(setErreur) }} /><p className="text-sm text-nuit-600">Les données du livret sont publiées par l’AppMesse (dossier data/livret).</p></div>
   if (!biblio || ouverture) return <Chargement texte={ouverture ? 'Composition du livret…' : 'Chargement…'} />
   if (!livret) return <Choix ouvrirMesse={ouvrirMesse} ouvrirLivret={ouvrirLivret} />
   return <Editeur livret={livret} setLivret={setLivret} biblio={biblio} setChoix={setChoix} fermer={() => { setLivret(null); setParams({}, { replace: true }) }} />
@@ -86,7 +86,7 @@ function Choix({ ouvrirMesse, ouvrirLivret }) {
   }
   return (
     <div className="mx-auto max-w-3xl">
-      <EnTete titre="Livret de chant" sousTitre="N’importe quelle messe du missel de 1962 : partitions grégoriennes, oraisons, aperçu, PDF" />
+      <EnTete titre="Partitions de la messe" sousTitre="N’importe quelle messe du missel de 1962 : partitions grégoriennes, oraisons, aperçu, PDF" />
       <div className="carte space-y-4 p-4">
         <div>
           <label className="etiquette" htmlFor="livret-q">Chercher une messe</label>
@@ -198,7 +198,7 @@ function Editeur({ livret: l, setLivret, biblio, setChoix, fermer }) {
       </div>
 
       {/* Réglages */}
-      <div className="carte mb-3 grid grid-cols-2 gap-3 p-3 sm:grid-cols-3">
+      <div className="carte mb-3 grid grid-cols-2 gap-3 p-3 sm:grid-cols-4">
         <Reglage etiquette="Kyriale">
           <select className="champ" value={l.kyriale} onChange={(e) => maj({ kyriale: e.target.value })} disabled={l.requiem}>
             {KYRIALES.map((k) => <option key={k} value={k}>{k} · {NOMS_KYRIALE[k]}</option>)}
@@ -210,8 +210,17 @@ function Editeur({ livret: l, setLivret, biblio, setChoix, fermer }) {
           </select>
         </Reglage>
         <Reglage etiquette="Préface">
+          <select className="champ" value={l.preface.cle} onChange={(e) => {
+            const cle = e.target.value
+            maj({ preface: { ...l.preface, cle, ton: tonDisponible(biblio, cle, l.preface.ton) ? l.preface.ton : 'solemnis', mention: cle === 'Maria' ? l.preface.mention || 'Veneratióne' : l.preface.mention } })
+          }}>
+            <optgroup label="Missel romain de 1962">{PREFACES_MISSEL.map((k) => <option key={k} value={k}>{NOMS_PREFACE[k].replace(/^./, (c) => c.toUpperCase())}</option>)}</optgroup>
+            <optgroup label="Usages locaux">{PREFACES_LOCALES.map((k) => <option key={k} value={k}>{NOMS_PREFACE[k].replace(/^./, (c) => c.toUpperCase())}</option>)}</optgroup>
+          </select>
+        </Reglage>
+        <Reglage etiquette="Ton de la préface">
           <select className="champ" value={l.preface.ton} onChange={(e) => maj({ preface: { ...l.preface, ton: e.target.value } })}>
-            {Object.entries(TONS_PREFACE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            {Object.entries(TONS_PREFACE).map(([k, v]) => <option key={k} value={k} disabled={!tonDisponible(biblio, l.preface.cle, k)}>{v}</option>)}
           </select>
         </Reglage>
         <Reglage etiquette="Antienne mariale">
@@ -233,7 +242,9 @@ function Editeur({ livret: l, setLivret, biblio, setChoix, fermer }) {
       {l.preface.cle === 'Maria' && (
         <div className="carte mb-3 flex flex-wrap items-center gap-2 p-3 text-sm">
           <span className="text-nuit-600">Préface de la Sainte Vierge : <i>Et te in</i></span>
-          <input className="champ w-56" value={l.preface.mention} onChange={(e) => maj({ preface: { ...l.preface, mention: e.target.value } })} aria-label="Mention de la préface" />
+          <input className="champ w-64" list="mentions-maria" value={l.preface.mention} onChange={(e) => maj({ preface: { ...l.preface, mention: e.target.value } })} aria-label="Mention de la préface" />
+          <datalist id="mentions-maria">{MENTIONS_MARIA.map((m) => <option key={m} value={m} />)}</datalist>
+          <span className="text-xs text-nuit-600/70">Choisir dans la liste ou écrire la mention de la fête.</span>
         </div>
       )}
 
@@ -408,8 +419,8 @@ function Envoi({ livret: l, biblio, onFermer }) {
   const notifier = useNotif()
   const [groupes, setGroupes] = useState(null)
   const [groupe, setGroupe] = useState('')
-  const [sujet, setSujet] = useState(`Livret de chant – ${l.titre}${l.date ? ' – ' + dateCourte(l.date) : ''}`)
-  const [corps, setCorps] = useState(`Bonjour,\n\nVoici le livret de chant de la messe « ${l.titre} »${l.date ? ' du ' + dateCourte(l.date) : ''}.\n\nBonne préparation !`)
+  const [sujet, setSujet] = useState(`Partitions – ${l.titre}${l.date ? ' – ' + dateCourte(l.date) : ''}`)
+  const [corps, setCorps] = useState(`Bonjour,\n\nVoici les partitions de la messe « ${l.titre} »${l.date ? ' du ' + dateCourte(l.date) : ''}.\n\nBonne préparation !`)
   const [essai, setEssai] = useState(null)
   const [etat, setEtat] = useState('')
   const [occupe, setOccupe] = useState(false)
