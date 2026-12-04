@@ -54,7 +54,7 @@ const IntentionsCalendrier = page(() => import('./pages/IntentionsCalendrier.jsx
 const IntentionsGerer = page(() => import('./pages/IntentionsGerer.jsx'), '/intentions/gerer')
 const Paroissiens = page(() => import('./pages/Paroissiens.jsx'), '/paroissiens')
 const Propositions = page(() => import('./pages/Propositions.jsx'), '/propositions')
-const Livret = page(() => import('./pages/Livret.jsx'), '/livret')
+const Livret = page(() => import('./pages/Livret.jsx'), '/partitions')
 let prechargees = false
 function prechargerPages() {
   if (prechargees) return
@@ -77,7 +77,6 @@ const MENU = [
   { to: '/courrier', label: 'Courrier', icone: Mail, droit: 'mail', bas: true },
   { to: '/contacts', label: 'Contacts', icone: Contact, droit: 'contacts' },
   { to: '/agenda', label: 'Agenda', icone: CalendarDays, droit: 'agenda', bas: true },
-  { to: '/livret', label: 'Livret de chant', icone: Music },
   { groupe: 'Sacrements', items: [
     { to: '/dossiers', label: 'Dossiers', icone: FolderHeart, droit: 'dossiers', bas: true },
     { to: '/formulaires', label: 'Formulaires', icone: ClipboardList, droit: 'dossiers' },
@@ -110,7 +109,9 @@ const TUILES = [
   { cle: 'secretariat', titre: 'Secrétariat', texte: 'Courrier, agenda, dossiers, catéchèse', icone: Mail, chemin: '/' },
   { cle: 'intentions', titre: 'Intentions de messe', texte: 'Aujourd\'hui, calendrier, gestion des intentions', icone: Church, chemin: '/intentions', droit: 'intentions' },
   { cle: 'annonces', titre: 'Annonces et newsletter', texte: 'Annonces, feuille de semaine, newsletter', icone: Megaphone, chemin: '/annonces', droit: 'annonces' },
-  { cle: 'liturgie', titre: 'Liturgie', texte: 'Bréviaire, messe du jour, ordo, Bible', icone: BookOpenText, chemin: '/breviaire', droit: 'liturgie' }
+  // Liturgie : ouverte à toute l'équipe pour « Partitions de la messe » ; le reste demande le droit « liturgie »
+  { cle: 'liturgie', titre: 'Liturgie', texte: 'Bréviaire, messe du jour, partitions, ordo, Bible', icone: BookOpenText, chemin: '/breviaire', droit: 'liturgie',
+    sansDroit: { texte: 'Partitions de la messe', chemin: '/partitions' } }
 ]
 const MENU_ANNONCES = [
   { to: '/annonces', label: 'Annonces', icone: Megaphone, bas: true },
@@ -125,6 +126,7 @@ const MENU_INTENTIONS = [
 const MENU_LITURGIE = [
   { to: '/breviaire', label: 'Bréviaire', icone: Sun, bas: true },
   { to: '/messe', label: 'Messe du jour', icone: Cross, bas: true },
+  { to: '/partitions', label: 'Partitions de la messe', court: 'Partitions', icone: Music, tous: true },
   { to: '/ordo', label: 'Ordo', icone: ScrollText, bas: true },
   { to: '/bible', label: 'Bible', icone: BookHeart, bas: true },
   { to: '/calendrier-propre', label: 'Calendrier propre', icone: CalendarRange }
@@ -132,7 +134,7 @@ const MENU_LITURGIE = [
 const tuileDuChemin = (chemin) => {
   const p = chemin.split('/')[1]
   if (['annonces', 'semaine', 'newsletter'].includes(p)) return 'annonces'
-  if (['breviaire', 'messe', 'ordo', 'bible', 'calendrier-propre'].includes(p)) return 'liturgie'
+  if (['breviaire', 'messe', 'ordo', 'bible', 'calendrier-propre', 'partitions'].includes(p)) return 'liturgie'
   if (p === 'intentions') return 'intentions'
   return 'secretariat'
 }
@@ -142,7 +144,8 @@ const NOM_TUILE = { annonces: 'Annonces et newsletter', liturgie: 'Liturgie', in
 export function Espaces() {
   const { peut } = useApp()
   const nav = useNavigate()
-  const autres = TUILES.filter((t) => t.cle !== 'secretariat' && !t.bientot && peut(t.droit))
+  const autres = TUILES.filter((t) => t.cle !== 'secretariat' && !t.bientot && (peut(t.droit) || t.sansDroit))
+    .map((t) => (peut(t.droit) || !t.sansDroit ? t : { ...t, ...t.sansDroit }))
   if (!autres.length) return null
   return (
     <nav aria-label="Espaces" className="grid gap-3 sm:grid-cols-3">
@@ -413,7 +416,7 @@ function Cadre() {
     viderFile()
     return () => { fin(); window.removeEventListener('file-erreur', refus) }
   }, [notifier])
-  const menu = tuile === 'annonces' ? MENU_ANNONCES : tuile === 'liturgie' ? MENU_LITURGIE : tuile === 'intentions' ? MENU_INTENTIONS : MENU.map((m) => (m.items ? { ...m, items: m.items.filter((x) => peut(x.droit)) } : m)).filter((m) => (m.items ? m.items.length : peut(m.droit)))
+  const menu = tuile === 'annonces' ? MENU_ANNONCES : tuile === 'liturgie' ? MENU_LITURGIE.filter((m) => m.tous || peut('liturgie')).map((m) => (peut('liturgie') ? m : { ...m, bas: true })) : tuile === 'intentions' ? MENU_INTENTIONS : MENU.map((m) => (m.items ? { ...m, items: m.items.filter((x) => peut(x.droit)) } : m)).filter((m) => (m.items ? m.items.length : peut(m.droit)))
   const bas = aplatir(menu).filter((m) => m.bas)
   if (loc.pathname === '/tuiles') return <Navigate to="/" replace />   // ancien écran des tuiles : fusionné avec l'accueil
   return (
@@ -488,7 +491,8 @@ function Cadre() {
               {peut('intentions') && <Route path="/intentions/gerer" element={<IntentionsGerer />} />}
               {peut('paroissiens') && <Route path="/paroissiens" element={<Paroissiens />} />}
               {peut('propositions') && <Route path="/propositions" element={<Propositions />} />}
-              <Route path="/livret" element={<Livret />} />
+              <Route path="/partitions" element={<Livret />} />
+              <Route path="/livret" element={<Navigate to={'/partitions' + loc.search} replace />} />
               <Route path="/aide" element={<Aide />} />
               <Route path="/compte" element={<Compte />} />
               <Route path="*" element={<Navigate to="/" replace />} />

@@ -15,6 +15,12 @@ export const NOMS_PREFACE = { Communis: 'commune', Nat: 'de la Nativité', Epi: 
   Pasch: 'pascale', Asc: 'de l’Ascension', Cord: 'du Sacré-Cœur', Regis: 'du Christ-Roi', Spiritu: 'du Saint-Esprit', Pent: 'du Saint-Esprit',
   Trinitate: 'de la Sainte Trinité', Maria: 'de la Sainte Vierge', Joseph: 'de saint Joseph', Apostolis: 'des Apôtres', Defunctorum: 'des défunts',
   Sacramento: 'du Saint-Sacrement', Dedicatio: 'de la Dédicace', Sanctis: 'de tous les saints', Baptista: 'de saint Jean-Baptiste' }
+/** Menu des préfaces : celles du Missel romain de 1962, puis les usages locaux présents dans GregoBase. */
+export const PREFACES_MISSEL = ['Communis', 'Nat', 'Epi', 'Quad', 'Quad5', 'Pasch', 'Asc', 'Cord', 'Regis', 'Spiritu', 'Trinitate', 'Maria', 'Joseph', 'Apostolis', 'Defunctorum']
+export const PREFACES_LOCALES = ['Sacramento', 'Dedicatio', 'Sanctis', 'Baptista']
+/** Mentions de la préface de la Sainte Vierge (« Et te in … »). */
+export const MENTIONS_MARIA = ['Veneratióne', 'Conceptióne immaculáta', 'Nativitáte', 'Annuntiatióne', 'Visitatióne', 'Purificatióne',
+  'Assumptióne', 'Festivitáte', 'Transfixióne', 'Præsentatióne', 'Commemoratióne', 'Apparitióne']
 
 const PARTIES = { Introitus: ['Introït', 'Introitus', 'Intr.'], Graduale: ['Graduel', 'Graduale', 'Grad.'], Alleluia: ['Alléluia', 'Alleluia', ''],
   Tractus: ['Trait', 'Tractus', 'Tract.'], Sequentia: ['Séquence', 'Sequentia', ''], Offertorium: ['Offertoire', 'Offertorium', 'Off.'],
@@ -91,7 +97,7 @@ export function composer(m, biblio, o = {}) {
   ordre.push({ cle: 'Credo', type: 'ordinaire', titre: 'Credo', ordinaire: 'credo', actif: !!m.credo })
   prend('Offertorium')
   const sec = oraison('Secreta', 'Secrète', 'Secreta', null, false); if (sec) ordre.push(sec)
-  ordre.push({ cle: 'Prefatio', type: 'ordinaire', titre: `Préface ${NOMS_PREFACE[m.prefatio] || 'commune'}`, latin: 'Præfatio', ordinaire: 'preface', actif: true })
+  ordre.push({ cle: 'Prefatio', type: 'ordinaire', titre: 'Préface', latin: 'Præfatio', ordinaire: 'preface', actif: true })
   ordre.push({ cle: 'Sanctus', type: 'ordinaire', titre: 'Sanctus', ordinaire: 'sanctus', actif: true })
   ordre.push({ cle: 'Agnus', type: 'ordinaire', titre: 'Agnus Dei', ordinaire: 'agnus', actif: true })
   prend('Communio')
@@ -111,7 +117,7 @@ export function composer(m, biblio, o = {}) {
 
   return {
     messeId: m.id, titre: m.fr, titreLa: m.la, date: o.date || '', temps, tp,
-    kyriale: kyr, credo: 'III', preface: { cle: m.prefatio || 'Communis', ton: 'solemnis', mention: m.prefatio === 'Maria' ? mentionPreface(m.prefatio_mot) : '' },
+    kyriale: kyr, credo: 'III', preface: { cle: m.prefatio === 'Pent' ? 'Spiritu' : m.prefatio || 'Communis', ton: 'solemnis', mention: m.prefatio === 'Maria' ? mentionPreface(m.prefatio_mot) : '' },
     requiem, traductions: true, tailleOraisons: 11.5, pieces: ordre,
     soustitre: ''
   }
@@ -143,6 +149,9 @@ export function partition(livret, p, biblio) {
     default: return { id: null }
   }
 }
+
+/** Le ton demandé existe-t-il pour cette préface ? (les défunts n'ont que le ton solennel) */
+export function tonDisponible(biblio, cle, ton) { return !!biblio.prefaces?.[cle]?.[ton] }
 
 /** Sous-titre du PDF. */
 export function sousTitre(l) {

@@ -1,7 +1,7 @@
 // Livret → blocs mis en page (partitions gravées, textes) → aperçu ou PDF.
 import { gabc, indexChants } from './donnees.js'
 import { preparer } from './gabc.js'
-import { MARIALES, partition, sousTitre } from './regles.js'
+import { MARIALES, NOMS_PREFACE, partition, sousTitre } from './regles.js'
 import { mettreEnPage, nouveauDoc, svgPourPdf, versApercu, versPdf } from './rendu.js'
 
 const ROMAIN = { 1: 'I', 2: 'II', 3: 'III', 4: 'IV', 5: 'V', 6: 'VI', 7: 'VII', 8: 'VIII' }
@@ -16,9 +16,9 @@ export const TRAD_MARIALES = {
 /** Titre affiché d'une pièce (Kyrie IX, Credo III, Alma Redemptoris Mater…). */
 export function titrePiece(l, p) {
   if (p.mariale) return MARIALES[p.mariale] || p.titre
+  if (p.ordinaire === 'preface') return `Préface ${NOMS_PREFACE[l.preface.cle] || 'commune'}`
   if (p.type !== 'ordinaire' || l.requiem) return p.titre
   if (p.ordinaire === 'credo') return `Credo ${l.credo}`
-  if (p.ordinaire === 'preface') return p.titre
   return `${p.titre} ${l.kyriale}`
 }
 
