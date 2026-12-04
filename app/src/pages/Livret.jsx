@@ -424,13 +424,13 @@ const PieceVepres = memo(function PieceVepres({ livret: l, p, majPiece }) {
     return () => { vivant = false }
   }, [p.type, p.src, p.gregobase])   // eslint-disable-line react-hooks/exhaustive-deps
   const cols = p.psaume || p.sansNotes ? colonnesVepres(p, sp?.versets) : null
-  const trad = (t) => l.traductions && t && <p className="mt-2 whitespace-pre-line italic leading-snug text-nuit-600" style={{ fontFamily: SERIF, fontSize: `${(Math.max(8, l.tailleOraisons - 1.5) * 1.45).toFixed(1)}px` }}>{t}</p>
+  const trad = (t, vers) => l.traductions && t && <p className={`whitespace-pre-line italic leading-snug text-nuit-600 ${vers ? 'mb-2 mt-3 pl-10' : 'mt-2'}`} style={{ fontFamily: SERIF, fontSize: `${(Math.max(8, l.tailleOraisons - (vers ? 1 : 1.5)) * 1.45).toFixed(1)}px` }}>{t}</p>
   const strophes = sp?.strophes?.length > 1 ? sp.strophes : null
   const tr = p.tradStrophes || []
   return (
     <section className={`carte p-3 sm:p-4 ${p.actif ? '' : 'opacity-45'}`}>
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h2 className="text-xl font-semibold text-[#b3122b]" style={{ fontFamily: TITRE }}>{p.titre}</h2>
+        <h2 className="text-xl font-semibold text-[#b3122b]" style={{ fontFamily: TITRE }}>{p.titre}{p.sansTitre && <span className="ml-2 align-middle text-xs font-normal text-nuit-600/70" style={{ fontFamily: 'inherit' }}>(sans titre dans le PDF)</span>}</h2>
         {p.latin && <span className="italic text-nuit-600/80" style={{ fontFamily: SERIF }}>{p.latin}</span>}
         <label className="ml-auto flex min-h-[36px] items-center gap-1.5 text-sm text-nuit-600"><input type="checkbox" checked={p.actif} onChange={(e) => majPiece(p.cle, { actif: e.target.checked })} />Dans le livret</label>
       </div>
@@ -439,13 +439,13 @@ const PieceVepres = memo(function PieceVepres({ livret: l, p, majPiece }) {
         {p.type === 'gabc' && sp === undefined && <span className="text-sm italic text-nuit-600/60">Gravure…</span>}
         {p.type === 'gabc' && sp === null && <p className="text-sm text-red-700">Partition indisponible.</p>}
         {strophes
-          ? strophes.map((st, k) => <div key={k} className={k ? 'mt-3' : ''}><Score source={st} />{trad(k === strophes.length - 1 ? tr.slice(k).join('\n') : tr[k])}</div>)
+          ? strophes.map((st, k) => <div key={k} className={k ? 'mt-3' : ''}><Score source={st} />{trad(k === strophes.length - 1 ? tr.slice(k).join('\n\n') : tr[k], true)}</div>)
           : sp?.source && <Score source={sp.source} />}
         {cols
           ? <Colonnes cols={cols} traductions={l.traductions} taille={l.tailleOraisons} />
           : p.hymne && p.type === 'texte'
             ? String(p.texteLa || '').split('\n').map((t, k, st) => (
-              <div key={k} className={k ? 'mt-3' : ''}><Oraison p={{ texteLa: t }} taille={l.tailleOraisons} />{trad(k === st.length - 1 ? (p.tradStrophes || []).slice(k).join('\n') : p.tradStrophes?.[k])}</div>))
+              <div key={k} className={k ? 'mt-3' : ''}><Oraison p={{ texteLa: t }} taille={l.tailleOraisons} />{trad(k === st.length - 1 ? (p.tradStrophes || []).slice(k).join('\n\n') : p.tradStrophes?.[k], true)}</div>))
             : <>{p.type === 'texte' && <Oraison p={p} taille={l.tailleOraisons} />}{!strophes && trad(p.trad)}</>}
       </>)}
     </section>
