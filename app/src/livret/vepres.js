@@ -15,9 +15,10 @@ export async function chargerVepres(iso) {
     cache.set(iso, (async () => {
       const [g, t] = await Promise.all([lireFichier(chemin(iso, 'Vespera-gregorien')).catch(() => null), lireFichier(chemin(iso, 'Vespera'))])
       if (!t && !g) throw new Error('Les Vêpres de ce jour ne sont pas encore dans l’AppMesse.')
-      const lat = g?.lignes?.length ? g.lignes : (t?.lignes || []).map((l) => l[0])
+      const la = (t?.lignes || []).map((l) => l[0] || '')
+      const lat = g?.lignes?.length ? g.lignes : la
       const fr = (t?.lignes || []).map((l) => l[1] || '')
-      return { g: lat, fr, titre: (g || t).titre || '', titreFr: (t || g).titre_fr || '' }
+      return { g: lat, la, fr, titre: (g || t).titre || '', titreFr: (t || g).titre_fr || '' }
     })().catch((e) => { cache.delete(iso); throw e }))
   }
   return cache.get(iso)
@@ -39,7 +40,7 @@ function lignesHtml(html) {
     t = t.replace(/<span class="do-petit">[^<]*<\/span>/g, '')        // numéros de versets
       .replace(/<span class="do-titre"><b><i>([^<]*)<\/i><\/b><\/span>/g, '$1')   // lettrines
       .replace(/<span class="do-rubr"><b><i>([^<]*)<\/i><\/b><\/span>/g, '$1')
-      .replace(/<span class="do-rubr">✠<\/span>/g, '✠')
+      .replace(/<span class="do-rubr">✠<\/span>/g, '+')   // signe de croix (✠ absent des polices du PDF)
       .replace(/<[^>]+>/g, '').replace(/\{[^}]*\}/g, '').replace(/^\s*\[\d+\]\s*/, '')
     return { rub, titre, t: decoder(t).replace(/\s+/g, ' ').trim() }
   })
@@ -173,7 +174,9 @@ export async function composerVepres(iso) {
       }
     }
   }
-  traduire(pieces, o.fr)
+  // Deus in adjutorium, capitule et oraison : en texte, latin | français (le célébrant les chante seul)
+  for (const p of pieces) if (['Introduction', 'Capitule', 'Oraison'].includes(p.cle)) Object.assign(p, { type: 'texte', sansNotes: true })
+  traduire(pieces, o.fr, o.la)
   for (const p of pieces) { delete p.nom; delete p.debut }
   return {
     genre: 'vepres', messeId: 'Vespera/' + iso, date: iso,
@@ -206,48 +209,70 @@ function antienneGregobase(ants, texte) {
   return best?.id || null
 }
 
-/** Traductions : chaque pièce prend, dans la ligne française correspondante, le passage qui lui revient. */
-function traduire(pieces, fr) {
+const R_ANT = /^Ant\./, R_PS = /^(Psalmus|Canticum|Psaume|Cantique)/, R_HYM = /^Hymn/, R_COMM = /^Comm[eé]mor/
+
+/**
+ * Une ligne de l'office (latin ou français, en texte) → pour chaque pièce, le passage qui lui revient :
+ * { ant (texte), versets [..] (psaume), strophes [..] (hymne), lignes [..] (le reste, ℣. ℟. compris) }.
+ */
+function partager(ps, html) {
+  const L = lignesHtml(html || '').filter((l) => !l.titre)
+  const out = new Map()
+  let c = 0
+  const texte = (l) => ((/^[℣℟]/.test(l.rub) ? l.rub + ' ' : '') + l.t).trim()
+  for (const p of ps) {
+    const r = {}
+    out.set(p, r)
+    if (p.antienne) {
+      const k = L.findIndex((l, x) => x >= c && R_ANT.test(l.rub))
+      if (k >= 0) { r.ant = L[k].t.replace(/\s*\*\s*/, ' '); c = k + 1 }
+    } else if (p.psaume) {
+      let k = L.findIndex((l, x) => x >= c && R_PS.test(l.rub))
+      if (k < 0) k = c - 1
+      r.versets = []
+      for (k = k + 1; k < L.length && !R_ANT.test(L[k].rub) && !R_COMM.test(L[k].rub); k++) if (L[k].t && !RE_REF.test(L[k].rub)) r.versets.push(texte(L[k]).replace(/^[℣℟]\.\s*/, ''))
+      c = k
+    } else if (p.hymne) {
+      let k = L.findIndex((l, x) => x >= c && R_HYM.test(l.rub))
+      if (k >= 0) {
+        r.strophes = [[]]
+        for (k = k + 1; k < L.length && L[k].rub !== '℣.' && !R_ANT.test(L[k].rub); k++) {
+          if (L[k].rub && L[k].rub.length > 30) continue   // rubrique (« Prima stropha… »)
+          if (!L[k].t) { if (r.strophes[r.strophes.length - 1].length) r.strophes.push([]); continue }
+          r.strophes[r.strophes.length - 1].push(L[k].t)
+        }
+        r.strophes = r.strophes.filter((x) => x.length).map((x) => x.join(' / '))
+        c = k
+      }
+    } else {
+      // introduction, capitule, verset, oraison, conclusion : jusqu'au ℣. qui suit un ℟., ou à la pièce suivante
+      r.lignes = []
+      let rep = false
+      for (; c < L.length; c++) {
+        const l = L[c]
+        if (R_ANT.test(l.rub) || R_HYM.test(l.rub) || R_PS.test(l.rub) || R_COMM.test(l.rub)) break
+        if (l.rub === '℣.' && rep) break
+        if (l.rub === '℟.') rep = true
+        if (l.t) r.lignes.push(texte(l))
+      }
+    }
+  }
+  return out
+}
+
+/** Traductions (et texte latin des pièces sans notes) : chaque pièce prend le passage de sa ligne. */
+function traduire(pieces, fr, la) {
   const parLigne = new Map()
   pieces.forEach((p) => { if (!parLigne.has(p.ligne)) parLigne.set(p.ligne, []); parLigne.get(p.ligne).push(p) })
   for (const [i, ps] of parLigne) {
-    const L = lignesHtml(fr[i] || '').filter((l) => !l.titre && (l.t || l.rub))
-    let c = 0
-    const texte = (l) => ((/^[℣℟]/.test(l.rub) ? l.rub + ' ' : '') + l.t).trim()
+    const f = partager(ps, fr[i]), l = partager(ps, la[i])
     for (const p of ps) {
-      if (p.type === 'texte' && !p.antienne && !p.psaume) { p.trad = L.map(texte).filter(Boolean).join(' '); continue }
-      if (p.antienne) {
-        const k = L.findIndex((l, x) => x >= c && l.rub === 'Ant.')
-        if (k >= 0) { p.trad = L[k].t.replace(/\s*\*\s*/, ' '); c = k + 1 }
-        continue
-      }
-      if (p.psaume) {
-        let k = L.findIndex((l, x) => x >= c && /^(Psaume|Cantique|Ps\b)/.test(l.rub))
-        if (k < 0) k = c - 1
-        const v = []
-        for (k = k + 1; k < L.length && L[k].rub !== 'Ant.'; k++) if (L[k].t && !RE_REF.test(L[k].rub)) v.push(texte(L[k]).replace(/^[℣℟]\.\s*/, ''))
-        p.trad = v.join('\n'); c = k
-        continue
-      }
-      if (p.hymne) {
-        let k = L.findIndex((l, x) => x >= c && /^Hymne/.test(l.rub))
-        if (k < 0) continue
-        const v = []
-        for (k = k + 1; k < L.length && L[k].rub !== '℣.'; k++) v.push(L[k].t)
-        p.trad = v.join(' ').replace(/\s+/g, ' ').trim(); c = k
-        continue
-      }
-      // capitule, verset, introduction, oraison, conclusion
-      const v = []
-      let r = false
-      for (; c < L.length; c++) {
-        const l = L[c]
-        if (l.rub === 'Ant.' || /^(Hymne|Psaume|Cantique)/.test(l.rub)) break
-        if (l.rub === '℣.' && r) break
-        if (l.rub === '℟.') r = true
-        if (l.t) v.push(texte(l))
-      }
-      p.trad = v.join(' ')
+      const x = f.get(p) || {}
+      if (p.antienne) p.trad = x.ant || ''
+      else if (p.psaume) { p.tradVersets = x.versets || []; p.trad = p.tradVersets.join('\n') }
+      else if (p.hymne) { p.tradStrophes = x.strophes || []; p.trad = p.tradStrophes.join('\n') }
+      else { p.lignesFr = x.lignes || []; p.trad = p.lignesFr.join(' ') }
+      if (p.sansNotes) p.lignesLa = l.get(p)?.lignes || []
     }
   }
 }
@@ -286,7 +311,7 @@ export function decouperPsaume(source) {
   const debut = corps.search(re)
   if (debut < 0) return null
   const ton = source.slice(0, pos + 2) + corps.slice(0, debut) + ' (::)'
-  const blocs = []
+  const blocs = [{ num: '1', txt: corps.slice(0, debut).replace(/^\s*\([a-z]\d\)/, '') }]   // le 1er verset (porte aussi le ton)
   let m, dernier = null
   re.lastIndex = 0
   while ((m = re.exec(corps))) {
@@ -305,6 +330,32 @@ export function decouperPsaume(source) {
     return { num: b.num, runs }
   }).filter((v) => v.runs.length)
   return { ton, versets }
+}
+
+/** Hymne notée → une source par strophe (même clé ; lettrine et annotation sur la 1re seulement), Amen avec la dernière. */
+export function strophesHymne(source) {
+  const pos = source.indexOf('%%')
+  if (pos < 0) return [source]
+  const tete = source.slice(0, pos).trim(), corps = source.slice(pos + 2).trim()
+  const cle = (corps.match(/^\(([cf]b?\d)\)/) || [])[1]
+  const morceaux = corps.split(/\s*\d+\.\s*\(::\)\s*/)
+  if (!cle || morceaux.length < 2) return [source]
+  return morceaux.map((m, k) => {
+    let c = m.trim()
+    if (k) c = `(${cle}) ` + c
+    if (!/\(::\)\s*$/.test(c)) c += ' (::)'
+    return (k ? 'initial-style:0;' : tete) + '\n%%\n' + c
+  })
+}
+
+/** Lignes à deux colonnes (latin | français) : psaume (versets) ou pièce sans notes (lignes). */
+export function colonnesVepres(p, versets) {
+  if (p.sansNotes) {
+    const la = p.lignesLa?.length ? p.lignesLa : [p.texteLa || ''], fr = p.lignesFr || []
+    return Array.from({ length: Math.max(la.length, fr.length) }, (_, i) => ({ num: '', la: [{ s: la[i] || '', st: 'normal' }], fr: fr[i] || '' }))
+  }
+  const v = versets || versetsTexte(p), fr = p.tradVersets || []
+  return v.map((x, i) => ({ num: x.num, la: x.runs, fr: i === v.length - 1 ? fr.slice(i).join(' ') : fr[i] || '' }))
 }
 
 /** Psaume en texte (sans partition) → versets sans repères. */
