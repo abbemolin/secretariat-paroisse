@@ -8,13 +8,14 @@ import { bibliotheque, chercherMesses, indexChants, indexMesses, lireMesse, mess
 import { CREDOS, KYRIALES, MARIALES, MENTIONS_MARIA, NOMS_KYRIALE, NOMS_PREFACE, PREFACES_MISSEL, PREFACES_PROPRES, PIECES_AJOUT, PREFACES_QUO_MAGIS, TONS_PREFACE, composer, pieceAjoutee, sousTitre, tonDisponible } from '../livret/regles.js'
 import { TRAD_MARIALES, apercu, nomFichier, pdf, refPiece, sourcePiece, titrePiece } from '../livret/livret.js'
 import { SERIF, TITRE, chargerPolices, dessiner } from '../livret/rendu.js'
+import { composerVepres, versetsTexte } from '../livret/vepres.js'
 
 const CATEGORIES = { Tempora: 'Temps', Sancti: 'Saints', Commune: 'Communs et votives' }
 const NOMS_PARTIES = { in: 'Introït', gr: 'Graduel', al: 'Alléluia', tr: 'Trait', se: 'Séquence', of: 'Offertoire', co: 'Communion', an: 'Antienne', ky: 'Ordinaire', hy: 'Hymne', va: 'Divers' }
 const PARTIE_GB = { Introitus: 'in', Graduale: 'gr', Alleluia: 'al', Tractus: 'tr', Sequentia: 'se', Offertorium: 'of', Communio: 'co' }
 const isoAuj = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
 
-/** Partitions de la messe : n'importe quelle messe du missel de 1962, composée selon les règles de la paroisse. */
+/** Partitions : la messe (n'importe quelle messe du missel de 1962, selon les règles de la paroisse) et les Vêpres du jour. */
 export default function Livret() {
   const notifier = useNotif()
   const [params, setParams] = useSearchParams()
@@ -40,6 +41,14 @@ export default function Livret() {
     } catch (e) { notifier(e.message, 'erreur') } finally { setOuverture(false) }
   }, [choix, notifier, setParams])
 
+  const ouvrirVepres = useCallback(async (date) => {
+    setOuverture(true)
+    try {
+      setLivret(await composerVepres(date))
+      setParams({ vepres: date }, { replace: true })
+    } catch (e) { notifier(e.message, 'erreur') } finally { setOuverture(false) }
+  }, [notifier, setParams])
+
   const ouvrirLivret = useCallback(async (id) => {
     setOuverture(true)
     try { const l = await api('livret.lire', { id }); setLivret(l); setParams({ livret: id }, { replace: true }) }
@@ -53,17 +62,18 @@ export default function Livret() {
     lu.current = true
     if (params.get('livret')) ouvrirLivret(params.get('livret'))
     else if (params.get('messe')) ouvrirMesse(params.get('messe'), params.get('date') || '')
-  }, [biblio, params, ouvrirLivret, ouvrirMesse])
+    else if (params.get('vepres')) ouvrirVepres(params.get('vepres'))
+  }, [biblio, params, ouvrirLivret, ouvrirMesse, ouvrirVepres])
 
-  if (erreur) return <div className="space-y-3"><EnTete titre="Partitions de la messe" /><Erreur erreur={erreur} reessayer={() => { setErreur(null); bibliotheque().then(setBiblio).catch(setErreur) }} /><p className="text-sm text-nuit-600">Les données du livret sont publiées par l’AppMesse (dossier data/livret).</p></div>
+  if (erreur) return <div className="space-y-3"><EnTete titre="Partitions" /><Erreur erreur={erreur} reessayer={() => { setErreur(null); bibliotheque().then(setBiblio).catch(setErreur) }} /><p className="text-sm text-nuit-600">Les données du livret sont publiées par l’AppMesse (dossier data/livret).</p></div>
   if (!biblio || ouverture) return <Chargement texte={ouverture ? 'Composition du livret…' : 'Chargement…'} />
-  if (!livret) return <Choix ouvrirMesse={ouvrirMesse} ouvrirLivret={ouvrirLivret} />
-  return <Editeur livret={livret} setLivret={setLivret} biblio={biblio} setChoix={setChoix} fermer={() => { setLivret(null); setParams({}, { replace: true }) }} />
+  if (!livret) return <Choix ouvrirMesse={ouvrirMesse} ouvrirVepres={ouvrirVepres} ouvrirLivret={ouvrirLivret} onglet={params.get('office') === 'vepres' ? 'vepres' : 'messe'} setOnglet={(o) => setParams(o === 'vepres' ? { office: 'vepres' } : {}, { replace: true })} />
+  return <Editeur livret={livret} setLivret={setLivret} biblio={biblio} setChoix={setChoix} fermer={() => { setParams(livret.genre === 'vepres' ? { office: 'vepres' } : {}, { replace: true }); setLivret(null) }} />
 }
 
 // ─────────────────────────────── Choix de la messe ───────────────────────────────
 
-function Choix({ ouvrirMesse, ouvrirLivret }) {
+function Choix({ ouvrirMesse, ouvrirVepres, ouvrirLivret, onglet, setOnglet }) {
   const notifier = useNotif()
   const confirmer = useConfirmer()
   const [idx, setIdx] = useState(null)
@@ -86,7 +96,13 @@ function Choix({ ouvrirMesse, ouvrirLivret }) {
   }
   return (
     <div className="mx-auto max-w-3xl">
-      <EnTete titre="Partitions de la messe" sousTitre="N’importe quelle messe du missel de 1962 : partitions grégoriennes, oraisons, aperçu, PDF" />
+      <EnTete titre="Partitions" sousTitre="Livrets de chant grégorien : la messe et les Vêpres, avec aperçu, PDF, Drive et envoi" />
+      <div className="mb-3 flex gap-1 rounded-lg bg-nuit-50/70 p-1" role="tablist">
+        {[['messe', 'Messe'], ['vepres', 'Vêpres']].map(([k, v]) => (
+          <button key={k} role="tab" aria-selected={onglet === k} className={`flex-1 rounded-md px-3 py-2 text-sm font-medium ${onglet === k ? 'bg-white text-nuit shadow-sm' : 'text-nuit-600 hover:text-nuit'}`} onClick={() => setOnglet(k)}>{v}</button>
+        ))}
+      </div>
+      {onglet === 'vepres' ? <ChoixVepres ouvrirVepres={ouvrirVepres} /> : (
       <div className="carte space-y-4 p-4">
         <div>
           <label className="etiquette" htmlFor="livret-q">Chercher une messe</label>
@@ -127,6 +143,7 @@ function Choix({ ouvrirMesse, ouvrirLivret }) {
           )}
         </div>
       </div>
+      )}
 
       <h2 className="mb-2 mt-6 text-xl font-semibold">Livrets enregistrés</h2>
       {!livrets ? <Chargement /> : !livrets.length ? <p className="text-sm text-nuit-600">Aucun livret enregistré pour le moment.</p> : (
@@ -135,6 +152,7 @@ function Choix({ ouvrirMesse, ouvrirLivret }) {
             <li key={l.id} className="flex items-center gap-2 px-3 py-2">
               <button className="min-w-0 flex-1 text-left" onClick={() => ouvrirLivret(l.id)}>
                 <span className="block font-titre text-lg leading-snug text-nuit">{l.titre}{l.date ? ` · ${dateCourte(l.date)}` : ''}</span>
+                {String(l.messeId || '').startsWith('Vespera/') && <span className="mr-2 inline-block rounded bg-[#5b2a6e]/10 px-1.5 text-[11px] font-medium text-[#5b2a6e]">Vêpres</span>}
                 <span className="block text-xs text-nuit-600/80">Modifié le {dateCourte(l.maj_le)}{l.maj_par ? ` par ${l.maj_par}` : ''}</span>
               </button>
               {l.pdf && <a className="btn-icone" href={l.pdf} target="_blank" rel="noreferrer" title="PDF dans le Drive" aria-label="PDF dans le Drive"><FolderUp className="h-4 w-4" /></a>}
@@ -143,6 +161,32 @@ function Choix({ ouvrirMesse, ouvrirLivret }) {
           ))}
         </ul>
       )}
+    </div>
+  )
+}
+
+/** Vêpres : le soir d'un jour (Vêpres du jour, ou 1res Vêpres de la fête du lendemain, selon le calendrier propre). */
+function ChoixVepres({ ouvrirVepres }) {
+  const [date, setDate] = useState(isoAuj())
+  const decale = (n) => { const d = new Date(date + 'T12:00'); d.setDate(d.getDate() + n); return d }
+  const prochainDimanche = () => { const d = new Date(); d.setDate(d.getDate() + ((7 - d.getDay()) % 7)); return d }
+  const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  return (
+    <div className="carte space-y-3 p-4">
+      <div>
+        <label className="etiquette" htmlFor="vepres-date">Vêpres du soir de</label>
+        <div className="flex flex-wrap items-center gap-2">
+          <input id="vepres-date" type="date" className="champ w-auto" value={date} onChange={(e) => setDate(e.target.value)} />
+          <button className="btn-principal" onClick={() => ouvrirVepres(date)} disabled={!date}><FileMusic className="h-4 w-4" />Préparer les Vêpres</button>
+        </div>
+      </div>
+      <div className="flex flex-wrap gap-2 text-sm">
+        <button className="btn-clair px-3 py-1.5" onClick={() => setDate(isoAuj())}>Ce soir</button>
+        <button className="btn-clair px-3 py-1.5" onClick={() => setDate(iso(prochainDimanche()))}>Dimanche</button>
+        <button className="btn-clair px-3 py-1.5" onClick={() => setDate(iso(decale(-1)))}>Jour précédent</button>
+        <button className="btn-clair px-3 py-1.5" onClick={() => setDate(iso(decale(1)))}>Jour suivant</button>
+      </div>
+      <p className="text-xs text-nuit-600/80">L’office est celui du bréviaire de l’AppMesse (rubriques de 1960, calendrier propre de la paroisse) : la veille d’une fête, ce sont ses premières Vêpres. Antiennes, psaumes sur leur ton, capitule, hymne, verset, Magnificat, oraison et conclusion sont notés.</p>
     </div>
   )
 }
@@ -160,6 +204,7 @@ function Editeur({ livret: l, setLivret, biblio, setChoix, fermer }) {
   const maj = (f) => setLivret((x) => ({ ...x, ...(typeof f === 'function' ? f(x) : f) }))
   const majPiece = (cle, f) => setLivret((x) => ({ ...x, pieces: x.pieces.map((p) => (p.cle === cle ? { ...p, ...f } : p)) }))
   const nbActifs = l.pieces.filter((p) => p.actif).length
+  const vepres = l.genre === 'vepres'
   const deplacer = useCallback((cle, d) => setLivret((x) => {
     const i = x.pieces.findIndex((p) => p.cle === cle), j = i + d
     if (i < 0 || j < 0 || j >= x.pieces.length) return x
@@ -211,11 +256,31 @@ function Editeur({ livret: l, setLivret, biblio, setChoix, fermer }) {
         <div className="min-w-0 flex-1">
           <textarea rows={1} className="block w-full resize-none overflow-hidden border-0 bg-transparent p-0 text-2xl font-semibold leading-tight text-nuit outline-none focus:ring-0 sm:text-[1.7rem]" style={{ fontFamily: TITRE, fieldSizing: 'content' }} value={l.titre} onChange={(e) => maj({ titre: e.target.value.replace(/\n/g, ' ') })} aria-label="Titre du livret" />
           <textarea rows={1} className="mt-1 block w-full resize-none overflow-hidden border-0 bg-transparent p-0 text-sm italic text-[#5b2a6e] outline-none focus:ring-0" style={{ fontFamily: SERIF, fieldSizing: 'content' }} value={l.soustitre || sousTitre(l)} onChange={(e) => maj({ soustitre: e.target.value.replace(/\n/g, ' ') })} aria-label="Sous-titre" />
-          {l.date && <div className="mt-0.5 text-xs text-nuit-600/80">Messe du {dateCourte(l.date)}</div>}
+          {l.date && <div className="mt-0.5 text-xs text-nuit-600/80">{vepres ? `Vêpres du ${dateCourte(l.date)} au soir` : `Messe du ${dateCourte(l.date)}`}</div>}
         </div>
       </div>
 
       {/* Réglages */}
+      {vepres ? (
+        <div className="carte mb-3 grid grid-cols-2 gap-3 p-3 sm:grid-cols-3">
+          <Reglage etiquette="Psaumes">
+            <select className="champ" value={l.psaumes} onChange={(e) => maj({ psaumes: e.target.value })}>
+              <option value="compact">Ton noté, puis texte pointé</option>
+              <option value="note">Entièrement notés</option>
+            </select>
+          </Reglage>
+          <Reglage etiquette="Textes (PDF)">
+            <div className="flex items-center gap-1">
+              <button className="btn-clair px-2 py-1.5" onClick={() => maj({ tailleOraisons: Math.max(9, l.tailleOraisons - 0.5) })} disabled={l.tailleOraisons <= 9} aria-label="Réduire les textes"><Minus className="h-4 w-4" /></button>
+              <span className="w-14 text-center text-sm tabular-nums">{String(l.tailleOraisons).replace('.', ',')} pt</span>
+              <button className="btn-clair px-2 py-1.5" onClick={() => maj({ tailleOraisons: Math.min(20, l.tailleOraisons + 0.5) })} disabled={l.tailleOraisons >= 20} aria-label="Agrandir les textes"><Plus className="h-4 w-4" /></button>
+            </div>
+          </Reglage>
+          <Reglage etiquette="Traductions">
+            <label className="flex h-[38px] items-center gap-2 text-sm"><input type="checkbox" checked={l.traductions} onChange={(e) => maj({ traductions: e.target.checked })} />Dans le PDF</label>
+          </Reglage>
+        </div>
+      ) : (<>
       <div className="carte mb-3 grid grid-cols-2 gap-3 p-3 sm:grid-cols-4">
         <Reglage etiquette="Kyriale">
           <select className="champ" value={l.kyriale} onChange={(e) => maj({ kyriale: e.target.value })} disabled={l.requiem}>
@@ -266,6 +331,7 @@ function Editeur({ livret: l, setLivret, biblio, setChoix, fermer }) {
           <span className="text-xs text-nuit-600/70">Choisir dans la liste ou écrire la mention de la fête.</span>
         </div>
       )}
+      </>)}
 
       {/* Actions */}
       <div className="sticky top-0 z-20 -mx-4 mb-3 flex flex-wrap items-center gap-2 bg-parchemin px-4 py-2 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0">
@@ -282,10 +348,14 @@ function Editeur({ livret: l, setLivret, biblio, setChoix, fermer }) {
       <div className="space-y-3">
         {l.pieces.map((p) => <Piece key={p.cle} livret={l} p={p} biblio={biblio} majPiece={majPiece} choisir={choisir} autre={() => setAutre(p)} deplacer={deplacer} retirer={retirer} />)}
       </div>
-      <div className="mt-3 flex justify-center">
-        <button className="btn-clair" onClick={() => setAjout(true)}><Plus className="h-4 w-4" />Ajouter une pièce</button>
-      </div>
-      <p className="mt-4 text-center text-xs text-nuit-600/70">Partitions : GregoBase (Graduale Romanum 1961, Liber Usualis, Missel 1962) gravées avec Exsurge. Textes : Divinum Officium. Traductions indicatives.</p>
+      {!vepres && (
+        <div className="mt-3 flex justify-center">
+          <button className="btn-clair" onClick={() => setAjout(true)}><Plus className="h-4 w-4" />Ajouter une pièce</button>
+        </div>
+      )}
+      <p className="mt-4 text-center text-xs text-nuit-600/70">{vepres
+        ? 'Office : Divinum Officium (rubriques de 1960, calendrier propre), noté en grégorien et gravé avec Exsurge. Traductions indicatives.'
+        : 'Partitions : GregoBase (Graduale Romanum 1961, Liber Usualis, Missel 1962) gravées avec Exsurge. Textes : Divinum Officium. Traductions indicatives.'}</p>
 
       {vue && <Apercu pages={vue} onFermer={() => setVue(null)} telecharger={telecharger} occupe={occupe} />}
       {envoi && <Envoi livret={l} biblio={biblio} onFermer={() => setEnvoi(false)} />}
@@ -332,24 +402,41 @@ const Piece = memo(function Piece({ livret: l, p, biblio, majPiece, choisir, aut
       {!cands.length && p.type === 'propre' && !p.mariale && !p.ajout && p.actif && (
         <div className="mt-2 text-xs"><button className="underline decoration-dotted text-nuit-600" onClick={autre}>Chercher une partition…</button></div>
       )}
-      {p.actif && (p.type === 'oraison'
+      {p.actif && (p.type === 'oraison' || (p.type === 'texte' && !p.psaume)
         ? <Oraison p={p} taille={l.tailleOraisons} />
-        : <Partition livret={l} p={p} biblio={biblio} />)}
+        : p.type === 'texte'
+          ? <>{p.ref && <p className="mt-1 text-xs text-nuit-600/80">{p.ref}</p>}<Versets versets={versetsTexte(p)} taille={l.tailleOraisons} /></>
+          : <Partition livret={l} p={p} biblio={biblio} />)}
       {p.actif && l.traductions && (p.trad || p.mariale) && p.ordinaire !== 'preface' && (
-        <p className="mt-3 border-l-2 border-[#5b2a6e] pl-3 text-sm italic text-nuit-600" style={{ fontFamily: SERIF }}>{p.mariale ? TRAD_MARIALES[p.mariale] : p.trad}</p>
+        <p className="mt-3 whitespace-pre-line border-l-2 border-[#5b2a6e] pl-3 text-sm italic text-nuit-600" style={{ fontFamily: SERIF }}>{p.mariale ? TRAD_MARIALES[p.mariale] : p.trad}</p>
       )}
     </section>
   )
 })
 
+function Versets({ versets, taille }) {
+  if (!versets?.length) return null
+  return (
+    <div className="mt-2 space-y-0.5 text-nuit" style={{ fontFamily: SERIF, fontSize: `${(taille * 1.565).toFixed(1)}px` }}>
+      {versets.map((v, i) => (
+        <p key={i} className="pl-6 -indent-0 leading-snug">
+          <span className="-ml-6 inline-block w-5 pr-1 text-right align-baseline text-[0.7em] text-nuit-600/70">{v.num}</span>
+          {v.runs.map((r, k) => (r.st === 'bold' ? <b key={k}>{r.s}</b> : r.st === 'italic' ? <i key={k}>{r.s}</i> : <span key={k}>{r.s}</span>))}
+        </p>
+      ))}
+    </div>
+  )
+}
+
 function Oraison({ p, taille }) {
-  return <p className="mt-2 leading-relaxed text-nuit" style={{ fontFamily: SERIF, fontSize: `${(taille * 1.565).toFixed(1)}px` }}>{p.texteLa}</p>
+  return <p className="mt-2 whitespace-pre-line leading-relaxed text-nuit" style={{ fontFamily: SERIF, fontSize: `${(taille * 1.565).toFixed(1)}px` }}>{p.texteLa}</p>
 }
 
 function Partition({ livret, p, biblio }) {
   const boite = useRef(null)
   const [info, setInfo] = useState({ ref: '', erreur: '' })
-  const cle = JSON.stringify([p.gabc, p.mariale, p.ordinaire && [livret.kyriale, livret.credo, livret.preface, livret.requiem]])
+  const [versets, setVersets] = useState(null)
+  const cle = JSON.stringify([p.gabc, p.mariale, p.ordinaire && [livret.kyriale, livret.credo, livret.preface, livret.requiem], p.src, p.gregobase, p.psaume && livret.psaumes])
   useEffect(() => {
     let vivant = true, minuterie = null, largeur = 0
     const graver = async () => {
@@ -361,6 +448,7 @@ function Partition({ livret, p, biblio }) {
         const sp = await sourcePiece(livret, p, biblio)
         if (!vivant) return
         setInfo({ ref: refPiece(livret, p, sp), erreur: sp ? '' : 'Pas de partition trouvée dans GregoBase pour cette pièce.' })
+        setVersets(sp?.versets || null)
         if (sp) await dessiner(el, sp.source)
         else el.innerHTML = ''
       } catch (e) { if (vivant) setInfo({ ref: '', erreur: e.message }) }
@@ -375,6 +463,7 @@ function Partition({ livret, p, biblio }) {
       {info.ref && <p className="mb-2 text-xs text-nuit-600/80">{info.ref}</p>}
       <div ref={boite} className="livret-partition min-h-[60px] text-nuit"><span className="text-sm italic text-nuit-600/60">Gravure…</span></div>
       {info.erreur && <p className="text-sm text-red-700">{info.erreur}</p>}
+      <Versets versets={versets} taille={livret.tailleOraisons} />
     </div>
   )
 }

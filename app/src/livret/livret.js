@@ -1,6 +1,7 @@
 // Livret → blocs mis en page (partitions gravées, textes) → aperçu ou PDF.
 import { gabc, indexChants } from './donnees.js'
-import { preparer } from './gabc.js'
+import { minusculesInitiales, preparer } from './gabc.js'
+import { decouperPsaume, gabcVepres, nettoyerEnTete, versetsTexte } from './vepres.js'
 import { MARIALES, NOMS_PREFACE, partition, sousTitre } from './regles.js'
 import { mettreEnPage, nouveauDoc, svgPourPdf, versApercu, versPdf } from './rendu.js'
 
@@ -24,6 +25,7 @@ export function titrePiece(l, p) {
 
 /** Partition d'une pièce : { id, source (GABC prêt pour Exsurge), meta } ou null. */
 export async function sourcePiece(l, p, biblio) {
+  if (l.genre === 'vepres') return sourceVepres(l, p)
   const pa = partition(l, p, biblio)
   if (!pa?.id) return null
   const [brut, chants] = await Promise.all([gabc(pa.id), indexChants()])
@@ -36,6 +38,28 @@ export async function sourcePiece(l, p, biblio) {
   }
   const source = preparer(brut, { annotation, lettrine: pa.lettrine !== false, tempsPascal: !!pa.tempsPascal, sansEuouae: !!pa.sansEuouae, mention: pa.mention })
   return { id: pa.id, source, meta, mode: mode ? `Mode ${ROMAIN[mode]}` : '' }
+}
+
+/** Vêpres : partition de l'office (en-tête nettoyé, lettrine en minuscules) ou de GregoBase ; psaume compact = ton + versets. */
+async function sourceVepres(l, p) {
+  if (p.type !== 'gabc') return null
+  const brut = await gabcVepres(l, p)
+  if (!brut) return null
+  if (p.gregobase) {
+    const meta = (await indexChants()).get(p.gregobase) || {}
+    const mode = /^[1-8]$/.test(meta.m || '') ? meta.m : ''
+    return { id: p.gregobase, source: preparer(brut, { annotation: ['Ant.', mode && mode + '.'].filter(Boolean).join(' '), sansEuouae: true, tempsPascal: true }), meta, mode: mode ? `Mode ${ROMAIN[mode]}` : '' }
+  }
+  let source = nettoyerEnTete(brut)
+  if (!/initial-style:\s*0/.test(source)) {
+    const [tete, ...corps] = source.split('%%')
+    source = tete + '%%\n' + minusculesInitiales(corps.join('%%').trim())
+  }
+  if (p.psaume && l.psaumes === 'compact') {
+    const d = decouperPsaume(source)
+    if (d) return { source: d.ton, versets: d.versets }
+  }
+  return { source }
 }
 
 /** Ligne de références sous le titre. */
@@ -51,8 +75,10 @@ export async function blocs(l, biblio, progres = () => {}) {
   for (let i = 0; i < actifs.length; i++) {
     const p = actifs[i]
     progres(`Gravure : ${titrePiece(l, p)} (${i + 1}/${actifs.length})`)
-    if (p.type === 'oraison') {
-      out.push({ titre: p.titre, latin: p.latin, couleur: 'rouge', texte: p.texteLa, trad: p.trad })
+    if (p.type === 'oraison' || p.type === 'texte') {
+      out.push(p.psaume
+        ? { titre: p.titre, latin: p.latin, couleur: 'rouge', ref: p.ref, versets: versetsTexte(p), trad: p.trad }
+        : { titre: p.titre, latin: p.latin, couleur: 'rouge', texte: p.texteLa, trad: p.trad })
       continue
     }
     const sp = await sourcePiece(l, p, biblio)
@@ -60,7 +86,7 @@ export async function blocs(l, biblio, progres = () => {}) {
     out.push({
       titre: titrePiece(l, p), latin: p.mariale ? 'ton simple' : p.type === 'ordinaire' && p.ordinaire !== 'preface' ? '' : p.latin,
       couleur: p.type === 'ordinaire' ? 'noir' : 'rouge', ref: refPiece(l, p, sp),
-      partition: sp ? await svgPourPdf(sp.source) : null, trad,
+      partition: sp ? await svgPourPdf(sp.source) : null, trad, versets: sp?.versets,
       texte: sp ? '' : (p.texteLa || 'Partition introuvable dans GregoBase.')
     })
   }

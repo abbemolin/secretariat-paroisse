@@ -109,9 +109,9 @@ const TUILES = [
   { cle: 'secretariat', titre: 'Secrétariat', texte: 'Courrier, agenda, dossiers, catéchèse', icone: Mail, chemin: '/' },
   { cle: 'intentions', titre: 'Intentions de messe', texte: 'Aujourd\'hui, calendrier, gestion des intentions', icone: Church, chemin: '/intentions', droit: 'intentions' },
   { cle: 'annonces', titre: 'Annonces et newsletter', texte: 'Annonces, feuille de semaine, newsletter', icone: Megaphone, chemin: '/annonces', droit: 'annonces' },
-  // Liturgie : ouverte à toute l'équipe pour « Partitions de la messe » ; le reste demande le droit « liturgie »
+  // Liturgie : ouverte à toute l'équipe pour « Partitions » (messe et Vêpres) ; le reste demande le droit « liturgie »
   { cle: 'liturgie', titre: 'Liturgie', texte: 'Bréviaire, messe du jour, partitions, ordo, Bible', icone: BookOpenText, chemin: '/breviaire', droit: 'liturgie',
-    sansDroit: { texte: 'Partitions de la messe', chemin: '/partitions' } }
+    sansDroit: { texte: 'Partitions de la messe et des Vêpres', chemin: '/partitions' } }
 ]
 const MENU_ANNONCES = [
   { to: '/annonces', label: 'Annonces', icone: Megaphone, bas: true },
@@ -126,7 +126,7 @@ const MENU_INTENTIONS = [
 const MENU_LITURGIE = [
   { to: '/breviaire', label: 'Bréviaire', icone: Sun, bas: true },
   { to: '/messe', label: 'Messe du jour', icone: Cross, bas: true },
-  { to: '/partitions', label: 'Partitions de la messe', court: 'Partitions', icone: Music, tous: true },
+  { to: '/partitions', label: 'Partitions (messe, Vêpres)', court: 'Partitions', icone: Music, tous: true },
   { to: '/ordo', label: 'Ordo', icone: ScrollText, bas: true },
   { to: '/bible', label: 'Bible', icone: BookHeart, bas: true },
   { to: '/calendrier-propre', label: 'Calendrier propre', icone: CalendarRange }

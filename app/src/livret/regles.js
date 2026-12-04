@@ -209,6 +209,7 @@ export function tonDisponible(biblio, cle, ton) { return !!biblio.prefaces?.[cle
 
 /** Sous-titre du PDF. */
 export function sousTitre(l) {
+  if (l.genre === 'vepres') return ['Ad Vésperas', l.titreLa].filter(Boolean).join(' · ')
   const k = `Kyriale ${l.kyriale}${NOMS_KYRIALE[l.kyriale] && !/^(Féries|Dimanches)/.test(NOMS_KYRIALE[l.kyriale]) ? ', ' + NOMS_KYRIALE[l.kyriale] : ''}`
   return [l.titreLa !== l.titre ? l.titreLa : null, l.requiem ? null : k].filter(Boolean).join(' · ')
 }
