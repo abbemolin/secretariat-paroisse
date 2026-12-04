@@ -192,7 +192,7 @@ export function mettreEnPage(doc, entete, blocs, o) {
     const lignesLa = b.texte ? doc.splitTextToSize(b.texte, LW) : []
     let tTr = b.texte ? Math.max(8.5, tLa - 2) : o.tradSuitTexte ? Math.max(8, tLa - 1.5) : Math.max(8, 9.5 * T)
     const xTr = b.tradVers ? 10 : o.sansTraits ? 0 : 3
-    if (b.tradVers) tTr = Math.max(9.5, o.tailleOraisons - 1)   // hymne : jamais réduite, traduction comprise
+    if (b.tradVers) tTr = Math.max(9, (o.tailleOraisons - 1) * T)   // traduction de l'hymne
     police('EBGaramond', 'italic', tTr)
     const ilTr = tTr * PT * (b.tradVers ? 1.3 : 1.22)
     const lignesTr = o.traductions && b.trad ? doc.splitTextToSize(b.trad, cote ? wT : LW - xTr - 1) : []

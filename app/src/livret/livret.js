@@ -79,12 +79,7 @@ export async function blocs(l, biblio, progres = () => {}, k = 1) {
     progres(`Gravure : ${titrePiece(l, p)} (${i + 1}/${actifs.length})`)
     if (l.genre === 'vepres' && (p.psaume || p.sansNotes)) {
       const sp = p.type === 'gabc' ? await sourcePiece(l, p, biblio) : null
-      // ton du psaume : s'il déborde de peu sur une 2e ligne, on le grave un peu plus serré pour qu'il tienne sur une seule
-      let part = sp ? await svgPourPdf(sp.source) : null
-      if (part && part.lignes.length === 2) {
-        const serre = await svgPourPdfBase(sp.source, Math.round(LARG_SVG * 1.18 / k))
-        if (serre.lignes.length === 1) part = serre
-      }
+      const part = sp ? await svgPourPdf(sp.source) : null   // toutes les portées du livret à la même taille
       out.push({ titre: p.sansTitre ? '' : p.titre, latin: p.latin, couleur: 'rouge', ref: p.ref, partition: part, colonnes: colonnesVepres(p, sp?.versets) })
       continue
     }
@@ -101,13 +96,13 @@ export async function blocs(l, biblio, progres = () => {}, k = 1) {
     const sp = await sourcePiece(l, p, biblio)
     if (sp?.strophes?.length > 1) {   // hymne : chaque strophe suivie de sa traduction
       const tr = p.tradStrophes || []
-      for (let k = 0; k < sp.strophes.length; k++) {
-        const dernier = k === sp.strophes.length - 1
-        const trad = dernier ? tr.slice(k).join('\n\n') : tr[k] || ''
-        // l'hymne n'est jamais réduite ; traduction en vers, en retrait, sous chaque strophe
+      for (let n = 0; n < sp.strophes.length; n++) {
+        const dernier = n === sp.strophes.length - 1
+        const trad = dernier ? tr.slice(n).join('\n\n') : tr[n] || ''
+        // l'hymne suit la même taille de portée que le reste ; traduction en vers à droite de chaque strophe
         const cote = !!(l.traductions && trad)   // traduction à droite de la strophe : portée gravée plus étroite, même taille
-        out.push({ titre: k ? '' : titrePiece(l, p), latin: k ? '' : p.latin, couleur: 'rouge', ref: k ? '' : refPiece(l, p, sp), suite: k > 0 && !cote,
-          partition: await svgPourPdfBase(sp.strophes[k], cote ? Math.round(LARG_SVG * 0.64) : LARG_SVG), trad, tradVers: true, tradCote: cote })
+        out.push({ titre: n ? '' : titrePiece(l, p), latin: n ? '' : p.latin, couleur: 'rouge', ref: n ? '' : refPiece(l, p, sp), suite: n > 0 && !cote,
+          partition: await svgPourPdfBase(sp.strophes[n], Math.round(LARG_SVG * (cote ? 0.64 : 1) / k)), trad, tradVers: true, tradCote: cote })
       }
       continue
     }
