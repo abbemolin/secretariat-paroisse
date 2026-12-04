@@ -371,8 +371,12 @@ export function colonnesVepres(p, versets) {
     return Array.from({ length: Math.max(la.length, fr.length) }, (_, i) => ({ num: '', la: [{ s: la[i] || '', st: 'normal' }], fr: fr[i] || '' }))
   }
   const v = versets || versetsTexte(p), fr = p.tradVersets || []
-  return v.map((x, i) => ({ num: x.num, la: x.runs, fr: i === v.length - 1 ? fr.slice(i).join(' ') : fr[i] || '' }))
+  const lignes = v.map((x, i) => ({ num: x.num, la: x.runs, fr: i === v.length - 1 ? fr.slice(i).join(' ') : fr[i] || '' }))
+  return versets ? lignes.slice(1) : lignes   // psaume noté : le 1er verset est déjà sous la portée (sa traduction : tradTon)
 }
+
+/** Traduction du 1er verset d'un psaume noté (placée sous la portée). */
+export const tradTon = (p) => (p.tradVersets || [])[0] || ''
 
 /** Psaume en texte (sans partition) → versets sans repères. */
 export const versetsTexte = (p) => (p.versetsTexte || []).map((t, i) => ({ num: /^(Gl[óo]ria Patri|Sicut erat)/.test(t) ? '' : String(i + 1), runs: [{ s: t, st: 'normal' }] }))
