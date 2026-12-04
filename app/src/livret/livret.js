@@ -79,13 +79,13 @@ export async function blocs(l, biblio, progres = () => {}, k = 1) {
     progres(`Gravure : ${titrePiece(l, p)} (${i + 1}/${actifs.length})`)
     if (l.genre === 'vepres' && (p.psaume || p.sansNotes)) {
       const sp = p.type === 'gabc' ? await sourcePiece(l, p, biblio) : null
-      out.push({ titre: p.titre, latin: p.latin, couleur: 'rouge', ref: p.ref, partition: sp ? await svgPourPdf(sp.source) : null, colonnes: colonnesVepres(p, sp?.versets) })
+      out.push({ titre: p.sansTitre ? '' : p.titre, latin: p.latin, couleur: 'rouge', ref: p.ref, partition: sp ? await svgPourPdf(sp.source) : null, colonnes: colonnesVepres(p, sp?.versets) })
       continue
     }
     if (p.hymne && p.type === 'texte') {   // hymne sans partition : chaque strophe latine suivie de sa traduction
       const st = String(p.texteLa || '').split('\n'), tr = p.tradStrophes || []
       st.forEach((t, k) => out.push({ titre: k ? '' : p.titre, latin: k ? '' : p.latin, couleur: 'rouge', ref: k ? '' : p.ref, suite: k > 0, texte: t,
-        trad: k === st.length - 1 ? tr.slice(k).join('\n') : tr[k] || '' }))
+        trad: k === st.length - 1 ? tr.slice(k).join('\n\n') : tr[k] || '', tradVers: true }))
       continue
     }
     if (p.type === 'oraison' || p.type === 'texte') {
@@ -97,8 +97,10 @@ export async function blocs(l, biblio, progres = () => {}, k = 1) {
       const tr = p.tradStrophes || []
       for (let k = 0; k < sp.strophes.length; k++) {
         const dernier = k === sp.strophes.length - 1
-        out.push({ titre: k ? '' : titrePiece(l, p), latin: k ? '' : p.latin, couleur: 'rouge', ref: k ? '' : refPiece(l, p, sp), suite: k > 0,
-          partition: await svgPourPdf(sp.strophes[k]), trad: dernier ? tr.slice(k).join('\n') : tr[k] || '' })
+        const trad = dernier ? tr.slice(k).join('\n\n') : tr[k] || ''
+        // l'hymne n'est jamais réduite ; traduction en vers, en retrait, sous chaque strophe
+        out.push({ titre: k ? '' : titrePiece(l, p), latin: k ? '' : p.latin, couleur: 'rouge', ref: k ? '' : refPiece(l, p, sp), suite: k > 0 && !(l.traductions && trad),
+          partition: await svgPourPdfBase(sp.strophes[k]), trad, tradVers: true })
       }
       continue
     }

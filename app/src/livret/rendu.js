@@ -168,9 +168,11 @@ export function mettreEnPage(doc, entete, blocs, o) {
     const tLa = o.tailleOraisons * T, ilLa = tLa * PT * 1.3
     police('EBGaramond', 'normal', tLa)
     const lignesLa = b.texte ? doc.splitTextToSize(b.texte, LW) : []
-    const tTr = b.texte ? Math.max(8.5, tLa - 2) : o.tradSuitTexte ? Math.max(8, tLa - 1.5) : Math.max(8, 9.5 * T), ilTr = tTr * PT * 1.22
-    const xTr = o.sansTraits ? 0 : 3
+    let tTr = b.texte ? Math.max(8.5, tLa - 2) : o.tradSuitTexte ? Math.max(8, tLa - 1.5) : Math.max(8, 9.5 * T)
+    const xTr = b.tradVers ? 10 : o.sansTraits ? 0 : 3
+    if (b.tradVers) tTr = Math.max(9.5, o.tailleOraisons - 1)   // hymne : jamais réduite, traduction comprise
     police('EBGaramond', 'italic', tTr)
+    const ilTr = tTr * PT * (b.tradVers ? 1.3 : 1.22)
     const lignesTr = o.traductions && b.trad ? doc.splitTextToSize(b.trad, LW - xTr - 1) : []
     // deux colonnes : latin (texte pointé des psaumes) | français, ligne à ligne
     const tV = o.tailleOraisons * T, ilV = tV * PT * 1.28, tF = Math.max(8, tV - 1.5), ilF = tF * PT * 1.25
@@ -236,7 +238,7 @@ export function mettreEnPage(doc, entete, blocs, o) {
       y += lignesLa.length * ilLa
     }
     if (lignesTr.length) {
-      y += 2
+      y += b.tradVers ? 3.5 : 2
       if (!o.sansTraits) ops.push({ t: 'line', x1: L, y1: y, x2: L, y2: y + lignesTr.length * ilTr + 0.5, c: VIOLET, lw: 0.4 })
       lignesTr.forEach((s, j) => txt(s, L + xTr, y + tTr * PT * 0.95 + j * ilTr, 'EBGaramond', 'italic', tTr, GRIS))
       y += lignesTr.length * ilTr + 1

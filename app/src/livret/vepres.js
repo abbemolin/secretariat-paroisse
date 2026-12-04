@@ -177,10 +177,11 @@ export async function composerVepres(iso) {
   // Deus in adjutorium, capitule et oraison : en texte, latin | français (le célébrant les chante seul)
   for (const p of pieces) if (['Introduction', 'Capitule', 'Oraison'].includes(p.cle)) Object.assign(p, { type: 'texte', sansNotes: true })
   traduire(pieces, o.fr, o.la)
-  // retirés du livret (choix de la paroisse) : introduction, Domine exaudi, Fidelium animæ, mémoires
+  // retirés du livret (choix de la paroisse) : Domine exaudi, Fidelium animæ, mémoires
   for (let k = pieces.length - 1; k >= 0; k--) {
     const x = pieces[k]
-    if (['Introduction', 'Domine, exaudi', 'Fidelium animæ'].includes(x.cle) || /^Mémoire/.test(x.titre)) pieces.splice(k, 1)
+    if (['Domine, exaudi', 'Fidelium animæ'].includes(x.cle) || /^Mémoire/.test(x.titre)) pieces.splice(k, 1)
+    else if (x.cle === 'Introduction') x.sansTitre = true   // Deus in adjutorium : le texte seul, sans titre
   }
   for (const p of pieces) { delete p.nom; delete p.debut }
   return {
@@ -246,7 +247,7 @@ function partager(ps, html) {
           if (!L[k].t) { if (r.strophes[r.strophes.length - 1].length) r.strophes.push([]); continue }
           r.strophes[r.strophes.length - 1].push(L[k].t)
         }
-        r.strophes = r.strophes.filter((x) => x.length).map((x) => x.join(' / '))
+        r.strophes = r.strophes.filter((x) => x.length).map((x) => x.join('\n'))   // un vers par ligne
         c = k
       }
     } else {
@@ -284,7 +285,7 @@ function traduire(pieces, fr, la) {
       const x = f.get(p) || {}
       if (p.antienne) p.trad = x.ant || ''
       else if (p.psaume) { p.tradVersets = x.versets || []; p.trad = p.tradVersets.join('\n') }
-      else if (p.hymne) { p.tradStrophes = x.strophes || []; p.trad = p.tradStrophes.join('\n') }
+      else if (p.hymne) { p.tradStrophes = x.strophes || []; p.trad = p.tradStrophes.join('\n\n') }
       else { p.lignesFr = x.lignes || []; p.trad = p.lignesFr.join(' ') }
       if (p.sansNotes) p.lignesLa = l.get(p)?.lignes || []
       if (p.cle === 'Oraison') { p.lignesLa = corpsOraison(p.lignesLa); p.lignesFr = corpsOraison(p.lignesFr); p.trad = p.lignesFr.join(' ') }
