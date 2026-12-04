@@ -122,13 +122,14 @@ export async function paginer(l, biblio, progres) {
   const doc = await nouveauDoc()
   const entete = { titre: l.titre, sousTitre: l.soustitre || sousTitre(l) }
   const base = { tailleOraisons: l.tailleOraisons, traductions: l.traductions }
+  const vepres = { sansTraits: true, tradSuitTexte: true }
   if (l.genre !== 'vepres') return { doc, pages: mettreEnPage(doc, entete, await blocs(l, biblio, progres), base) }
   const parK = new Map()
   let pages = null, etape = 0
   for (; etape < ETAPES.length; etape++) {
     const e = ETAPES[etape]
     if (!parK.has(e.k)) parK.set(e.k, await blocs(l, biblio, (t) => progres(etape ? `Réduction pour tenir en ${PAGES_MAX_VEPRES} pages… ${t}` : t), e.k))
-    pages = mettreEnPage(doc, entete, parK.get(e.k), { ...base, marge: 8, esp: e.esp, t: e.t })
+    pages = mettreEnPage(doc, entete, parK.get(e.k), { ...base, ...vepres, marge: 8, esp: e.esp, t: e.t })
     if (pages.length <= PAGES_MAX_VEPRES) break
   }
   return { doc, pages, reduit: etape > 0, depasse: pages.length > PAGES_MAX_VEPRES }

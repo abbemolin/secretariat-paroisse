@@ -424,7 +424,7 @@ const PieceVepres = memo(function PieceVepres({ livret: l, p, majPiece }) {
     return () => { vivant = false }
   }, [p.type, p.src, p.gregobase])   // eslint-disable-line react-hooks/exhaustive-deps
   const cols = p.psaume || p.sansNotes ? colonnesVepres(p, sp?.versets) : null
-  const trad = (t) => l.traductions && t && <p className="mt-2 whitespace-pre-line border-l-2 border-[#5b2a6e] pl-3 text-sm italic text-nuit-600" style={{ fontFamily: SERIF }}>{t}</p>
+  const trad = (t) => l.traductions && t && <p className="mt-2 whitespace-pre-line italic leading-snug text-nuit-600" style={{ fontFamily: SERIF, fontSize: `${(Math.max(8, l.tailleOraisons - 1.5) * 1.45).toFixed(1)}px` }}>{t}</p>
   const strophes = sp?.strophes?.length > 1 ? sp.strophes : null
   const tr = p.tradStrophes || []
   return (
@@ -480,7 +480,7 @@ function Colonnes({ cols, traductions, taille }) {
             {c.num && <span className="absolute left-0 top-[0.2em] w-4 text-right text-[0.68em] text-nuit-600/70">{c.num}</span>}
             {c.la.map((r, k) => (r.st === 'bold' ? <b key={k}>{r.s}</b> : r.st === 'italic' ? <i key={k}>{r.s}</i> : <span key={k}>{r.s}</span>))}
           </p>
-          {deux && <p className="border-l border-nuit-100 pl-3 text-sm italic leading-snug text-nuit-600">{c.fr}</p>}
+          {deux && <p className="italic leading-snug text-nuit-600" style={{ fontSize: `${(Math.max(8, taille - 1.5) * 1.45).toFixed(1)}px` }}>{c.fr}</p>}
         </div>
       ))}
     </div>

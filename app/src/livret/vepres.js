@@ -177,6 +177,11 @@ export async function composerVepres(iso) {
   // Deus in adjutorium, capitule et oraison : en texte, latin | français (le célébrant les chante seul)
   for (const p of pieces) if (['Introduction', 'Capitule', 'Oraison'].includes(p.cle)) Object.assign(p, { type: 'texte', sansNotes: true })
   traduire(pieces, o.fr, o.la)
+  // retirés du livret (choix de la paroisse) : introduction, Domine exaudi, Fidelium animæ, mémoires
+  for (let k = pieces.length - 1; k >= 0; k--) {
+    const x = pieces[k]
+    if (['Introduction', 'Domine, exaudi', 'Fidelium animæ'].includes(x.cle) || /^Mémoire/.test(x.titre)) pieces.splice(k, 1)
+  }
   for (const p of pieces) { delete p.nom; delete p.debut }
   return {
     genre: 'vepres', messeId: 'Vespera/' + iso, date: iso,
