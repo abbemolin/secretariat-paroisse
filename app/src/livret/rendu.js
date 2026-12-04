@@ -1,0 +1,230 @@
+// Gravure (Exsurge), aperçu A4 et PDF vectoriel (jsPDF + svg2pdf), avec la même mise en page des deux côtés.
+// Polices : EB Garamond et Cinzel, réduites et rangées dans public/livret/ (disponibles hors ligne).
+import { chargerExsurge } from '../liturgie/exsurge.js'
+
+const PT = 25.4 / 72
+export const LARG_SVG = 720
+const ROUGE = [179, 18, 43], VIOLET = [91, 42, 110], GRIS = [95, 90, 100], NOIR = [20, 20, 24]
+const POLICES = [['ebg-r.ttf', 'EBGaramond', 'normal', 'EB Garamond Livret', 'normal'], ['ebg-i.ttf', 'EBGaramond', 'italic', 'EB Garamond Livret', 'italic'],
+  ['cinzel.ttf', 'Cinzel', 'normal', 'Cinzel Livret', 'normal']]
+export const SERIF = "'EB Garamond Livret', 'EB Garamond', 'Cormorant Garamond', Georgia, serif"
+export const TITRE = "'Cinzel Livret', Cinzel, 'Cormorant Garamond', serif"
+
+let polices = null
+/** Charge les polices dans la page (aperçu, gravure) et en base64 (PDF). */
+export function chargerPolices() {
+  if (!polices) {
+    polices = (async () => {
+      const b64 = {}
+      for (const [f, , , famille, style] of POLICES) {
+        const buf = await (await fetch(`./livret/${f}`)).arrayBuffer()
+        try { const ff = new FontFace(famille, buf.slice(0), { style }); await ff.load(); document.fonts.add(ff) } catch { /* police système */ }
+        let s = ''; const u = new Uint8Array(buf)
+        for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000))
+        b64[f] = btoa(s)
+      }
+      return b64
+    })().catch((e) => { polices = null; throw e })
+  }
+  return polices
+}
+
+/** Grave une partition dans `boite` (largeur de la boîte, ou `largeur`). */
+export async function dessiner(boite, source, largeur) {
+  const exsurge = await chargerExsurge()
+  const ctxt = new exsurge.ChantContext()
+  ctxt.lyricTextFont = ctxt.dropCapTextFont = ctxt.annotationTextFont = SERIF
+  ctxt.lyricTextSize *= 1.2
+  ctxt.spaceBetweenSystems = 0
+  const tete = (source.match(/^annotation:\s*([^;]*);/m) || [])[1]
+  const lettrine = !/initial-style:\s*0/.test(source)
+  const mapping = exsurge.Gabc.createMappingsFromSource(ctxt, source)
+  const score = new exsurge.ChantScore(ctxt, mapping, lettrine)
+  if (lettrine && tete) score.annotation = new exsurge.Annotation(ctxt, tete)
+  await new Promise((fin) => score.performLayoutAsync(ctxt, () =>
+    score.layoutChantLines(ctxt, largeur || boite.clientWidth || 700, () => { boite.innerHTML = score.createSvg(ctxt); fin() })))
+  return boite.querySelector('svg')
+}
+
+/** Partition gravée à 720 px et préparée pour svg2pdf (glyphes recopiés, couleurs explicites, viewBox). */
+export async function svgPourPdf(source) {
+  const boite = document.createElement('div')
+  boite.style.cssText = `position:absolute;left:-10000px;top:0;width:${LARG_SVG}px`
+  document.body.appendChild(boite)
+  try {
+    const svg = await dessiner(boite, source, LARG_SVG)
+    const NS = 'http://www.w3.org/2000/svg'
+    // hauteur de chaque ligne de portée (pour couper une longue pièce entre deux pages)
+    const haut = svg.getBoundingClientRect().top
+    const lignes = [...svg.querySelectorAll('g.chantLine')].map((g) => { const r = g.getBoundingClientRect(); return [r.top - haut, r.bottom - haut] })
+    svg.querySelectorAll('text').forEach((tx) => {
+      let s = (tx.getAttribute('style') || '').replace(/font-family:[^;]*;?/, 'font-family:EBGaramond;')
+      if (tx.classList.contains('dropCap')) s += 'fill:#b3122b;'
+      s = s.replace('fill:#f00', 'fill:#b3122b')
+      if (!/fill:/.test(s)) tx.setAttribute('fill', '#000')
+      tx.setAttribute('style', s)
+    })
+    svg.querySelectorAll('use').forEach((u) => {
+      const id = (u.getAttribute('xlink:href') || u.getAttribute('href') || '').slice(1)
+      const src = id && svg.querySelector(`[id="${id}"]`)
+      const g = document.createElementNS(NS, 'g')
+      let tr = `translate(${+(u.getAttribute('x') || 0)},${+(u.getAttribute('y') || 0)})`
+      if (u.getAttribute('transform')) tr = u.getAttribute('transform') + ' ' + tr
+      g.setAttribute('transform', tr)
+      if (u.getAttribute('fill')) g.setAttribute('fill', u.getAttribute('fill'))
+      if (src) { const c = src.cloneNode(true); c.removeAttribute('id'); g.appendChild(c) }
+      u.replaceWith(g)
+    })
+    svg.querySelectorAll('defs').forEach((d) => d.remove())
+    svg.querySelectorAll('path:not([fill])').forEach((p) => p.setAttribute('fill', '#000'))
+    const w = +svg.getAttribute('width'), h = +svg.getAttribute('height')
+    svg.setAttribute('viewBox', `0 0 ${w} ${h}`)
+    svg.remove()
+    return { svg, w, h, lignes: lignes.length ? lignes : [[0, h]] }
+  } finally { boite.remove() }
+}
+
+/** Bornes verticales (px de la partition) des lignes a..b-1. */
+function bornes(p, a, b) {
+  const L = p.lignes, n = L.length
+  const y0 = a <= 0 ? 0 : (L[a - 1][1] + L[a][0]) / 2
+  const y1 = b >= n ? p.h : (L[b - 1][1] + L[b][0]) / 2
+  return [Math.max(0, y0), Math.min(p.h, y1)]
+}
+
+/** Partition réduite aux lignes a..b-1 (pour svg2pdf). */
+function morceau(p, a, b) {
+  if (a === 0 && b >= p.lignes.length) return p.svg
+  p.morceaux = p.morceaux || {}
+  const k = a + '-' + b
+  if (!p.morceaux[k]) {
+    const s = p.svg.cloneNode(true)
+    const groupes = [...s.querySelectorAll('g.chantLine')]
+    groupes.forEach((g, i) => { if (i < a || i >= b) g.remove() })
+    const [y0, y1] = bornes(p, a, b)
+    s.setAttribute('viewBox', `0 ${y0} ${p.w} ${y1 - y0}`)
+    s.setAttribute('height', String(y1 - y0))
+    p.morceaux[k] = s
+  }
+  return p.morceaux[k]
+}
+
+async function nouveauDoc() {
+  const b64 = await chargerPolices()
+  const { jsPDF } = await import('jspdf')
+  await import('svg2pdf.js')
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' })
+  for (const [f, nom, style] of POLICES) { doc.addFileToVFS(f, b64[f]); doc.addFont(f, nom, style) }
+  return doc
+}
+
+/**
+ * Mise en page commune à l'aperçu et au PDF.
+ * entete : { titre, sousTitre } ; blocs : [{ titre, latin, couleur ('rouge'|'noir'), ref, partition: {svg,w,h} | null, texte, trad }]
+ * o : { tailleOraisons, traductions }
+ * Renvoie des pages d'opérations (texte, trait, partition) en mm.
+ */
+export function mettreEnPage(doc, entete, blocs, o) {
+  const L = 16, R = 194, LW = R - L, HAUT = 16, BAS = 281
+  const pages = [[]]
+  let ops = pages[0], y = HAUT
+  const txt = (s, x, yy, f, st, size, c, a = 'left') => ops.push({ t: 'text', s, x, y: yy, f, st, size, c, a })
+  const police = (f, st, size) => { doc.setFont(f, st); doc.setFontSize(size) }
+  txt(entete.titre, 105, y + 6, 'Cinzel', 'normal', 20, NOIR, 'center')
+  police('Cinzel', 'normal', 20)
+  if (doc.getTextWidth(entete.titre) > LW) ops[ops.length - 1].size = Math.max(13, 20 * LW / doc.getTextWidth(entete.titre))
+  if (entete.sousTitre) txt(entete.sousTitre, 105, y + 13, 'EBGaramond', 'italic', 11.5, VIOLET, 'center')
+  y += 22
+  for (const b of blocs) {
+    let hScore = 0
+    const ech = b.partition ? LW / b.partition.w : 1
+    if (b.partition) hScore = b.partition.h * ech
+    const tLa = o.tailleOraisons, ilLa = tLa * PT * 1.3
+    police('EBGaramond', 'normal', tLa)
+    const lignesLa = b.texte ? doc.splitTextToSize(b.texte, LW) : []
+    const tTr = b.texte ? Math.max(9.5, tLa - 2) : 9.5, ilTr = tTr * PT * 1.22
+    police('EBGaramond', 'italic', tTr)
+    const lignesTr = o.traductions && b.trad ? doc.splitTextToSize(b.trad, LW - 4) : []
+    const hTete = 7 + (b.ref ? 6.5 : 0)
+    const hTexte = lignesLa.length ? lignesLa.length * ilLa + 1.5 : 0
+    const hTr = lignesTr.length ? lignesTr.length * ilTr + 3 : 0
+    const nouvellePage = () => { ops = []; pages.push(ops); y = HAUT }
+    const total = hTete + hScore + hTexte + hTr + 6
+    const premiere = b.partition ? (bornes(b.partition, 0, 1)[1]) * ech : 0
+    if (y + total > BAS && y > HAUT + 1 && (total <= BAS - HAUT || y + hTete + premiere > BAS)) nouvellePage()
+    txt(b.titre, L, y + 5, 'Cinzel', 'normal', 14, b.couleur === 'noir' ? NOIR : ROUGE)
+    if (b.latin) { police('Cinzel', 'normal', 14); txt(b.latin, L + doc.getTextWidth(b.titre) + 3, y + 5, 'EBGaramond', 'italic', 11, GRIS) }
+    y += 7
+    if (b.ref) { txt(b.ref, L, y + 2.5, 'EBGaramond', 'normal', 8.5, GRIS); y += 6.5 }
+    if (b.partition) {
+      // la partition entière si elle tient, sinon ligne par ligne sur plusieurs pages (jamais réduite)
+      const p = b.partition, n = p.lignes.length
+      let a = 0
+      while (a < n) {
+        let k = a
+        while (k < n && (bornes(p, a, k + 1)[1] - bornes(p, a, k + 1)[0]) * ech <= BAS - y + 0.01) k++
+        if (k === a) {
+          if (y > HAUT + 1) { nouvellePage(); continue }
+          k = a + 1   // une seule ligne plus haute qu'une page : on la pose quand même
+        }
+        const [y0, y1] = bornes(p, a, k)
+        ops.push({ t: 'svg', p, a, b: k, x: L, y, w: LW, h: (y1 - y0) * ech })
+        y += (y1 - y0) * ech
+        a = k
+        if (a < n) nouvellePage()
+      }
+    }
+    if (lignesTr.length && y + hTr > BAS) nouvellePage()
+    if (lignesLa.length) {
+      y += 1.5
+      lignesLa.forEach((s, j) => txt(s, L, y + tLa * PT * 0.95 + j * ilLa, 'EBGaramond', 'normal', tLa, NOIR))
+      y += lignesLa.length * ilLa
+    }
+    if (lignesTr.length) {
+      y += 2
+      ops.push({ t: 'line', x1: L, y1: y, x2: L, y2: y + lignesTr.length * ilTr + 0.5, c: VIOLET, lw: 0.4 })
+      lignesTr.forEach((s, j) => txt(s, L + 3, y + tTr * PT * 0.95 + j * ilTr, 'EBGaramond', 'italic', tTr, GRIS))
+      y += lignesTr.length * ilTr + 1
+    }
+    y += 6
+  }
+  return pages
+}
+
+/** Pages → PDF (Blob). */
+export async function versPdf(doc, pages, progres = () => {}) {
+  for (let n = 0; n < pages.length; n++) {
+    if (n) doc.addPage()
+    progres(n + 1, pages.length)
+    for (const o of pages[n]) {
+      if (o.t === 'text') {
+        doc.setFont(o.f, o.st); doc.setFontSize(o.size); doc.setTextColor(...o.c)
+        doc.text(o.s, o.x, o.y, o.a === 'center' ? { align: 'center' } : undefined)
+      } else if (o.t === 'line') {
+        doc.setDrawColor(...o.c); doc.setLineWidth(o.lw); doc.line(o.x1, o.y1, o.x2, o.y2)
+      } else {
+        await doc.svg(morceau(o.p, o.a, o.b), { x: o.x, y: o.y, width: o.w, height: o.h })
+      }
+    }
+  }
+  return doc.output('blob')
+}
+
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
+
+/** Pages → SVG A4 (aperçu fidèle : mêmes positions, mêmes polices). */
+export function versApercu(pages) {
+  const rgb = (c) => `rgb(${c.join(',')})`
+  return pages.map((ops) => '<svg viewBox="0 0 210 297" xmlns="http://www.w3.org/2000/svg" style="display:block;width:100%;height:100%">' + ops.map((o) => {
+    if (o.t === 'text') {
+      const fam = o.f === 'Cinzel' ? TITRE : SERIF
+      return `<text x="${o.x}" y="${o.y}" font-family="${esc(fam)}" font-weight="${o.f === 'Cinzel' ? 600 : 400}" font-style="${o.st}" font-size="${(o.size * PT).toFixed(3)}" fill="${rgb(o.c)}"${o.a === 'center' ? ' text-anchor="middle"' : ''}>${esc(o.s)}</text>`
+    }
+    if (o.t === 'line') return `<line x1="${o.x1}" y1="${o.y1}" x2="${o.x2}" y2="${o.y2}" stroke="${rgb(o.c)}" stroke-width="${o.lw}"/>`
+    const inner = o.p.svg.innerHTML.replace(/font-family:EBGaramond;/g, `font-family:${SERIF.replace(/"/g, "'")};`)
+    const [y0, y1] = bornes(o.p, o.a, o.b)
+    return `<svg x="${o.x}" y="${o.y}" width="${o.w}" height="${o.h}" viewBox="0 ${y0} ${o.p.w} ${y1 - y0}" preserveAspectRatio="xMidYMin meet" overflow="hidden">${inner}</svg>`
+  }).join('') + '</svg>')
+}
+
+export { nouveauDoc }

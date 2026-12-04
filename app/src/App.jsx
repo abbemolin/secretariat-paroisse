@@ -1,7 +1,7 @@
 import { Suspense, createContext, lazy, useCallback, useContext, useEffect, useState } from 'react'
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { BoutonRecherche } from './pages/RechercheGlobale.jsx'
-import { Home, Mail, CalendarDays, FolderHeart, FolderOpen, Users, Settings, UserCircle, LogOut, Bell, CloudOff, RefreshCw, ScrollText, GraduationCap, HeartHandshake, Mountain, Flame, BookOpen, BookMarked, BarChart3, LifeBuoy, MoreHorizontal, X, Megaphone, CalendarRange, Newspaper, ChevronDown, Church, BookOpenText, Sun, Cross, BookHeart, Smartphone, Sparkles, ClipboardList, Contact } from 'lucide-react'
+import { Home, Mail, CalendarDays, FolderHeart, FolderOpen, Users, Settings, UserCircle, LogOut, Bell, CloudOff, RefreshCw, ScrollText, GraduationCap, HeartHandshake, Mountain, Flame, BookOpen, BookMarked, BarChart3, LifeBuoy, MoreHorizontal, X, Megaphone, CalendarRange, Newspaper, ChevronDown, Church, BookOpenText, Sun, Cross, BookHeart, Smartphone, Sparkles, ClipboardList, Contact, Music } from 'lucide-react'
 import { api, ecrireToken, enCache, fournir, lireToken, quandSessionExpire, estDemo, suivreFile, suivreReseau, viderFile, fileAttente } from './api.js'
 import { demarrerActualisation } from './actualisation.js'
 import { derniereMiseAJour, preparerHorsLigne } from './horsligne.js'
@@ -54,6 +54,7 @@ const IntentionsCalendrier = page(() => import('./pages/IntentionsCalendrier.jsx
 const IntentionsGerer = page(() => import('./pages/IntentionsGerer.jsx'), '/intentions/gerer')
 const Paroissiens = page(() => import('./pages/Paroissiens.jsx'), '/paroissiens')
 const Propositions = page(() => import('./pages/Propositions.jsx'), '/propositions')
+const Livret = page(() => import('./pages/Livret.jsx'), '/livret')
 let prechargees = false
 function prechargerPages() {
   if (prechargees) return
@@ -76,6 +77,7 @@ const MENU = [
   { to: '/courrier', label: 'Courrier', icone: Mail, droit: 'mail', bas: true },
   { to: '/contacts', label: 'Contacts', icone: Contact, droit: 'contacts' },
   { to: '/agenda', label: 'Agenda', icone: CalendarDays, droit: 'agenda', bas: true },
+  { to: '/livret', label: 'Livret de chant', icone: Music },
   { groupe: 'Sacrements', items: [
     { to: '/dossiers', label: 'Dossiers', icone: FolderHeart, droit: 'dossiers', bas: true },
     { to: '/formulaires', label: 'Formulaires', icone: ClipboardList, droit: 'dossiers' },
@@ -486,6 +488,7 @@ function Cadre() {
               {peut('intentions') && <Route path="/intentions/gerer" element={<IntentionsGerer />} />}
               {peut('paroissiens') && <Route path="/paroissiens" element={<Paroissiens />} />}
               {peut('propositions') && <Route path="/propositions" element={<Propositions />} />}
+              <Route path="/livret" element={<Livret />} />
               <Route path="/aide" element={<Aide />} />
               <Route path="/compte" element={<Compte />} />
               <Route path="*" element={<Navigate to="/" replace />} />

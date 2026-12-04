@@ -42,6 +42,11 @@ Les utilisateurs (curé, vicaire, secrétaire) ont leur **propre compte dans l'a
   Génère l'**extrait de baptême B14** et le **B6 – entrée en catéchuménat** (formulaires reproduits, sur papier blanc),
   et l'extrait du registre des sépultures. Le n° d'acte est saisi à la main.
 - **Documents** : Drive du secrétariat (Dossiers, Modèles, Partage) + vue **« À ranger »** pour reclasser le reste du Drive.
+- **Livret de chant** (toute l'équipe) : n'importe quelle messe du missel de 1962, cherchée par son nom ou par sa date ;
+  livret composé selon les règles de la paroisse (Kyriale selon la classe et le temps, Credo III, *Ite missa est*, préface
+  en partition seule, oraisons latines traduites, antienne mariale du temps), pièces à cocher, choix entre deux mélodies
+  (retenu pour la messe), taille des oraisons, **aperçu A4**, **PDF**, rangement dans le Drive (`Partage/Livrets`) et
+  **envoi** à un groupe de contacts. Partitions et textes : données publiques de l'AppMesse (`data/livret/`).
 - **Notifications** : dans l'appli (cloche) et **sur le téléphone** (à activer dans Mon compte).
 - **Réglages** : paroisse, signatures, réponses types, journal de toutes les actions.
 - Rôles : **Administrateur** (tout), **Curé / prêtre** (courrier, agenda, dossiers, documents), **Secrétaire** (idem + réglages).
