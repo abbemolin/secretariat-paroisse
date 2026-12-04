@@ -184,7 +184,7 @@ export function mettreEnPage(doc, entete, blocs, o) {
   for (const b of blocs) {
     let hScore = 0
     // hymne : strophe notée à gauche (64 %), traduction en vers à droite
-    const cote = !!(b.tradCote && b.partition && o.traductions && b.trad), wS = LW * 0.64, xT = L + wS + 5, wT = LW - wS - 5
+    const cote = !!(b.tradCote && b.partition && o.traductions && b.trad), wS = LW * (b.ratio || 0.64), xT = L + wS + 5, wT = LW - wS - 5
     const ech = b.partition ? (cote ? wS : LW) / b.partition.w : 1
     if (b.partition) hScore = b.partition.h * ech
     const tLa = o.tailleOraisons * T, ilLa = tLa * PT * 1.3

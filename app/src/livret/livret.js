@@ -101,8 +101,16 @@ export async function blocs(l, biblio, progres = () => {}, k = 1) {
         const trad = dernier ? tr.slice(n).join('\n\n') : tr[n] || ''
         // l'hymne suit la même taille de portée que le reste ; traduction en vers à droite de chaque strophe
         const cote = !!(l.traductions && trad)   // traduction à droite de la strophe : portée gravée plus étroite, même taille
+        // partie notée élargie (64 → 74 → 82 %) tant que cela évite une ligne de portée de plus (syllabes seules en fin de strophe)
+        let ratio = cote ? 0.64 : 1
+        let partition = await svgPourPdfBase(sp.strophes[n], Math.round(LARG_SVG * ratio / k))
+        for (const r of cote ? [0.74, 0.82] : []) {
+          if (partition.lignes.length < 2) break
+          const essai = await svgPourPdfBase(sp.strophes[n], Math.round(LARG_SVG * r / k))
+          if (essai.lignes.length < partition.lignes.length) { partition = essai; ratio = r; break }
+        }
         out.push({ titre: n ? '' : titrePiece(l, p), latin: n ? '' : p.latin, couleur: 'rouge', ref: n ? '' : refPiece(l, p, sp), suite: n > 0 && !cote,
-          partition: await svgPourPdfBase(sp.strophes[n], Math.round(LARG_SVG * (cote ? 0.64 : 1) / k)), trad, tradVers: true, tradCote: cote })
+          partition, ratio, trad, tradVers: true, tradCote: cote })
       }
       continue
     }
