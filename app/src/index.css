@@ -64,3 +64,10 @@ html.sombre .apercu-clair, html.sombre .apercu-clair * { background-color: #fff 
 @keyframes entree { from { opacity: 0; transform: translateY(6px) } to { opacity: 1; transform: none } }
 .animate-entree { animation: entree .25s ease-out }
 @media (prefers-reduced-motion: reduce) { .animate-entree { animation: none } }
+
+/* Livret de chant : partitions gravées par Exsurge */
+.livret-partition svg { display: block; max-width: 100%; height: auto; fill: currentColor; }
+.livret-partition svg [stroke="#000"] { stroke: currentColor; }
+.livret-partition svg [fill="#000"], .livret-partition svg text { fill: currentColor; }
+.livret-partition svg text.dropCap { fill: #b3122b; }
+html.sombre .livret-partition svg text.dropCap { fill: #ff8a96; }

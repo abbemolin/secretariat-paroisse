@@ -16,6 +16,7 @@
  *   Tri.gs        tri automatique des mails entrants (mots-clés, réponse auto horaires)
  *   Contacts.gs   contacts (Google Contacts) : fiches, foyers, groupes automatiques, import, doublons, envois groupés
  *   Newsletter.gs tuile « Annonces et newsletter » (annonces, feuille de semaine, newsletter Brevo)
+ *   Livret.gs     livret de chant grégorien (livrets enregistrés, partitions validées, Drive, envoi)
  *   Installation.gs  installer() à lancer une fois
  */
 
@@ -268,6 +269,16 @@ var ROUTES = {
   'newsletter.reglages':   { fn: function (p, s) { return lireNlReglages_(p, s); }, droit: 'reglages' },
   'newsletter.reglagesEcrire': { fn: function (p, s) { return ecrireNlReglages_(p, s); }, droit: 'reglages' },
   'newsletter.tester':     { fn: function (p, s) { return testerNewsletter_(p, s); }, droit: 'reglages' },
+  // Livret de chant : toute l'équipe
+  'livret.liste':          { fn: function (p, s) { return listerLivrets_(p, s); } },
+  'livret.lire':           { fn: function (p, s) { return lireLivret_(p, s); } },
+  'livret.ecrire':         { fn: function (p, s) { return ecrireLivret_(p, s); } },
+  'livret.supprimer':      { fn: function (p, s) { return supprimerLivret_(p, s); } },
+  'livret.choix':          { fn: function (p, s) { return lireChoixLivret_(p, s); } },
+  'livret.choixEcrire':    { fn: function (p, s) { return ecrireChoixLivret_(p, s); } },
+  'livret.drive':          { fn: function (p, s) { return livretVersDrive_(p, s); } },
+  'livret.groupes':        { fn: function (p, s) { return groupesLivret_(p, s); } },
+  'livret.envoyer':        { fn: function (p, s) { return envoyerLivret_(p, s); } },
   'liturgie.commentaires': { fn: function (p, s) { return commentairesBible_(p, s); }, droit: 'liturgie' },
   'liturgie.marques':      { fn: function (p, s) { return lireMarques_(p, s); }, droit: 'liturgie' },
   'liturgie.marquesEcrire': { fn: function (p, s) { return ecrireMarques_(p, s); }, droit: 'liturgie' },

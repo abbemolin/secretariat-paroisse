@@ -646,12 +646,24 @@ export async function demoApi(action, p) {
     case 'propositions.ecrire': case 'propositions.dupliquer': case 'propositions.supprimer': case 'propositions.audio':
     case 'annonces.notifier': case 'paroissiens.donsEcrire': case 'paroissiens.moderer': case 'paroissiens.lot': case 'espace.envoyerLiens':
     case 'paroissiens.modifier': case 'paroissiens.inviter': case 'paroissiens.migrer': throw new Error('Démo : rien n\'est enregistré ni envoyé.')
+    case 'livret.liste': return demoLivrets.map(({ id, titre, messeId, date, maj_le, maj_par }) => ({ id, titre, messeId, date, maj_le, maj_par }))
+    case 'livret.lire': { const l = demoLivrets.find((x) => x.id === p.id); if (!l) throw new Error('Livret introuvable.'); return l }
+    case 'livret.ecrire': { const l = { ...p.livret, id: p.livret.id || 'lv' + Date.now(), maj_le: new Date().toISOString(), maj_par: 'abbé Florent Molin' }
+      const i = demoLivrets.findIndex((x) => x.id === l.id); if (i > -1) demoLivrets.splice(i, 1); demoLivrets.unshift(l); return { id: l.id } }
+    case 'livret.supprimer': { const i = demoLivrets.findIndex((x) => x.id === p.id); if (i > -1) demoLivrets.splice(i, 1); return true }
+    case 'livret.choix': return { ...demoChoixLivret }
+    case 'livret.choixEcrire': demoChoixLivret[p.cle] = p.gabc; return { ...demoChoixLivret }
+    case 'livret.groupes': return [{ id: 'contactGroups/chorale', nom: 'Chorale', nb: 18, auto: false }, { id: 'contactGroups/schola', nom: 'Schola', nb: 7, auto: false }]
+    case 'livret.drive': return { id: 'demo', url: 'https://drive.google.com/', nom: p.nom, dossier: 'https://drive.google.com/', demo: true }
+    case 'livret.envoyer': if (p.essai) return { nb: 18, sans: 1 }; throw new Error('Démo : aucun mail n\'est envoyé.')
     case 'charte.etat': case 'charte.accepter': return { acceptee_le: new Date().toISOString(), a_accepter: false, texte: [], responsable: '', contact: '' }
     default: throw new Error('Démo : action non simulée ' + action)
   }
 }
 
 // ─── Calendrier propre (aperçu) ───
+const demoLivrets = []
+const demoChoixLivret = {}
 const demoPropreCal = {
   version: 1,
   fetes: [

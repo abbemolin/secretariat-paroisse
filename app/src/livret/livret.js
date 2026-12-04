@@ -1,0 +1,90 @@
+// Livret → blocs mis en page (partitions gravées, textes) → aperçu ou PDF.
+import { gabc, indexChants } from './donnees.js'
+import { preparer } from './gabc.js'
+import { MARIALES, partition, sousTitre } from './regles.js'
+import { mettreEnPage, nouveauDoc, svgPourPdf, versApercu, versPdf } from './rendu.js'
+
+const ROMAIN = { 1: 'I', 2: 'II', 3: 'III', 4: 'IV', 5: 'V', 6: 'VI', 7: 'VII', 8: 'VIII' }
+
+export const TRAD_MARIALES = {
+  Alma: 'Sainte Mère du Rédempteur, porte du ciel toujours ouverte, étoile de la mer, viens au secours du peuple qui tombe et qui cherche à se relever. Tu as enfanté, ô merveille, celui qui t’a créée, et tu demeures toujours vierge. Reçois le salut de l’ange Gabriel, et prends pitié de nous, pécheurs.',
+  AveRegina: 'Salut, Reine des cieux ; salut, Souveraine des anges ; salut, tige de Jessé ; salut, porte par qui la lumière s’est levée sur le monde. Réjouis-toi, Vierge glorieuse, belle entre toutes ; salut, ô toute belle, et prie le Christ pour nous.',
+  ReginaCaeli: 'Reine du ciel, réjouis-toi, alléluia ; car celui que tu as mérité de porter, alléluia, est ressuscité comme il l’avait dit, alléluia. Prie Dieu pour nous, alléluia.',
+  Salve: 'Salut, ô Reine, Mère de miséricorde, notre vie, notre douceur et notre espérance, salut. Vers toi nous crions, enfants d’Ève exilés ; vers toi nous soupirons, gémissant et pleurant dans cette vallée de larmes. Ô toi, notre avocate, tourne vers nous ton regard miséricordieux. Et, après cet exil, montre-nous Jésus, le fruit béni de ton sein. Ô clémente, ô miséricordieuse, ô douce Vierge Marie.'
+}
+
+/** Titre affiché d'une pièce (Kyrie IX, Credo III, Alma Redemptoris Mater…). */
+export function titrePiece(l, p) {
+  if (p.mariale) return MARIALES[p.mariale] || p.titre
+  if (p.type !== 'ordinaire' || l.requiem) return p.titre
+  if (p.ordinaire === 'credo') return `Credo ${l.credo}`
+  if (p.ordinaire === 'preface') return p.titre
+  return `${p.titre} ${l.kyriale}`
+}
+
+/** Partition d'une pièce : { id, source (GABC prêt pour Exsurge), meta } ou null. */
+export async function sourcePiece(l, p, biblio) {
+  const pa = partition(l, p, biblio)
+  if (!pa?.id) return null
+  const [brut, chants] = await Promise.all([gabc(pa.id), indexChants()])
+  const meta = chants.get(pa.id) || {}
+  const mode = /^[1-8]$/.test(meta.m || '') ? meta.m : ''
+  let annotation = ''
+  if (pa.lettrine !== false && p.ordinaire !== 'ite' && p.ordinaire !== 'requiescant') {
+    const abr = pa.annotation ?? p.annotation ?? ''
+    annotation = mode ? [abr, mode + '.'].filter(Boolean).join(' ') : abr
+  }
+  const source = preparer(brut, { annotation, lettrine: pa.lettrine !== false, tempsPascal: !!pa.tempsPascal, sansEuouae: !!pa.sansEuouae, mention: pa.mention })
+  return { id: pa.id, source, meta, mode: mode ? `Mode ${ROMAIN[mode]}` : '' }
+}
+
+/** Ligne de références sous le titre. */
+export function refPiece(l, p, sp) {
+  const ref = p.type === 'ordinaire' && !p.ref ? (p.ordinaire === 'preface' ? (l.preface.ton === 'ferialis' ? 'Ton férial' : l.preface.ton === 'solemnior' ? 'Ton plus solennel' : 'Ton solennel') : 'Kyriale') : p.ref
+  return [ref, p.ordinaire === 'preface' ? '' : sp?.mode, sp?.meta?.s].filter(Boolean).join(' · ')
+}
+
+/** Blocs du livret pour la mise en page (seulement les pièces cochées). */
+export async function blocs(l, biblio, progres = () => {}) {
+  const actifs = l.pieces.filter((p) => p.actif)
+  const out = []
+  for (let i = 0; i < actifs.length; i++) {
+    const p = actifs[i]
+    progres(`Gravure : ${titrePiece(l, p)} (${i + 1}/${actifs.length})`)
+    if (p.type === 'oraison') {
+      out.push({ titre: p.titre, latin: p.latin, couleur: 'rouge', texte: p.texteLa, trad: p.trad })
+      continue
+    }
+    const sp = await sourcePiece(l, p, biblio)
+    const trad = p.mariale ? TRAD_MARIALES[p.mariale] : p.ordinaire ? '' : p.trad
+    out.push({
+      titre: titrePiece(l, p), latin: p.mariale ? 'ton simple' : p.type === 'ordinaire' && p.ordinaire !== 'preface' ? '' : p.latin,
+      couleur: p.type === 'ordinaire' ? 'noir' : 'rouge', ref: refPiece(l, p, sp),
+      partition: sp ? await svgPourPdf(sp.source) : null, trad,
+      texte: sp ? '' : (p.texteLa || 'Partition introuvable dans GregoBase.')
+    })
+  }
+  return out
+}
+
+/** Pages mises en page (pour l'aperçu et le PDF). */
+export async function paginer(l, biblio, progres) {
+  const doc = await nouveauDoc()
+  const b = await blocs(l, biblio, progres)
+  const pages = mettreEnPage(doc, { titre: l.titre, sousTitre: l.soustitre || sousTitre(l) }, b, { tailleOraisons: l.tailleOraisons, traductions: l.traductions })
+  return { doc, pages }
+}
+
+export async function apercu(l, biblio, progres) {
+  const { pages } = await paginer(l, biblio, progres)
+  return versApercu(pages)
+}
+
+export async function pdf(l, biblio, progres = () => {}) {
+  const { doc, pages } = await paginer(l, biblio, progres)
+  const blob = await versPdf(doc, pages, (n, t) => progres(`PDF : page ${n}/${t}`))
+  const base64 = await new Promise((ok, ko) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1]); r.onerror = ko; r.readAsDataURL(blob) })
+  return { blob, base64, pages: pages.length }
+}
+
+export const nomFichier = (l) => `${String(l.titre || 'Livret de chant').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim()}${l.date ? ' ' + l.date : ''}.pdf`
