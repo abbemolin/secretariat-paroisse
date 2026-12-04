@@ -431,11 +431,11 @@ const PieceVepres = memo(function PieceVepres({ livret: l, p, majPiece }) {
     <section className={`carte p-3 sm:p-4 ${p.actif ? '' : 'opacity-45'}`}>
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
         <h2 className="text-xl font-semibold text-[#b3122b]" style={{ fontFamily: TITRE }}>{p.titre}{p.sansTitre && <span className="ml-2 align-middle text-xs font-normal text-nuit-600/70" style={{ fontFamily: 'inherit' }}>(sans titre dans le PDF)</span>}</h2>
-        {p.latin && <span className="italic text-nuit-600/80" style={{ fontFamily: SERIF }}>{p.latin}</span>}
+        {p.latin && p.cle !== 'Oraison' && <span className="italic text-nuit-600/80" style={{ fontFamily: SERIF }}>{p.latin}</span>}
         <label className="ml-auto flex min-h-[36px] items-center gap-1.5 text-sm text-nuit-600"><input type="checkbox" checked={p.actif} onChange={(e) => majPiece(p.cle, { actif: e.target.checked })} />Dans le livret</label>
       </div>
       {p.actif && (<>
-        {p.ref && <p className="mb-1 text-xs text-nuit-600/80">{p.ref}</p>}
+        {p.ref && !p.psaume && <p className="mb-1 text-xs text-nuit-600/80">{p.ref}</p>}
         {p.type === 'gabc' && sp === undefined && <span className="text-sm italic text-nuit-600/60">Gravure…</span>}
         {p.type === 'gabc' && sp === null && <p className="text-sm text-red-700">Partition indisponible.</p>}
         {strophes
@@ -481,11 +481,11 @@ function Colonnes({ cols, traductions, taille }) {
     <div className={`mt-2 grid gap-x-4 gap-y-1 ${deux ? 'grid-cols-2' : 'grid-cols-1'}`} style={{ fontFamily: SERIF }}>
       {cols.map((c, i) => (
         <div key={i} className="contents">
-          <p className="relative pl-5 leading-snug text-nuit" style={{ fontSize: `${(taille * 1.45).toFixed(1)}px` }}>
+          <p className="relative pl-5 text-justify leading-snug text-nuit" style={{ fontSize: `${(taille * 1.45).toFixed(1)}px` }}>
             {c.num && <span className="absolute left-0 top-[0.2em] w-4 text-right text-[0.68em] text-nuit-600/70">{c.num}</span>}
             {c.la.map((r, k) => (r.st === 'bold' ? <b key={k}>{r.s}</b> : r.st === 'italic' ? <i key={k}>{r.s}</i> : <span key={k}>{r.s}</span>))}
           </p>
-          {deux && <p className="italic leading-snug text-nuit-600" style={{ fontSize: `${(Math.max(8, taille - 1.5) * 1.45).toFixed(1)}px` }}>{c.fr}</p>}
+          {deux && <p className="text-justify italic leading-snug text-nuit-600" style={{ fontSize: `${(Math.max(8, taille - 1.5) * 1.45).toFixed(1)}px` }}>{c.fr}</p>}
         </div>
       ))}
     </div>

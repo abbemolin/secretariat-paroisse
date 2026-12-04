@@ -80,7 +80,8 @@ export async function blocs(l, biblio, progres = () => {}, k = 1) {
     if (l.genre === 'vepres' && (p.psaume || p.sansNotes)) {
       const sp = p.type === 'gabc' ? await sourcePiece(l, p, biblio) : null
       const part = sp ? await svgPourPdf(sp.source) : null   // toutes les portées du livret à la même taille
-      out.push({ titre: p.sansTitre ? '' : p.titre, latin: p.latin, couleur: 'rouge', ref: p.ref, partition: part, colonnes: colonnesVepres(p, sp?.versets) })
+      // ni le ton sous le titre du psaume (il reste sur la portée), ni « Oratio » à côté de l'oraison
+      out.push({ titre: p.sansTitre ? '' : p.titre, latin: p.cle === 'Oraison' ? '' : p.latin, couleur: 'rouge', ref: p.psaume ? '' : p.ref, partition: part, colonnes: colonnesVepres(p, sp?.versets) })
       continue
     }
     if (p.hymne && p.type === 'texte') {   // hymne sans partition : chaque strophe latine suivie de sa traduction
@@ -134,7 +135,7 @@ export async function paginer(l, biblio, progres) {
   const doc = await nouveauDoc()
   const entete = { titre: l.titre, sousTitre: l.soustitre || sousTitre(l) }
   const base = { tailleOraisons: l.tailleOraisons, traductions: l.traductions }
-  const vepres = { sansTraits: true, tradSuitTexte: true }
+  const vepres = { sansTraits: true, tradSuitTexte: true, justifier: true }
   if (l.genre !== 'vepres') return { doc, pages: mettreEnPage(doc, entete, await blocs(l, biblio, progres), base) }
   const parK = new Map()
   let pages = null, etape = 0

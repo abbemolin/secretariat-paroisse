@@ -150,7 +150,7 @@ export async function composerVepres(iso) {
         if (!apresHymne && RE_REF.test(rub)) ajouteIci({ cle: 'Capitule', type: 'gabc', titre: 'Capitule', latin: '', ref: rub, src: [i, n], ligne: i })
         else ajouteIci({ cle: 'Verset', type: 'gabc', titre: 'Verset', latin: '', src: [i, n], ligne: i })
       } else if (section === 'Oraison') {
-        ajouteIci({ cle: 'Oraison', type: 'gabc', titre: 'Oraison', latin: 'Oratio', src: [i, n], ligne: i })
+        ajouteIci({ cle: 'Oraison', type: 'gabc', titre: 'Oraison', latin: '', src: [i, n], ligne: i })
       } else if (section === 'Conclusion') {
         const t = texteGabc(g)
         const titre = /Benedic[aá]mus/.test(t) ? 'Benedicamus Domino' : /Fid[eé]lium/.test(t) ? 'Fidelium animæ' : nConclu ? 'Conclusion' : 'Domine, exaudi'
