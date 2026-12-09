@@ -1,8 +1,9 @@
 // Éditeur d'une page, d'un article ou d'un bloc réutilisable : réglages + blocs à gauche, aperçu à droite.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Eye, LayoutList, Redo2, Send, Settings2, Trash2, Undo2, RotateCcw, Lock, Copy, ChevronDown, ChevronRight, CalendarDays, Pin } from 'lucide-react'
-import { Interrupteur, useConfirmer, useNotif, dateHeure } from '../ui.jsx'
+import { ArrowLeft, Eye, LayoutList, Redo2, Send, Settings2, Trash2, Undo2, RotateCcw, Lock, Copy, ChevronDown, ChevronRight, CalendarDays, Pin, Replace } from 'lucide-react'
+import { CtxAncres, ancre } from './TexteRiche.jsx'
+import { Interrupteur, Modale, useConfirmer, useNotif, dateHeure } from '../ui.jsx'
 import { useSite, useVerrou } from './contexte.jsx'
 import { RUBRIQUES_ARTICLES, SITE_URL, etatPublication, slugifier, siteApi, texteDeHtml } from './donnees.js'
 import EditeurBlocs from './EditeurBlocs.jsx'
@@ -49,6 +50,8 @@ function Editeur({ genre, slug, type, chemin, initial, enregistrer, etat, estMod
   const [onglet, setOnglet] = useState('blocs')   // téléphone : blocs | apercu
   const [reglages, setReglages] = useState(!!initial._nouveau || !(initial.blocs || []).length)
   const [etatEnr, setEtatEnr] = useState('')
+  const [chercher, setChercher] = useState(false)
+  const ancres = ancresDe(doc.blocs)
   const dernier = useRef(JSON.stringify(initial))
 
   // Un brouillon modifié ailleurs (autre personne) alors qu'on lit seulement : on suit
@@ -71,6 +74,7 @@ function Editeur({ genre, slug, type, chemin, initial, enregistrer, etat, estMod
       if (e.key.toLowerCase() === 'z' && !dansTexte) { e.preventDefault(); e.shiftKey ? retablir() : annuler() }
       if (e.key.toLowerCase() === 'y' && !dansTexte) { e.preventDefault(); retablir() }
       if (e.key.toLowerCase() === 's') { e.preventDefault(); notifier('Enregistré automatiquement') }
+      if (e.key.toLowerCase() === 'h' && !ro) { e.preventDefault(); setChercher(true) }
     }
     window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f)
   })
@@ -107,7 +111,9 @@ function Editeur({ genre, slug, type, chemin, initial, enregistrer, etat, estMod
   }
 
   return (
+    <CtxAncres.Provider value={ancres}>
     <div className="flex h-full flex-col">
+      {chercher && <Remplacer doc={doc} onFermer={() => setChercher(false)} onAppliquer={(d) => setDoc(d)} />}
       {/* Barre du haut */}
       <div className="flex flex-wrap items-center gap-2 border-b border-nuit-100/70 bg-white px-3 py-2">
         <Link to={genre === 'article' ? '/site/articles' : genre === 'bloc' ? '/site/blocs' : '/site'} className="btn-icone" title="Retour"><ArrowLeft className="h-5 w-5" /></Link>
@@ -120,6 +126,7 @@ function Editeur({ genre, slug, type, chemin, initial, enregistrer, etat, estMod
         </div>
         <button className="btn-icone" title="Annuler (Ctrl+Z)" disabled={!peutAnnuler || ro} onClick={annuler}><Undo2 className="h-5 w-5" /></button>
         <button className="btn-icone" title="Rétablir (Ctrl+Maj+Z)" disabled={!peutRetablir || ro} onClick={retablir}><Redo2 className="h-5 w-5" /></button>
+        {!ro && <button className="btn-icone" title="Rechercher et remplacer (Ctrl+H)" onClick={() => setChercher(true)}><Replace className="h-5 w-5" /></button>}
         {estModifie(chemin) && !ro && <button className="btn-icone hidden sm:inline-flex" title="Abandonner les modifications" onClick={abandonnerModifs}><RotateCcw className="h-5 w-5" /></button>}
         {!ro && <button className="btn-icone" title="Supprimer" onClick={supprimer}><Trash2 className="h-5 w-5" /></button>}
         <Link to={'/site/publier?c=' + encodeURIComponent(chemin)} className="btn-or"><Send className="h-4 w-4" /><span className="hidden sm:inline">Publier</span></Link>
@@ -157,7 +164,55 @@ function Editeur({ genre, slug, type, chemin, initial, enregistrer, etat, estMod
         </div>
       </div>
     </div>
+    </CtxAncres.Provider>
   )
+}
+
+/** Intertitres de la page (blocs « Intertitre » et titres dans les textes), pour les liens vers un endroit de la page. */
+function ancresDe(blocs, acc = []) {
+  ;(blocs || []).forEach((b) => {
+    if (b.type === 'intertitre' && b.texte) acc.push({ id: ancre(b.texte), texte: b.texte })
+    if ((b.type === 'texte' || b.type === 'encadre') && b.html) (b.html.match(/<h[234][^>]*>[\s\S]*?<\/h[234]>/g) || []).forEach((h) => { const t = h.replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').trim(); if (t) acc.push({ id: ancre(t), texte: t }) })
+    if (b.type === 'colonnes') (b.colonnes || []).forEach((c) => ancresDe(c.blocs, acc))
+  })
+  return acc.filter((x, i) => acc.findIndex((y) => y.id === x.id) === i)
+}
+
+/** Rechercher et remplacer dans toute la page (textes, titres, légendes, questions…). */
+const CHAMPS_HTML = ['html', 'r'], CHAMPS_TEXTE = ['titre', 'texte', 'q', 'legende', 'alt', 'extrait', 'chapeau', 'note', 'nom', 'role']
+function Remplacer({ doc, onFermer, onAppliquer }) {
+  const [q, setQ] = useState('')
+  const [r, setR] = useState('')
+  const [casse, setCasse] = useState(false)
+  const [mot, setMot] = useState(false)
+  const notifier = useNotif()
+  const motif = q ? new RegExp((mot ? '(?<![\\p{L}\\p{N}])' : '') + q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + (mot ? '(?![\\p{L}\\p{N}])' : ''), 'gu' + (casse ? '' : 'i')) : null
+  const parcourir = (x, fn) => {
+    if (Array.isArray(x)) return x.map((y) => parcourir(y, fn))
+    if (!x || typeof x !== 'object') return x
+    const n = {}
+    Object.entries(x).forEach(([k, v]) => {
+      if (typeof v === 'string' && CHAMPS_HTML.includes(k)) n[k] = fn(v, true)
+      else if (typeof v === 'string' && CHAMPS_TEXTE.includes(k)) n[k] = fn(v, false)
+      else n[k] = parcourir(v, fn)
+    })
+    return n
+  }
+  const dansHtml = (h, f) => { const d = document.createElement('div'); d.innerHTML = h; const w = document.createTreeWalker(d, NodeFilter.SHOW_TEXT); const l = []; while (w.nextNode()) l.push(w.currentNode); l.forEach(f); return d.innerHTML }
+  let total = 0
+  if (motif) parcourir(doc, (v, html) => { const compter = (t) => { total += (t.match(motif) || []).length }; if (html) dansHtml(v, (n) => compter(n.nodeValue)); else compter(v); return v })
+  const tout = () => {
+    const nouveau = parcourir(doc, (v, html) => (html ? dansHtml(v, (n) => { n.nodeValue = n.nodeValue.replace(motif, r) }) : v.replace(motif, r)))
+    onAppliquer(nouveau); notifier(total + ' remplacement' + (total > 1 ? 's' : '') + ' (Ctrl+Z pour annuler)'); onFermer()
+  }
+  return <Modale titre="Rechercher et remplacer" onFermer={onFermer} pied={<><button className="btn-clair" onClick={onFermer}>Fermer</button><button className="btn-principal" disabled={!total} onClick={tout}>Tout remplacer ({total})</button></>}>
+    <div className="space-y-3">
+      <label className="block"><span className="etiquette">Rechercher</span><input className="champ" autoFocus value={q} onChange={(e) => setQ(e.target.value)} /></label>
+      <label className="block"><span className="etiquette">Remplacer par</span><input className="champ" value={r} onChange={(e) => setR(e.target.value)} /></label>
+      <div className="flex flex-wrap gap-4 text-sm"><label className="flex items-center gap-1.5"><input type="checkbox" checked={casse} onChange={(e) => setCasse(e.target.checked)} />Respecter majuscules et minuscules</label><label className="flex items-center gap-1.5"><input type="checkbox" checked={mot} onChange={(e) => setMot(e.target.checked)} />Mot entier</label></div>
+      {q && <p className="text-sm text-nuit-600">{total ? total + ' occurrence' + (total > 1 ? 's' : '') + ' dans la page (textes, titres, légendes, questions).' : 'Aucune occurrence.'}</p>}
+    </div>
+  </Modale>
 }
 
 export const titreDe = (doc, genre) => (doc ? doc.titre || '' : '') || (genre === 'bloc' ? 'Bloc réutilisable' : '')
