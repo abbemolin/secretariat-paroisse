@@ -72,6 +72,7 @@ function doPost(e) {
 
     if (action === 'auth.login') return json_({ ok: true, data: login_(p) });
     if (action === 'public.demande') return json_({ ok: true, data: recevoirDemandePublique_(p) });
+    if (action === 'public.annonces') return json_({ ok: true, data: annoncesPubliques_() });   // site croix-glorieuse.org
     if (action === 'public.demandeSite') return json_({ ok: true, data: recevoirDemandeSite_(p) });
     if (action === 'public.contact') return json_({ ok: true, data: recevoirContactPublic_(p) });
     if (action === 'public.infos') return json_({ ok: true, data: infosPubliques_(p) });

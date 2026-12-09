@@ -39,7 +39,7 @@ export const LIBELLES_SPECIAUX = { site: 'Menu et réglages du site', accueil: '
 export const RUBRIQUES_ARTICLES = ['Enseignements', 'Vie de la paroisse', 'Saints et dévotions']
 
 // Adresses fixes du site (créées par le gabarit, pas par une page)
-export const ADRESSES_FIXES = ['/', '/horaires/', '/textes/', '/actualites/', '/recherche/', '/lettre/', '/premiere-visite/', '/mentions-legales/', '/prier/', '/sacrements/', '/se-former/', '/s-engager/', '/la-paroisse/']
+export const ADRESSES_FIXES = ['/', '/horaires/', '/textes/', '/actualites/', '/recherche/', '/annonces/', '/lettre/', '/premiere-visite/', '/mentions-legales/', '/prier/', '/sacrements/', '/se-former/', '/s-engager/', '/la-paroisse/']
 
 // ─── Catalogue des blocs ───
 export const BLOCS = [

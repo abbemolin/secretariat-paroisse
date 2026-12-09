@@ -28,5 +28,9 @@ r = post({ ...bon, page: 'https://pirate.example/x' }); verif(r.ok && !/pirate/.
 for (let i = 0; i < 25; i++) r = post(bon);
 verif(!r.ok && /Trop de messages/.test(r.message), 'limite par heure');
 
+// Annonces publiques pour le site
+global.UrlFetchApp = { fetch: () => ({ getResponseCode: () => 200, getContentText: () => JSON.stringify([{ id: 'a1', titre: 'Messe de minuit', prioritaire: true }]) }) };
+r = JSON.parse(T.doPost({ postData: { contents: JSON.stringify({ action: 'public.annonces' }) } }).t);
+verif(r.ok && Array.isArray(r.data), 'annonces publiques : réponse ' + JSON.stringify(r).slice(0, 120));
 console.log(`${ok} réussis, ${ko} échoués`);
 process.exit(ko ? 1 : 0);

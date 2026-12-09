@@ -127,7 +127,7 @@ function champsAnnonce_(p) {
   });
   return x;
 }
-/** Annonces publiques (actives, dans leur période d'affichage) : pour l'app des paroissiens. Gardées 10 minutes. */
+/** Annonces publiques (actives, dans leur période d'affichage) : pour l'app des paroissiens et le site (accueil, page Annonces). Gardées 10 minutes. */
 function annoncesPubliques_() {
   var cache = CacheService.getScriptCache(), c = cache.get('annonces_publiques');
   if (c) return JSON.parse(c);
