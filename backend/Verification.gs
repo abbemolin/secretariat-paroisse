@@ -11,7 +11,7 @@ var FICHIERS_ATTENDUS = {
     'Agenda.gs': ['calendrier_', 'chercherRendezVous_', 126],
     'Catechisme.gs': ['feuilleCate_', 'mailPaiementCate_', 474],
     'Catechumenes.gs': ['prenomNom_', 'exportCatechumenes_', 130],
-    'Code.gs': ['doGet', 'marquerNotificationsLues_', 880],
+    'Code.gs': ['doGet', 'marquerNotificationsLues_', 884],
     'Comptes.gs': ['feuilleComptes_', 'entretienComptes_', 790],
     'Confirmands.gs': ['confessionDe_', 'changerTypeConf_', 244],
     'Contact.gs': ['recevoirContactPublic_', 'rangerContact_', 45],

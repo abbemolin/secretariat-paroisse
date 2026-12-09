@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react'
 import { useActualisation, modaleOuverte } from './actualisation.js'
-import { enCache, fileAttente } from './api.js'
+import { enCache, fileAttente, memoriser } from './api.js'
 import { X, Loader2, AlertCircle, CheckCircle2, CloudOff, MoreHorizontal } from 'lucide-react'
 
 // ─── Formats ───
@@ -192,7 +192,17 @@ function FournisseurToasts({ children }) {
  * useCharger(fn, deps, cle) — cle = [action, payload] : affiche tout de suite la dernière réponse connue,
  * puis la remplace par la réponse fraîche (« affichage instantané »).
  */
+/** Clé automatique d'une lecture de page (fonction + paramètres) : la page déjà vue s'affiche aussitôt. */
+function cleAuto(fn, deps) {
+  try {
+    const t = fn.toString() + '|' + JSON.stringify(deps)
+    let h = 0
+    for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0
+    return ['page', { h }]
+  } catch { return null }
+}
 export function useCharger(fn, deps = [], cle) {
+  if (!cle) cle = cleAuto(fn, deps)
   const initial = cle ? enCache(cle[0], cle[1]) : undefined
   const [etat, setEtat] = useState({ data: initial ?? null, chargement: true, erreur: null })
   const fnRef = useRef(fn)
@@ -201,7 +211,7 @@ export function useCharger(fn, deps = [], cle) {
   useActualisation(async () => { try { const d = await fnRef.current(); setEtat((e) => (e.chargement ? e : { ...e, data: d, erreur: null })) } catch { /* ignore */ } })
   const recharger = useCallback(async () => {
     setEtat((e) => ({ ...e, data: e.data ?? (cle ? enCache(cle[0], cle[1]) ?? null : null), chargement: true, erreur: null }))
-    try { setEtat({ data: await fn(), chargement: false, erreur: null }) }
+    try { const d = await fn(); setEtat({ data: d, chargement: false, erreur: null }); if (cle && cle[0] === 'page' && d !== undefined) { try { if (JSON.stringify(d).length < 400000) memoriser('page', cle[1], d) } catch { /* ignore */ } } }
     catch (erreur) { setEtat((e) => ({ ...e, chargement: false, erreur })) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps)

@@ -63,7 +63,9 @@ function doGet() {
   return json_({ ok: true, service: 'secretariat' });
 }
 
+var DEBUT_ = 0;
 function doPost(e) {
+  DEBUT_ = Date.now();
   try {
     var req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     if (!req.action && req.eventType) return notificationHelloAsso_(req);   // notification HelloAsso
@@ -366,6 +368,7 @@ var ROUTES = {
 // ─────────────────────────────── OUTILS ──────────────────────────────────────
 
 function json_(obj) {
+  if (DEBUT_ && obj && typeof obj === 'object') { obj.ms = Date.now() - DEBUT_; if (Object.keys(LECTURES_MS_).length) obj.lect = LECTURES_MS_; }   // durée côté serveur (mesure de rapidité)
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
 function erreur_(code, message) { var e = new Error(message); e.code = code; return e; }
@@ -407,8 +410,9 @@ function echapper_(t) {
 var VALEURS_ = {};
 /** Chaque feuille n'est lue qu'une fois par requête ; toute écriture efface ce cache. */
 function oublierLignes_(nom) { if (nom) delete VALEURS_[nom]; else VALEURS_ = {}; }
+var LECTURES_MS_ = {};   // durée de lecture de chaque feuille pendant l'appel (mesure de rapidité)
 function lignes_(nom) {
-  if (!VALEURS_[nom]) VALEURS_[nom] = feuille_(nom).getDataRange().getValues();
+  if (!VALEURS_[nom]) { var t0 = Date.now(); VALEURS_[nom] = feuille_(nom).getDataRange().getValues(); LECTURES_MS_[nom] = Date.now() - t0; }
   var valeurs = VALEURS_[nom].slice();
   var entetes = valeurs.shift();
   return valeurs.map(function (r, i) {

@@ -266,6 +266,16 @@ export default function App() {
   useEffect(() => {
     quandSessionExpire(() => setDonnees(null))
     if (!lireToken() && !estDemo()) { setPret(true); window.finDemarrage?.(); return }
+    // Ouverture instantanée : la dernière session connue s'affiche tout de suite, le serveur la met à jour juste après
+    const copie = !estDemo() && enCache('app.init')
+    if (copie) {
+      setDonnees({ ...copie, horsLigne: false }); setPret(true); window.finDemarrage?.()
+      api('app.init').then((d) => setDonnees({ ...d, horsLigne: false })).catch((e) => {
+        if (e.code === 'RESEAU') setDonnees((x) => (x ? { ...x, horsLigne: true } : x))
+        else if (e.code === 'SESSION') setDonnees(null)
+      })
+      return
+    }
     charger().finally(() => { setPret(true); window.finDemarrage?.() })
   }, [charger])
   // Actualisation automatique des pages (toutes les minutes, retour sur l'onglet) et mise à jour automatique de l'appli
