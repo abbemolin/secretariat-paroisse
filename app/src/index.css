@@ -74,19 +74,49 @@ html.sombre .livret-partition svg text.dropCap { fill: #ff8a96; }
 
 /* ─── Tuile « Site » : texte riche (rendu proche du site) ─── */
 .texte-site { font-size: 0.95rem; line-height: 1.6; color: #241c1e; }
-.texte-site:empty::before { content: attr(data-placeholder); color: #9b8f8c; }
+.texte-site p.is-editor-empty:first-child::before { content: attr(data-placeholder); color: #9b8f8c; float: left; height: 0; pointer-events: none; }
 .texte-site p { margin: 0 0 0.6em; }
 .texte-site h2 { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.6rem; font-weight: 600; color: #551a25; margin: 0.8em 0 0.3em; line-height: 1.15; }
 .texte-site h3 { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.3rem; font-weight: 600; color: #551a25; margin: 0.7em 0 0.3em; }
-.texte-site h4 { font-weight: 700; margin: 0.6em 0 0.2em; }
+.texte-site h4 { font-weight: 700; font-size: 1rem; margin: 0.6em 0 0.2em; }
 .texte-site ul { list-style: disc; padding-left: 1.4em; margin: 0 0 0.6em; }
 .texte-site ol { list-style: decimal; padding-left: 1.4em; margin: 0 0 0.6em; }
+.texte-site li p { margin: 0; }
 .texte-site blockquote { border-left: 3px solid #f0d29e; padding-left: 0.9em; color: #4d4446; font-style: italic; margin: 0.6em 0; }
 .texte-site a { color: #551a25; text-decoration: underline; }
-.texte-site table { border-collapse: collapse; width: 100%; margin: 0.6em 0; }
-.texte-site th, .texte-site td { border: 1px solid #ebe1d5; padding: 0.3em 0.5em; text-align: left; }
+.texte-site a.btn { display: inline-block; border: 1.5px solid #551a25; border-radius: 999px; padding: 0.15em 0.9em; text-decoration: none; font-weight: 700; font-size: 0.85rem; }
+.texte-site a.btn-plein { background: #551a25; color: #fff; }
+.texte-site u { text-decoration: underline; }
+.texte-site s { text-decoration: line-through; }
+.texte-site sup { font-size: 0.7em; vertical-align: super; line-height: 0; }
+.texte-site .t-grand { font-size: 1.2em; }
+.texte-site .t-petit { font-size: 0.85em; }
+.texte-site .latin { font-family: 'EB Garamond', Georgia, serif; font-size: 1.08em; font-feature-settings: 'locl' 0; }
+.texte-site .pcap { font-variant: small-caps; letter-spacing: 0.02em; }
+.texte-site table { border-collapse: collapse; width: 100%; margin: 0.6em 0; table-layout: fixed; overflow: hidden; }
+.texte-site th, .texte-site td { border: 1px solid #ebe1d5; padding: 0.3em 0.5em; text-align: left; vertical-align: top; position: relative; min-width: 2em; }
 .texte-site th { background: #f6ece6; color: #551a25; }
+.texte-site td p, .texte-site th p { margin: 0; }
+.texte-site .selectedCell::after { content: ''; position: absolute; inset: 0; background: rgba(184, 150, 42, 0.18); pointer-events: none; }
+.texte-site .column-resize-handle { position: absolute; right: -2px; top: 0; bottom: -2px; width: 4px; background: #b8962a; pointer-events: none; }
+.texte-site.resize-cursor { cursor: col-resize; }
+.texte-site .tableWrapper { overflow-x: auto; }
 .texte-site .a-centre { text-align: center; }
+.texte-site .a-droite { text-align: right; }
+.texte-site .a-justifie { text-align: justify; }
 .texte-site .c-bordeaux { color: #551a25; }
 .texte-site .c-or { color: #7a4f12; }
 .texte-site .c-gris { color: #5b5254; }
+.texte-site figure.f-img { margin: 0.3em 0 0.6em; }
+.texte-site figure.f-img img { width: 100%; border-radius: 8px; display: block; }
+.texte-site figure.f-gauche { float: left; margin-right: 1em; }
+.texte-site figure.f-droite { float: right; margin-left: 1em; }
+.texte-site figure.f-centre { margin-left: auto; margin-right: auto; }
+.texte-site figure.f-quart { width: 25%; }
+.texte-site figure.f-demi { width: 50%; }
+.texte-site figure.f-pleine { width: 100%; float: none; margin-left: 0; margin-right: 0; }
+.texte-site figure figcaption { font-size: 0.8em; color: #5b5254; text-align: center; margin-top: 0.2em; }
+.texte-site figure .f-lien { display: block; font-size: 0.72em; color: #7a4f12; }
+.texte-site .ProseMirror-selectednode, .texte-site figure.ProseMirror-selectednode { outline: 3px solid #b8962a; outline-offset: 2px; border-radius: 8px; }
+.texte-site::after { content: ''; display: table; clear: both; }
+.texte-site .ProseMirror-gapcursor:after { border-top-color: #551a25; }

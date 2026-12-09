@@ -108,8 +108,8 @@ export function typoHtml(html) {
   l.forEach((n) => { if (!n.parentElement.closest('a[href^="http"] code, pre, script, style')) n.nodeValue = typoTexte(n.nodeValue).replace(/ (?=[:])(?=:\/\/)/g, '') })
   return d.innerHTML
 }
-const PERMIS = { P: [], H2: [], H3: [], H4: [], STRONG: [], B: [], EM: [], I: [], U: [], A: ['href'], UL: [], OL: [], LI: [], BLOCKQUOTE: [], BR: [], TABLE: [], THEAD: [], TBODY: [], TR: [], TH: [], TD: [], SPAN: ['class'], SUP: [] }
-const CLASSES = ['a-centre', 'a-droite', 'c-bordeaux', 'c-or', 'c-gris']
+const PERMIS = { P: [], H2: [], H3: [], H4: [], STRONG: [], B: [], EM: [], I: [], U: [], S: [], SUP: [], A: ['href', 'target', 'class'], UL: [], OL: [], LI: [], BLOCKQUOTE: [], BR: [], TABLE: [], THEAD: [], TBODY: [], TR: [], TH: ['colspan', 'rowspan'], TD: ['colspan', 'rowspan'], SPAN: ['class'] }
+const CLASSES = ['a-centre', 'a-droite', 'a-justifie', 'c-bordeaux', 'c-or', 'c-gris', 't-grand', 't-petit', 'latin', 'pcap', 'btn', 'btn-plein']
 /** Nettoie un HTML (collé depuis Word, un mail, une page) : garde gras, italiques, listes, liens, titres, tableaux. */
 export function nettoyerHtml(html) {
   const src = document.createElement('div'); src.innerHTML = String(html || '').replace(/<!--[\s\S]*?-->/g, '').replace(/<o:p>[\s\S]*?<\/o:p>/g, '')
@@ -124,13 +124,16 @@ export function nettoyerHtml(html) {
       if (tag === 'H5' || tag === 'H6') tag = 'H4'
       if (tag === 'B') tag = 'STRONG'
       if (tag === 'I') tag = 'EM'
+      if (tag === 'STRIKE' || tag === 'DEL') tag = 'S'
       if (tag === 'DIV' || tag === 'SECTION' || tag === 'ARTICLE') tag = c.querySelector('p,div,h1,h2,h3,ul,ol,table') ? null : 'P'
       if (tag === 'SPAN' || tag === 'FONT') {
-        const gras = /font-weight:\s*(bold|[6-9]00)/.test(st), ital = /font-style:\s*italic/.test(st)
-        if (gras || ital) {
+        const gras = /font-weight:\s*(bold|[6-9]00)/.test(st), ital = /font-style:\s*italic/.test(st), soul = /text-decoration[^;]*underline/.test(st), sup = /vertical-align:\s*super/.test(st)
+        if (gras || ital || soul || sup) {
           let cible = parent
           if (gras) { const s = document.createElement('strong'); cible.appendChild(s); cible = s }
           if (ital) { const e = document.createElement('em'); cible.appendChild(e); cible = e }
+          if (soul) { const u = document.createElement('u'); cible.appendChild(u); cible = u }
+          if (sup) { const x = document.createElement('sup'); cible.appendChild(x); cible = x }
           marche(c, cible); return
         }
         const cl = [...(c.classList || [])].filter((x) => CLASSES.includes(x))
@@ -144,7 +147,7 @@ export function nettoyerHtml(html) {
         if (a === 'class') { const cl = v.split(/\s+/).filter((x) => CLASSES.includes(x)); if (cl.length) e.setAttribute('class', cl.join(' ')); return }
         e.setAttribute(a, v.trim())
       })
-      if (/^(P|H2|H3|H4)$/.test(tag)) { const cl = (c.getAttribute('class') || '').split(/\s+/).filter((x) => CLASSES.includes(x)); if (/text-align:\s*center/.test(st) || (c.getAttribute('align') || '') === 'center') cl.push('a-centre'); if (cl.length) e.setAttribute('class', [...new Set(cl)].join(' ')) }
+      if (/^(P|H2|H3|H4)$/.test(tag)) { const cl = (c.getAttribute('class') || '').split(/\s+/).filter((x) => CLASSES.includes(x)); if (/text-align:\s*center/.test(st) || (c.getAttribute('align') || '') === 'center') cl.push('a-centre'); if (/text-align:\s*right/.test(st)) cl.push('a-droite'); if (/text-align:\s*justify/.test(st)) cl.push('a-justifie'); if (cl.length) e.setAttribute('class', [...new Set(cl)].join(' ')) }
       parent.appendChild(e); marche(c, e)
     })
   }
