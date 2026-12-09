@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Loader2, Monitor, Smartphone, ExternalLink } from 'lucide-react'
 import { useSite } from './contexte.jsx'
-import { SITE_URL, chargerRendu, chargerFormulairesApp, etatPublication, adresseDe } from './donnees.js'
+import { SITE_URL, chargerRendu, etatPublication, adresseDe } from './donnees.js'
 import { imagesLocales, urlImage } from './Champs.jsx'
 
 /** Contexte de rendu (comme le constructeur du site), avec les brouillons. */
@@ -36,14 +36,13 @@ export default function Apercu({ genre, contenu, slug, className = '' }) {
     o.observe(zone.current); return () => o.disconnect()
   }, [])
   const echelle = Math.min(1, taille.l / 1280)
-  const [formulaires, setFormulaires] = useState({})
-  useEffect(() => { chargerRendu().then(setR).catch((e) => setErreur(e)); chargerFormulairesApp().then(setFormulaires) }, [])
+  useEffect(() => { chargerRendu().then(setR).catch((e) => setErreur(e)) }, [])
 
   useEffect(() => {
     if (!R || !ctx || contenu === undefined) return
     const t = setTimeout(() => {
       try {
-        const c = { ...ctx, formulaires }
+        const c = { ...ctx }
         R.preparer(c)
         let h
         if (genre === 'accueil') { c.accueil = contenu; c.chemin = '/'; if (contenu.bandeau) c.site = { ...c.site, bandeau: contenu.bandeau }; h = R.pageAccueil(c) }
@@ -58,7 +57,7 @@ export default function Apercu({ genre, contenu, slug, className = '' }) {
       } catch (e) { setErreur(e) }
     }, 250)
     return () => clearTimeout(t)
-  }, [R, ctx, contenu, genre, slug, publie, formulaires])
+  }, [R, ctx, contenu, genre, slug, publie])
 
   const charge = () => { try { cadre.current.contentWindow.scrollTo(0, defil.current) } catch { /* ignoré */ } }
   const avant = () => { try { defil.current = cadre.current.contentWindow.scrollY } catch { /* ignoré */ } }

@@ -69,25 +69,15 @@ export const FORMULAIRES_SITE = [
   { cle: 'lettre', nom: 'Lettre du dimanche (inscription)', genre: 'brevo', titre: 'Recevoir la lettre du dimanche', intro: 'Chaque semaine, les annonces de la paroisse, les horaires et les rendez-vous à venir.' },
   { cle: 'cea', nom: 'Catéchisme élémentaire pour adultes (inscription)', genre: 'brevo', titre: 'S\'inscrire au catéchisme élémentaire pour adultes', intro: 'Laissez votre adresse e-mail : vous recevrez les informations et les dates du CEA.' },
   { cle: 'contact', nom: 'Écrire au secrétariat', genre: 'contact', titre: 'Écrire au secrétariat', intro: 'Le secrétariat vous répond par e-mail, en général sous quelques jours.' },
-  { cle: 'bapteme', nom: 'Demande de baptême (enfant)', genre: 'app' },
-  { cle: 'catechumene', nom: 'Baptême d\'un adulte', genre: 'app' },
-  { cle: 'mariage', nom: 'Demande de mariage', genre: 'app' },
-  { cle: 'premiere_communion', nom: 'Inscription à la première communion', genre: 'app' },
-  { cle: 'profession_foi', nom: 'Inscription à la profession de foi', genre: 'app' },
-  { cle: 'confirmation_jeune', nom: 'Inscription à la confirmation (jeunes)', genre: 'app' },
-  { cle: 'confirmand', nom: 'Confirmation d\'un adulte', genre: 'app' },
-  { cle: 'parrainage', nom: 'Certificat de parrain / marraine', genre: 'app' },
+  { cle: 'bapteme', nom: 'Baptême d\'un enfant (demande)', genre: 'demande', titre: 'Demander le baptême de votre enfant', intro: 'Laissez-nous vos coordonnées : le secrétariat vous enverra par e-mail le formulaire complet.' },
+  { cle: 'catechumene', nom: 'Baptême d\'un adulte (demande)', genre: 'demande', titre: 'Demander le baptême', intro: 'Laissez-nous vos coordonnées : le secrétariat vous enverra par e-mail le formulaire complet, puis un prêtre vous recontactera.' },
+  { cle: 'mariage', nom: 'Mariage (demande)', genre: 'demande', titre: 'Demander le mariage', intro: 'Laissez-nous vos coordonnées : le secrétariat vous enverra par e-mail le formulaire complet.' },
+  { cle: 'premiere_communion', nom: 'Première communion (demande)', genre: 'demande', titre: 'Inscrire votre enfant à la première communion', intro: 'Laissez-nous vos coordonnées : le secrétariat vous enverra par e-mail le formulaire d\'inscription.' },
+  { cle: 'profession_foi', nom: 'Profession de foi (demande)', genre: 'demande', titre: 'Inscrire votre enfant à la profession de foi', intro: 'Laissez-nous vos coordonnées : le secrétariat vous enverra par e-mail le formulaire d\'inscription.' },
+  { cle: 'confirmation_jeune', nom: 'Confirmation des jeunes (demande)', genre: 'demande', titre: 'Inscrire un jeune à la confirmation', intro: 'Laissez-nous vos coordonnées : le secrétariat vous enverra par e-mail le formulaire d\'inscription.' },
+  { cle: 'confirmand', nom: 'Confirmation d\'un adulte (demande)', genre: 'demande', titre: 'Demander la confirmation', intro: 'Laissez-nous vos coordonnées : le secrétariat vous enverra par e-mail le formulaire complet.' },
 ]
 export const OBJETS_CONTACT = ['Faire célébrer une messe', 'Baptême, mariage, sacrements', 'Catéchisme', 'Rendez-vous avec un prêtre', 'Musique sacrée', 'Autre']
-/** Formulaires de l'appli (servis par l'appli elle-même) pour l'aperçu du site. */
-let formulairesApp = null
-export function chargerFormulairesApp() {
-  if (!formulairesApp) formulairesApp = Promise.all(FORMULAIRES_SITE.filter((f) => f.genre === 'app').map((f) =>
-    fetch(import.meta.env.BASE_URL + 'formulaires/' + f.cle + '.html').then((r) => (r.ok ? r.text() : '')).catch(() => '').then((t) => [f.cle, t])))
-    .then((l) => Object.fromEntries(l.filter(([, t]) => t)))
-  return formulairesApp
-}
-
 // ─── Modèles de page ───
 export const MODELES = [
   { cle: 'vide', titre: 'Page vide', texte: 'Un titre et un premier texte', blocs: () => [{ type: 'texte', html: '<p></p>' }] },

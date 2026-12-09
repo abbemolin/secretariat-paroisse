@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Send, Loader2, RotateCw, Trash2, Printer, FileText, ClipboardList, CheckCircle2, Clock, FolderHeart, School, UserRound, MonitorSmartphone, QrCode } from 'lucide-react'
+import { Send, Loader2, RotateCw, Trash2, Printer, FileText, ClipboardList, CheckCircle2, Clock, FolderHeart, School, UserRound, MonitorSmartphone, QrCode, Globe, Phone, Mail, CalendarDays, Undo2, EyeOff } from 'lucide-react'
 import { api } from '../api.js'
 import { useApp } from '../App.jsx'
 import { Chargement, Erreur, EnTete, Modale, Vide, Aide, dateCourte, heure, useCharger, useConfirmer, useNotif } from '../ui.jsx'
@@ -9,7 +9,7 @@ import { IMPRIMABLES } from '../imprimables.js'
 import { Imprimer } from './Dossier.jsx'
 import qrcode from '../qrcode.js'
 
-const VUES = [['envoyer', 'Envoyer un formulaire'], ['suivi', 'Suivi des envois'], ['documents', 'Documents à imprimer']]
+const VUES = [['demandes', 'Demandes du site'], ['envoyer', 'Envoyer un formulaire'], ['suivi', 'Suivi des envois'], ['documents', 'Documents à imprimer']]
 const B = 'Remplir le formulaire'
 const FIN = "\n\nAvec l'assurance de nos prières à toutes vos intentions,"
 
@@ -42,20 +42,23 @@ function texteParDefaut(cle, { paroisse, vers, promo, rdv }) {
 }
 
 export default function Formulaires() {
-  const [vue, setVue] = useState('envoyer')
+  const [vue, setVue] = useState(null)
   const [envoi, setEnvoi] = useState(null)
   const [surPlace, setSurPlace] = useState(null)
   const { data, chargement, erreur, recharger, setData } = useCharger(() => api('formulaires.liste'), [])
   const nonRemplis = (data?.envois || []).filter((x) => !x.rempli_le).length
+  const nouvelles = (data?.demandes || []).filter((x) => x.etat === 'nouvelle').length
+  const vueActive = vue || (nouvelles ? 'demandes' : 'envoyer')
   return (
     <>
       <EnTete titre="Formulaires" sousTitre="Envoyer un formulaire en ligne, suivre les réponses, imprimer les documents" />
       <div className="mb-4 flex gap-1 rounded-lg bg-nuit-50 p-1 text-sm">
-        {VUES.map(([k, l]) => <button key={k} onClick={() => setVue(k)} className={`flex-1 rounded-md px-3 py-1.5 ${vue === k ? 'bg-white font-semibold text-nuit shadow-sm' : 'text-nuit-600'}`}>{l}
-          {k === 'suivi' && nonRemplis > 0 && <span className="ml-1.5 rounded-full bg-or px-1.5 text-xs font-bold text-white">{nonRemplis}</span>}</button>)}
+        {VUES.map(([k, l]) => <button key={k} onClick={() => setVue(k)} className={`flex-1 rounded-md px-3 py-1.5 ${vueActive === k ? 'bg-white font-semibold text-nuit shadow-sm' : 'text-nuit-600'}`}>{l}
+          {k === 'suivi' && nonRemplis > 0 && <span className="ml-1.5 rounded-full bg-or px-1.5 text-xs font-bold text-white">{nonRemplis}</span>}
+          {k === 'demandes' && nouvelles > 0 && <span className="ml-1.5 rounded-full bg-red-600 px-1.5 text-xs font-bold text-white">{nouvelles}</span>}</button>)}
       </div>
       <Erreur erreur={erreur} reessayer={recharger} />
-      {chargement && !data ? <Chargement /> : vue === 'envoyer' ? (
+      {chargement && !data ? <Chargement /> : vueActive === 'demandes' ? <Demandes demandes={data?.demandes || []} catalogue={data?.catalogue || []} setData={setData} onEnvoyer={(f, d) => setEnvoi({ ...f, demande: d })} /> : vueActive === 'envoyer' ? (
         !data?.catalogue?.length ? <Vide icone={ClipboardList} texte="Aucun formulaire : vous n'avez accès à aucune sorte de dossier." /> : (
           <>
             <p className="mb-3 text-sm text-nuit-600"><strong>Par mail</strong> : le destinataire reçoit un bouton vers le formulaire ; vous suivez la réponse dans « Suivi des envois ».
@@ -74,9 +77,9 @@ export default function Formulaires() {
             </div>
           </>
         )
-      ) : vue === 'suivi' ? <Suivi envois={data?.envois || []} setData={setData} /> : <Documents />}
+      ) : vueActive === 'suivi' ? <Suivi envois={data?.envois || []} setData={setData} /> : <Documents />}
       {surPlace && <SurPlaceModale f={surPlace} onFermer={() => setSurPlace(null)} />}
-      {envoi && <EnvoiModale f={envoi} onFermer={() => setEnvoi(null)} onEnvoye={(r) => { setData(r); setEnvoi(null); setVue('suivi') }} />}
+      {envoi && <EnvoiModale f={envoi} onFermer={() => setEnvoi(null)} onEnvoye={(r) => { setData(r); setVue(envoi.demande ? 'demandes' : 'suivi'); setEnvoi(null) }} />}
     </>
   )
 }
@@ -143,16 +146,19 @@ function EnvoiModale({ f, onFermer, onEnvoye }) {
   const notifier = useNotif()
   const { reglages } = useApp()
   const [vers, setVers] = useState('parent')
-  const [email, setEmail] = useState('')
-  const [nom, setNom] = useState('')
+  const d = f.demande
+  const [email, setEmail] = useState(d?.email || '')
+  const [nom, setNom] = useState(d ? [d.concerne, d.nom].filter(Boolean).join(' – ') : '')
   const [ecole, setEcole] = useState('')
   const cate = useCharger(() => (f.ecole ? api('cate.reglages') : Promise.resolve(null)), [])
   const promos = useCharger(() => (f.ecole ? api('promotions.liste') : Promise.resolve(null)), [])
   const ecoles = (cate.data?.ecoles || []).filter((x) => x.nom)
   const choisie = ecoles.find((x) => x.nom === ecole)
   const rdv = f.cle === 'premiere_communion' && reglages.url_rdv_cure
-  const proposition = useMemo(() => texteParDefaut(f.cle, { paroisse: reglages.paroisse, vers, promo: promos.data?.[`${f.cle}|${anneeScolaireActuelle()}`], rdv }),
-    [f.cle, vers, promos.data, reglages, rdv])
+  const proposition = useMemo(() => {
+    const t = texteParDefaut(f.cle, { paroisse: reglages.paroisse, vers, promo: promos.data?.[`${f.cle}|${anneeScolaireActuelle()}`], rdv })
+    return d && vers === 'parent' ? t.replace(/^Bonjour,\n\n/, 'Bonjour,\n\nMerci pour votre demande faite sur le site de la paroisse. ') : t
+  }, [f.cle, vers, promos.data, reglages, rdv, d])
   const [texte, setTexte] = useState(null)
   const [sujet, setSujet] = useState(f.nom)
   const [envoi, setEnvoi] = useState(false)
@@ -162,7 +168,7 @@ function EnvoiModale({ f, onFermer, onEnvoye }) {
     try {
       const base = location.href.split('#')[0].replace(/[?].*$/, '').replace(/[^/]*$/, '')
       const boutons = rdv ? [{ texte: 'Prendre rendez-vous avec Monsieur le Curé', url: reglages.url_rdv_cure, image: `${base}mail/rdv-cure.png`, imageSeule: true }] : []
-      const r = await api('formulaires.envoyer', { formulaire: f.cle, email: dest, nom: vers === 'ecole' ? ecole : nom, ecole: vers === 'ecole' ? ecole : '', sujet, texte: texte ?? proposition, boutons })
+      const r = await api('formulaires.envoyer', { formulaire: f.cle, email: dest, nom: vers === 'ecole' ? ecole : nom, ecole: vers === 'ecole' ? ecole : '', sujet, texte: texte ?? proposition, boutons, demande_id: d?.id || '' })
       notifier('Formulaire envoyé'); onEnvoye(r)
     } catch (e) { notifier(e.message, 'erreur'); setEnvoi(false) }
   }
@@ -170,7 +176,8 @@ function EnvoiModale({ f, onFermer, onEnvoye }) {
     <Modale titre={f.nom} onFermer={onFermer}
       pied={<><button className="btn-clair" onClick={onFermer}>Annuler</button><button className="btn-principal" disabled={envoi || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(dest)} onClick={envoyer}>{envoi ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}Envoyer</button></>}>
       <div className="space-y-3">
-        {f.ecole && <div className="grid grid-cols-2 gap-2">{[['parent', 'Un parent'], ['ecole', 'Une école']].map(([k, l]) => (
+        {d && <p className="rounded-lg bg-or-50 p-2.5 text-xs text-nuit-600"><Globe className="mr-1 inline h-3.5 w-3.5" />Demande du site du {dateCourte(d.recu_le)} : {[d.concerne, d.nom].filter(Boolean).join(' – ')}{d.date_souhaitee && ' · date souhaitée : ' + d.date_souhaitee}</p>}
+        {f.ecole && !d && <div className="grid grid-cols-2 gap-2">{[['parent', 'Un parent'], ['ecole', 'Une école']].map(([k, l]) => (
           <label key={k} className={`flex cursor-pointer items-center gap-2 rounded-lg border p-2.5 text-sm ${vers === k ? 'border-or bg-or-50' : 'border-nuit-100'}`}><input type="radio" checked={vers === k} onChange={() => { setVers(k); setTexte(null) }} />{l}</label>
         ))}</div>}
         {vers === 'ecole' ? (
@@ -190,6 +197,63 @@ function EnvoiModale({ f, onFermer, onEnvoye }) {
         <p className="text-xs text-nuit-600/70">🔒 L'adresse et le nom servent seulement au suivi de cet envoi ; ils sont effacés de la liste au bout d'un an.</p>
       </div>
     </Modale>
+  )
+}
+
+/** Demandes courtes reçues du site : le secrétariat envoie ensuite le formulaire complet (prérempli). */
+function Demandes({ demandes, catalogue, setData, onEnvoyer }) {
+  const notifier = useNotif()
+  const [filtre, setFiltre] = useState('nouvelle')
+  const [occupe, setOccupe] = useState('')
+  const liste = demandes.filter((x) => filtre === 'tous' || x.etat === filtre)
+  const nb = (e) => demandes.filter((x) => x.etat === e).length
+  async function classer(x, remettre) {
+    setOccupe(x.id)
+    try { setData(await api('formulaires.classerDemande', { id: x.id, remettre })); notifier(remettre ? 'Demande remise dans « À traiter »' : 'Demande écartée') } catch (e) { notifier(e.message, 'erreur') } finally { setOccupe('') }
+  }
+  return (
+    <>
+      <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+        {[['nouvelle', `À traiter (${nb('nouvelle')})`], ['envoye', 'Formulaire envoyé'], ['ecartee', 'Écartées'], ['tous', 'Toutes']].map(([k, l]) => <button key={k} onClick={() => setFiltre(k)} className={`pastille border px-3 py-1 ${filtre === k ? 'border-nuit bg-nuit text-white' : 'border-nuit-100 bg-white text-nuit-600'}`}>{l}</button>)}
+        <Aide>Le site demande seulement l'essentiel (nom, e-mail, téléphone, prénom de l'enfant ou des fiancés, date souhaitée, message). « Envoyer le formulaire complet » ouvre l'envoi déjà rempli ; le dossier se crée quand la personne remplit le formulaire. Les demandes sont effacées un an après leur réception.</Aide>
+      </div>
+      {!liste.length ? <Vide icone={Globe} texte={filtre === 'nouvelle' ? 'Aucune demande du site à traiter.' : 'Aucune demande.'} /> : (
+        <div className="space-y-3">
+          {liste.map((x) => {
+            const f = catalogue.find((c) => c.cle === x.formulaire)
+            return (
+              <div key={x.id} className="carte p-4 text-sm">
+                <div className="flex flex-wrap items-start gap-2">
+                  <div className="min-w-0 flex-1">
+                    <div className="text-xs font-semibold uppercase tracking-wide text-or-700">{x.formulaire_nom}</div>
+                    <div className="text-base font-medium">{x.concerne ? <>{x.concerne} <span className="font-normal text-nuit-600">– {x.nom}</span></> : x.nom}</div>
+                    <div className="text-xs text-nuit-600/75">Reçue le {dateCourte(x.recu_le)} à {heure(x.recu_le)}{x.page && ` · page ${x.page}`}</div>
+                  </div>
+                  {x.etat === 'envoye' && x.envoi && (x.envoi.rempli_le
+                    ? <span className="pastille bg-green-50 text-green-800"><CheckCircle2 className="h-3 w-3" />formulaire rempli le {dateCourte(x.envoi.rempli_le)}</span>
+                    : <span className="pastille bg-or-50 text-or-600"><Clock className="h-3 w-3" />formulaire envoyé le {dateCourte(x.envoi.envoye_le)}, pas encore rempli</span>)}
+                  {x.etat === 'ecartee' && <span className="pastille bg-nuit-50 text-nuit-600"><EyeOff className="h-3 w-3" />écartée{x.traite_par && ` par ${x.traite_par}`}</span>}
+                </div>
+                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-nuit-600">
+                  <a className="inline-flex items-center gap-1 hover:text-nuit" href={`mailto:${x.email}`}><Mail className="h-3.5 w-3.5" />{x.email}</a>
+                  <a className="inline-flex items-center gap-1 hover:text-nuit" href={`tel:${x.telephone.replace(/[^+\d]/g, '')}`}><Phone className="h-3.5 w-3.5" />{x.telephone}</a>
+                  {x.date_souhaitee && <span className="inline-flex items-center gap-1"><CalendarDays className="h-3.5 w-3.5" />souhaitée : {x.date_souhaitee}</span>}
+                </div>
+                {x.message && <p className="mt-2 whitespace-pre-line rounded-lg bg-nuit-50 p-2.5 text-nuit-700">{x.message}</p>}
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  {x.etat === 'nouvelle' && (f
+                    ? <button className="btn-principal h-8 py-1 text-xs" onClick={() => onEnvoyer(f, x)}><Send className="h-3.5 w-3.5" />Envoyer le formulaire complet</button>
+                    : <span className="text-xs text-nuit-600/70">Vous n'avez pas accès à ce formulaire.</span>)}
+                  {x.etat === 'envoye' && x.envoi?.dossier_ids?.slice(0, 2).map((id) => <Link key={id} to={`/dossiers/${id}`} className="pastille border border-nuit-100 text-nuit hover:border-or"><FolderHeart className="h-3 w-3" />dossier</Link>)}
+                  {x.etat === 'nouvelle' && <button className="btn-clair h-8 py-1 text-xs" disabled={!!occupe} onClick={() => classer(x, false)}>{occupe === x.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <EyeOff className="h-3.5 w-3.5" />}Écarter (doublon, sans suite)</button>}
+                  {x.etat === 'ecartee' && <button className="btn-clair h-8 py-1 text-xs" disabled={!!occupe} onClick={() => classer(x, true)}><Undo2 className="h-3.5 w-3.5" />Remettre à traiter</button>}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </>
   )
 }
 
