@@ -1,6 +1,7 @@
 import { Suspense, createContext, lazy, useCallback, useContext, useEffect, useState } from 'react'
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { BoutonRecherche } from './pages/RechercheGlobale.jsx'
+import { Globe, FileText, PanelTop, Images, Send, Recycle, Menu as IconeMenu } from 'lucide-react'
 import { Home, Mail, CalendarDays, FolderHeart, FolderOpen, Users, Settings, UserCircle, LogOut, Bell, CloudOff, RefreshCw, ScrollText, GraduationCap, HeartHandshake, Mountain, Flame, BookOpen, BookMarked, BarChart3, LifeBuoy, MoreHorizontal, X, Megaphone, CalendarRange, Newspaper, ChevronDown, Church, BookOpenText, Sun, Cross, BookHeart, Smartphone, Sparkles, ClipboardList, Contact, Music } from 'lucide-react'
 import { api, ecrireToken, enCache, fournir, lireToken, quandSessionExpire, estDemo, suivreFile, suivreReseau, viderFile, fileAttente } from './api.js'
 import { demarrerActualisation } from './actualisation.js'
@@ -55,6 +56,7 @@ const IntentionsGerer = page(() => import('./pages/IntentionsGerer.jsx'), '/inte
 const Paroissiens = page(() => import('./pages/Paroissiens.jsx'), '/paroissiens')
 const Propositions = page(() => import('./pages/Propositions.jsx'), '/propositions')
 const Livret = page(() => import('./pages/Livret.jsx'), '/partitions')
+const SiteTuile = page(() => import('./site/SiteTuile.jsx'), '/site')
 let prechargees = false
 function prechargerPages() {
   if (prechargees) return
@@ -111,7 +113,18 @@ const TUILES = [
   { cle: 'annonces', titre: 'Annonces et newsletter', texte: 'Annonces, feuille de semaine, newsletter', icone: Megaphone, chemin: '/annonces', droit: 'annonces' },
   // Liturgie : ouverte à toute l'équipe pour « Partitions » (messe et Vêpres) ; le reste demande le droit « liturgie »
   { cle: 'liturgie', titre: 'Liturgie', texte: 'Bréviaire, messe du jour, partitions, ordo, Bible', icone: BookOpenText, chemin: '/breviaire', droit: 'liturgie',
-    sansDroit: { texte: 'Partitions de la messe et des Vêpres', chemin: '/partitions' } }
+    sansDroit: { texte: 'Partitions de la messe et des Vêpres', chemin: '/partitions' } },
+  { cle: 'site', titre: 'Site', texte: 'Pages, actualités, accueil, menu de croix-glorieuse.org', icone: Globe, chemin: '/site', droit: 'site' }
+]
+const MENU_SITE = [
+  { to: '/site', label: 'Pages', icone: FileText, bas: true, exact: true },
+  { to: '/site/articles', label: 'Actualités', icone: Newspaper, bas: true },
+  { to: '/site/accueil', label: 'Accueil du site', court: 'Accueil', icone: PanelTop, bas: true },
+  { to: '/site/menu', label: 'Menu', icone: IconeMenu },
+  { to: '/site/photos', label: 'Photos', icone: Images },
+  { to: '/site/blocs', label: 'Blocs réutilisables', icone: Recycle },
+  { to: '/site/publier', label: 'Publier', icone: Send, bas: true },
+  { to: '/site/reglages', label: 'Réglages du site', icone: Settings }
 ]
 const MENU_ANNONCES = [
   { to: '/annonces', label: 'Annonces', icone: Megaphone, bas: true },
@@ -136,9 +149,10 @@ const tuileDuChemin = (chemin) => {
   if (['annonces', 'semaine', 'newsletter'].includes(p)) return 'annonces'
   if (['breviaire', 'messe', 'ordo', 'bible', 'calendrier-propre', 'partitions'].includes(p)) return 'liturgie'
   if (p === 'intentions') return 'intentions'
+  if (p === 'site') return 'site'
   return 'secretariat'
 }
-const NOM_TUILE = { annonces: 'Annonces et newsletter', liturgie: 'Liturgie', intentions: 'Intentions de messe' }
+const NOM_TUILE = { annonces: 'Annonces et newsletter', liturgie: 'Liturgie', intentions: 'Intentions de messe', site: 'Site croix-glorieuse.org' }
 
 /** Accueil : les autres espaces de l'appli, en rangée compacte (sous « Ma journée »). */
 export function Espaces() {
@@ -416,8 +430,9 @@ function Cadre() {
     viderFile()
     return () => { fin(); window.removeEventListener('file-erreur', refus) }
   }, [notifier])
-  const menu = tuile === 'annonces' ? MENU_ANNONCES : tuile === 'liturgie' ? MENU_LITURGIE.filter((m) => m.tous || peut('liturgie')).map((m) => (peut('liturgie') ? m : { ...m, bas: true })) : tuile === 'intentions' ? MENU_INTENTIONS : MENU.map((m) => (m.items ? { ...m, items: m.items.filter((x) => peut(x.droit)) } : m)).filter((m) => (m.items ? m.items.length : peut(m.droit)))
+  const menu = tuile === 'site' ? MENU_SITE : tuile === 'annonces' ? MENU_ANNONCES : tuile === 'liturgie' ? MENU_LITURGIE.filter((m) => m.tous || peut('liturgie')).map((m) => (peut('liturgie') ? m : { ...m, bas: true })) : tuile === 'intentions' ? MENU_INTENTIONS : MENU.map((m) => (m.items ? { ...m, items: m.items.filter((x) => peut(x.droit)) } : m)).filter((m) => (m.items ? m.items.length : peut(m.droit)))
   const bas = aplatir(menu).filter((m) => m.bas)
+  const pleinEcran = /^\/site\/(page|article|bloc)\/|^\/site\/accueil/.test(loc.pathname)   // éditeur du site : toute la largeur
   if (loc.pathname === '/tuiles') return <Navigate to="/" replace />   // ancien écran des tuiles : fusionné avec l'accueil
   return (
     <div className="flex h-full">
@@ -453,8 +468,8 @@ function Cadre() {
         {lectureSeule && <div className="bg-nuit-50 px-4 py-1.5 text-center text-xs text-nuit-600">Lecture seule : vous pouvez consulter cette page, mais pas la modifier.</div>}
         {estDemo() && <div className="bg-or-100 px-4 py-1.5 text-center text-xs text-or-600">{({ secretaire: 'Aperçu : vous voyez l\'appli comme une secrétaire. ', cure: 'Aperçu : vous voyez l\'appli comme un prêtre. ', diacre: 'Aperçu : vous voyez l\'appli comme un diacre aux accès ajustés. ' })[new URLSearchParams(location.search).get('role')] || 'Mode démonstration — '}Données fictives, rien n'est enregistré ni envoyé.</div>}
 
-        <main className="flex-1 overflow-y-auto px-4 pb-24 pt-5 sm:px-6 lg:px-10 lg:pb-10 lg:pt-8">
-          <div className="mx-auto max-w-6xl animate-entree" key={loc.pathname}>
+        <main className={pleinEcran ? 'min-h-0 flex-1 overflow-hidden pb-16 lg:pb-0' : 'flex-1 overflow-y-auto px-4 pb-24 pt-5 sm:px-6 lg:px-10 lg:pb-10 lg:pt-8'}>
+          <div className={pleinEcran ? 'h-full' : 'mx-auto max-w-6xl animate-entree'} key={tuile === 'site' ? 'site' + (pleinEcran ? '-plein' : '') : loc.pathname}>
             <Suspense fallback={<Chargement />}>
             <Routes>
               <Route path="/" element={<Accueil />} />
@@ -491,6 +506,7 @@ function Cadre() {
               {peut('intentions') && <Route path="/intentions/gerer" element={<IntentionsGerer />} />}
               {peut('paroissiens') && <Route path="/paroissiens" element={<Paroissiens />} />}
               {peut('propositions') && <Route path="/propositions" element={<Propositions />} />}
+              {peut('site') && <Route path="/site/*" element={<SiteTuile />} />}
               <Route path="/partitions" element={<Livret />} />
               <Route path="/livret" element={<Navigate to={'/partitions' + loc.search} replace />} />
               <Route path="/aide" element={<Aide />} />

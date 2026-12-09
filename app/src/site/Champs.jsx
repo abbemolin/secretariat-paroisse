@@ -1,0 +1,299 @@
+// Tuile « Site » : champs communs (lien, photo, listes, dates) et photothèque.
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowDown, ArrowUp, Check, Crop, Crosshair, HardDrive, Image as ImageIcon, Loader2, Plus, Search, Trash2, Upload, X } from 'lucide-react'
+import { Modale, useNotif } from '../ui.jsx'
+import { useSite } from './contexte.jsx'
+import { DEPOT_BRUT, ADRESSES_FIXES, normaliser, altSuggere, blobEnBase64, base64EnBlob, nomSansExtension, siteApi, slugifier, versWebp } from './donnees.js'
+
+// Photos envoyées pendant la session : aperçu immédiat (avant la reconstruction du site)
+export const imagesLocales = {}
+export const urlImage = (src, publie) => !src ? '' : imagesLocales[src] || (publie?.images?.[src] ? src.replace(/^\//, 'https://nouveau.croix-glorieuse.org/') : /^\/(images|fichiers)\//.test(src) ? DEPOT_BRUT + src : src)
+
+/** Lien : page du site (suggestions), adresse web, mail, téléphone. */
+export function ChampLien({ valeur, onChange, autoFocus, lectureSeule, placeholder = 'Page du site, adresse web, mail…' }) {
+  const { listes, publie } = useSite()
+  const [ouvert, setOuvert] = useState(false)
+  const choix = useMemo(() => {
+    const l = (listes?.pages || []).filter((p) => !p._etat).map((p) => ({ lien: '/' + p.slug + '/', titre: p.titre }))
+    ;(publie?.site?.menu || []).forEach((r) => l.push({ lien: r.lien, titre: r.titre + ' (rubrique)' }))
+    ;[['/', 'Accueil'], ['/horaires/', 'Horaires et agenda'], ['/textes/', 'Textes de la messe du jour'], ['/actualites/', 'Actualités'], ['/lettre/', 'La lettre du dimanche'], ['/premiere-visite/', 'Première visite ?'], ['/recherche/', 'Rechercher']].forEach(([lien, titre]) => { if (!l.some((x) => x.lien === lien)) l.push({ lien, titre }) })
+    ;(listes?.articles || []).forEach((a) => l.push({ lien: '/actualites/' + a.slug + '/', titre: 'Article : ' + a.titre }))
+    return l
+  }, [listes, publie])
+  const q = normaliser(valeur)
+  const proposes = choix.filter((c) => !q || normaliser(c.titre).includes(q) || c.lien.includes(valeur)).slice(0, 8)
+  const nom = choix.find((c) => c.lien === valeur)?.titre
+  const corriger = (v) => {
+    v = v.trim()
+    if (/^[^\s@/]+@[^\s@]+\.[a-z]{2,}$/i.test(v)) return 'mailto:' + v
+    if (/^\+?[\d .]{9,}$/.test(v)) return 'tel:' + v.replace(/[ .]/g, '')
+    if (/^www\./i.test(v)) return 'https://' + v
+    const site = v.match(/^https?:\/\/(?:www\.|nouveau\.)?croix-glorieuse\.org(\/.*)?$/i)
+    if (site) return site[1] || '/'
+    return v
+  }
+  return (
+    <div className="relative">
+      <input className="champ" value={valeur || ''} placeholder={placeholder} autoFocus={autoFocus} disabled={lectureSeule}
+        onChange={(e) => { onChange(e.target.value); setOuvert(true) }} onFocus={() => setOuvert(true)} onBlur={(e) => { onChange(corriger(e.target.value)); setTimeout(() => setOuvert(false), 150) }} />
+      {nom && <div className="mt-0.5 text-xs text-nuit-600/80">→ {nom}</div>}
+      {valeur && /^\/[^/]/.test(valeur) && !nom && !ADRESSES_FIXES.includes(valeur) && !/^\/(images|fichiers)\//.test(valeur) && <div className="mt-0.5 text-xs text-red-700">Cette page n'existe pas sur le site.</div>}
+      {ouvert && !lectureSeule && proposes.length > 0 && (
+        <div className="absolute left-0 right-0 z-30 mt-1 max-h-64 overflow-auto rounded-lg border border-nuit-100 bg-white py-1 shadow-lg">
+          {proposes.map((c) => <button key={c.lien} type="button" onMouseDown={(e) => { e.preventDefault(); onChange(c.lien); setOuvert(false) }} className="flex w-full items-baseline justify-between gap-3 px-3 py-1.5 text-left text-sm hover:bg-nuit-50"><span className="truncate">{c.titre}</span><span className="shrink-0 text-xs text-nuit-600/60">{c.lien}</span></button>)}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Champ texte simple avec étiquette. */
+export function Champ({ etiquette, valeur, onChange, aide, multiligne, lectureSeule, ...rest }) {
+  const C = multiligne ? 'textarea' : 'input'
+  return <label className="block"><span className="etiquette">{etiquette}</span>
+    <C className="champ" rows={multiligne ? 3 : undefined} value={valeur ?? ''} disabled={lectureSeule} onChange={(e) => onChange(e.target.value)} lang="fr" spellCheck {...rest} />
+    {aide && <span className="mt-0.5 block text-xs text-nuit-600/70">{aide}</span>}</label>
+}
+
+/** Liste d'éléments : ajouter, monter, descendre, supprimer. */
+export function Liste({ elements, onChange, nouveau, rendu, ajouter = 'Ajouter', lectureSeule, horizontal }) {
+  const l = elements || []
+  const maj = (i, v) => onChange(l.map((x, j) => (j === i ? v : x)))
+  const bouger = (i, d) => { const n = l.slice(); const [x] = n.splice(i, 1); n.splice(i + d, 0, x); onChange(n) }
+  return (
+    <div className="space-y-2">
+      <div className={horizontal ? 'grid gap-2 sm:grid-cols-2' : 'space-y-2'}>
+        {l.map((x, i) => (
+          <div key={i} className="relative rounded-lg border border-nuit-100/80 bg-nuit-50/30 p-2.5 pr-9">
+            {rendu(x, (v) => maj(i, v), i)}
+            {!lectureSeule && <div className="absolute right-1 top-1 flex flex-col">
+              <button type="button" className="btn-icone p-1" title="Monter" disabled={i === 0} onClick={() => bouger(i, -1)}><ArrowUp className="h-3.5 w-3.5" /></button>
+              <button type="button" className="btn-icone p-1" title="Descendre" disabled={i === l.length - 1} onClick={() => bouger(i, 1)}><ArrowDown className="h-3.5 w-3.5" /></button>
+              <button type="button" className="btn-icone p-1 text-red-700" title="Retirer" onClick={() => onChange(l.filter((_, j) => j !== i))}><Trash2 className="h-3.5 w-3.5" /></button>
+            </div>}
+          </div>
+        ))}
+      </div>
+      {!lectureSeule && <button type="button" className="btn-clair w-full border-dashed" onClick={() => onChange([...l, nouveau()])}><Plus className="h-4 w-4" />{ajouter}</button>}
+    </div>
+  )
+}
+
+/** Date et heure (ou date seule) au format ISO local. */
+export function ChampDate({ etiquette, valeur, onChange, heure = true, lectureSeule, aide }) {
+  const local = valeur ? (heure ? new Date(valeur).toLocaleString('sv-SE').slice(0, 16).replace(' ', 'T') : String(valeur).slice(0, 10)) : ''
+  return <label className="block"><span className="etiquette">{etiquette}</span>
+    <div className="flex gap-1"><input type={heure ? 'datetime-local' : 'date'} className="champ" value={local} disabled={lectureSeule}
+      onChange={(e) => onChange(e.target.value ? (heure ? new Date(e.target.value).toISOString() : e.target.value) : '')} />
+      {valeur && !lectureSeule && <button type="button" className="btn-icone" title="Effacer" onClick={() => onChange('')}><X className="h-4 w-4" /></button>}</div>
+    {aide && <span className="mt-0.5 block text-xs text-nuit-600/70">{aide}</span>}</label>
+}
+
+/** Photo : vignette + choisir / changer / retirer + texte alternatif. */
+export function ChampImage({ src, alt, onChange, avecAlt = true, lectureSeule, etiquette = 'Photo' }) {
+  const { publie, valeur } = useSite()
+  const [choix, setChoix] = useState(false)
+  const photos = valeur('phototheque') || {}
+  const altPhototheque = photos[src]?.alt
+  return (
+    <div>
+      <span className="etiquette">{etiquette}</span>
+      <div className="flex items-start gap-3">
+        <button type="button" disabled={lectureSeule} onClick={() => setChoix(true)} className="flex h-20 w-28 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-dashed border-nuit-200 bg-nuit-50 text-nuit-600/60 hover:border-or">
+          {src ? <img src={urlImage(src, publie)} alt="" className="h-full w-full object-cover" style={photos[src]?.point ? { objectPosition: `${photos[src].point[0]}% ${photos[src].point[1]}%` } : undefined} /> : <ImageIcon className="h-6 w-6" />}
+        </button>
+        <div className="min-w-0 flex-1 space-y-1.5">
+          {!lectureSeule && <div className="flex flex-wrap gap-1.5">
+            <button type="button" className="btn-clair py-1" onClick={() => setChoix(true)}>{src ? 'Changer' : 'Choisir une photo'}</button>
+            {src && <button type="button" className="btn-clair py-1 text-red-700" onClick={() => onChange({ src: '', alt: '' })}>Retirer</button>}
+          </div>}
+          {src && avecAlt && <div>
+            <input className="champ py-1.5" value={alt ?? ''} disabled={lectureSeule} placeholder={altPhototheque || 'Ce que montre la photo (pour les personnes aveugles)'} onChange={(e) => onChange({ src, alt: e.target.value })} lang="fr" spellCheck />
+            {!alt && !altPhototheque && <div className="mt-0.5 text-xs text-or-700">Texte alternatif manquant.</div>}
+          </div>}
+        </div>
+      </div>
+      {choix && <Phototheque onFermer={() => setChoix(false)} onChoisir={(p) => { onChange({ src: p.src, alt: alt || '' }); setChoix(false) }} />}
+    </div>
+  )
+}
+
+/** Envoie une photo (fichier ou blob) dans le dépôt, allégée en WebP ; met à jour la photothèque et les dimensions. */
+export function useEnvoiPhoto() {
+  const { enregistrer } = useSite()
+  return async (source, nomFichier, { recadrage, alt } = {}) => {
+    const { blob, largeur, hauteur } = await versWebp(source, { recadrage })
+    const nom = slugifier(nomSansExtension(nomFichier)) + '.webp'
+    const r = await siteApi('envoyer', { nom, base64: await blobEnBase64(blob) })
+    imagesLocales[r.src] = URL.createObjectURL(blob)
+    enregistrer('images', (d) => ({ ...(d || {}), [r.src]: [largeur, hauteur] }), { titre: 'Dimensions des photos' })
+    enregistrer('phototheque', (ph) => ({ ...(ph || {}), [r.src]: { alt: alt ?? altSuggere(nomFichier), le: new Date().toISOString().slice(0, 10) } }), { titre: 'Photothèque' })
+    return { src: r.src, largeur, hauteur }
+  }
+}
+
+/** Photothèque : toutes les photos du site, recherche, envoi, Google Drive, recadrage, point d'intérêt. */
+export function Phototheque({ onFermer, onChoisir }) {
+  const { publie, valeur, enregistrer } = useSite()
+  const notifier = useNotif()
+  const envoyerPhoto = useEnvoiPhoto()
+  const [onglet, setOnglet] = useState('site')
+  const [q, setQ] = useState('')
+  const [envoi, setEnvoi] = useState(0)
+  const [aRecadrer, setARecadrer] = useState(null)   // { fichier, url, nom }
+  const [point, setPoint] = useState(null)           // src dont on choisit le point d'intérêt
+  const entree = useRef(null)
+  const photos = valeur('phototheque') || {}
+  const dims = valeur('images') || {}
+  const toutes = useMemo(() => {
+    const s = new Set([...Object.keys(publie?.images || {}), ...Object.keys(dims), ...Object.keys(photos)])
+    return [...s].filter((x) => /^\/images\//.test(x)).map((src) => ({ src, ...(photos[src] || {}), d: dims[src] }))
+      .sort((a, b) => (b.le || '').localeCompare(a.le || '') || a.src.localeCompare(b.src))
+  }, [publie, dims, photos])
+  const filtre = normaliser(q)
+  const visibles = toutes.filter((p) => !filtre || normaliser(p.src + ' ' + (p.alt || '')).includes(filtre))
+
+  const envoyer = async (fichiers) => {
+    const l = [...fichiers].filter((f) => /^image\//.test(f.type))
+    if (l.length === 1) { setARecadrer({ fichier: l[0], url: URL.createObjectURL(l[0]), nom: l[0].name }); return }
+    setEnvoi(l.length)
+    try { for (const f of l) { await envoyerPhoto(f, f.name); setEnvoi((n) => n - 1) } notifier(l.length + ' photos ajoutées') }
+    catch (e) { notifier(e.message, 'erreur') } finally { setEnvoi(0) }
+  }
+  const finirRecadrage = async (recadrage) => {
+    const a = aRecadrer; setARecadrer(null); setEnvoi(1)
+    try { const r = await envoyerPhoto(a.fichier, a.nom, { recadrage }); notifier('Photo ajoutée'); if (onChoisir) onChoisir(r) }
+    catch (e) { notifier(e.message, 'erreur') } finally { setEnvoi(0) }
+  }
+  const majPhoto = (src, champs) => enregistrer('phototheque', (ph) => ({ ...(ph || {}), [src]: { ...((ph || {})[src] || {}), ...champs } }), { titre: 'Photothèque' })
+
+  return (
+    <Modale titre="Photothèque" large onFermer={onFermer}>
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <div className="flex rounded-lg bg-nuit-50 p-0.5 text-sm">
+          {[['site', 'Photos du site'], ['drive', 'Google Drive']].map(([k, t]) => <button key={k} type="button" onClick={() => setOnglet(k)} className={`rounded-md px-3 py-1.5 ${onglet === k ? 'bg-white font-medium shadow-sm' : 'text-nuit-600'}`}>{t}</button>)}
+        </div>
+        <button type="button" className="btn-or ml-auto" onClick={() => entree.current.click()} disabled={!!envoi}>{envoi ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}Envoyer depuis l'appareil</button>
+        <input ref={entree} type="file" accept="image/*" multiple hidden onChange={(e) => { envoyer(e.target.files); e.target.value = '' }} />
+      </div>
+      {onglet === 'site' ? <>
+        <div className="relative mb-3"><Search className="absolute left-3 top-2.5 h-4 w-4 text-nuit-600/50" /><input className="champ pl-9" placeholder="Chercher une photo (nom, description)…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4"
+          onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); envoyer(e.dataTransfer.files) }}>
+          {visibles.slice(0, 160).map((p) => (
+            <div key={p.src} className="group overflow-hidden rounded-lg border border-nuit-100 bg-white">
+              <button type="button" className="block aspect-[4/3] w-full overflow-hidden bg-nuit-50" onClick={() => onChoisir && onChoisir(p)} title={onChoisir ? 'Choisir cette photo' : ''}>
+                <img src={urlImage(p.src, publie)} alt="" loading="lazy" className="h-full w-full object-cover" style={p.point ? { objectPosition: `${p.point[0]}% ${p.point[1]}%` } : undefined} />
+              </button>
+              <div className="space-y-1 p-1.5">
+                <input className="w-full rounded border border-transparent px-1 py-0.5 text-xs hover:border-nuit-100 focus:border-or focus:outline-none" placeholder="Texte alternatif…" value={p.alt || ''} onChange={(e) => majPhoto(p.src, { alt: e.target.value })} />
+                <div className="flex items-center justify-between text-[11px] text-nuit-600/60">
+                  <span className="truncate">{p.src.split('/').pop()}</span>
+                  <button type="button" className="flex items-center gap-0.5 rounded px-1 hover:bg-nuit-50" title="Point d'intérêt (ce qui reste visible quand la photo est coupée)" onClick={() => setPoint(p.src)}><Crosshair className="h-3 w-3" />Point</button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+        {!visibles.length && <p className="py-8 text-center text-sm text-nuit-600/70">Aucune photo ne correspond.</p>}
+        <p className="mt-3 text-xs text-nuit-600/70">Glissez des photos ici pour les ajouter. Elles sont allégées automatiquement (WebP, 1600 px au plus).</p>
+      </> : <PhotosDrive onImporter={async (f) => {
+        setEnvoi(1)
+        try { const d = await siteApi('driveFichier', { id: f.id }); setARecadrer({ fichier: base64EnBlob(d.base64, d.type), url: URL.createObjectURL(base64EnBlob(d.base64, d.type)), nom: d.nom }) }
+        catch (e) { notifier(e.message, 'erreur') } finally { setEnvoi(0) }
+      }} />}
+      {aRecadrer && <Recadrage image={aRecadrer} onAnnuler={() => setARecadrer(null)} onValider={finirRecadrage} />}
+      {point && <PointInteret src={point} publie={publie} valeurInit={photos[point]?.point} onFermer={() => setPoint(null)} onValider={(pt) => { majPhoto(point, { point: pt }); setPoint(null) }} />}
+    </Modale>
+  )
+}
+
+function PhotosDrive({ onImporter }) {
+  const [q, setQ] = useState('')
+  const [l, setL] = useState(null)
+  const [err, setErr] = useState(null)
+  const chercher = async (t) => { setL(null); setErr(null); try { setL(await siteApi('drive', { texte: t })) } catch (e) { setErr(e.message); setL([]) } }
+  useEffect(() => { chercher('') }, [])
+  return <>
+    <form className="relative mb-3" onSubmit={(e) => { e.preventDefault(); chercher(q) }}><HardDrive className="absolute left-3 top-2.5 h-4 w-4 text-nuit-600/50" /><input className="champ pl-9" placeholder="Chercher dans le Drive de la paroisse (nom du fichier)…" value={q} onChange={(e) => setQ(e.target.value)} /></form>
+    {err && <p className="text-sm text-red-700">{err}</p>}
+    {!l ? <div className="flex justify-center py-10"><Loader2 className="h-5 w-5 animate-spin text-nuit-600" /></div>
+      : <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">{l.map((f) => (
+        <button key={f.id} type="button" onClick={() => onImporter(f)} className="overflow-hidden rounded-lg border border-nuit-100 bg-white text-left hover:border-or">
+          <div className="aspect-square bg-nuit-50">{f.miniature && <img src={f.miniature} alt="" className="h-full w-full object-cover" />}</div>
+          <div className="truncate px-1.5 py-1 text-[11px]">{f.nom}</div>
+        </button>))}
+        {!l.length && !err && <p className="col-span-full py-8 text-center text-sm text-nuit-600/70">Aucune photo trouvée.</p>}
+      </div>}
+  </>
+}
+
+const FORMATS = [['libre', 'Libre', null], ['16:9', 'Paysage 16:9', 16 / 9], ['4:3', '4:3', 4 / 3], ['1:1', 'Carré', 1], ['3:4', 'Portrait 3:4', 3 / 4]]
+/** Recadrage avant l'envoi : format, cadre qu'on déplace et redimensionne. */
+function Recadrage({ image, onAnnuler, onValider }) {
+  const [nat, setNat] = useState(null)
+  const [format, setFormat] = useState('libre')
+  const [cadre, setCadre] = useState({ x: 0, y: 0, l: 1, h: 1 })   // en fractions de l'image
+  const boite = useRef(null), geste = useRef(null)
+  useEffect(() => { const i = new window.Image(); i.onload = () => setNat({ l: i.naturalWidth, h: i.naturalHeight }); i.src = image.url }, [image])
+  const appliquerFormat = (f) => {
+    setFormat(f); const r = FORMATS.find((x) => x[0] === f)[2]
+    if (!r || !nat) { setCadre({ x: 0, y: 0, l: 1, h: 1 }); return }
+    const ri = nat.l / nat.h
+    const c = r > ri ? { l: 1, h: ri / r } : { l: r / ri, h: 1 }
+    setCadre({ x: (1 - c.l) / 2, y: (1 - c.h) / 2, ...c })
+  }
+  const bas = (e, mode) => {
+    e.preventDefault(); e.stopPropagation()
+    const b = boite.current.getBoundingClientRect()
+    geste.current = { mode, x0: e.clientX, y0: e.clientY, c0: cadre, b }
+    window.addEventListener('pointermove', bouge); window.addEventListener('pointerup', fin, { once: true })
+  }
+  const bouge = (e) => {
+    const g = geste.current; if (!g) return
+    const dx = (e.clientX - g.x0) / g.b.width, dy = (e.clientY - g.y0) / g.b.height, c = { ...g.c0 }
+    const r = FORMATS.find((x) => x[0] === format)[2], ri = nat ? nat.l / nat.h : 1
+    if (g.mode === 'deplacer') { c.x = Math.min(1 - c.l, Math.max(0, g.c0.x + dx)); c.y = Math.min(1 - c.h, Math.max(0, g.c0.y + dy)) }
+    else {
+      c.l = Math.max(0.08, Math.min(1 - c.x, g.c0.l + dx)); c.h = r ? c.l * ri / r : Math.max(0.08, Math.min(1 - c.y, g.c0.h + dy))
+      if (c.y + c.h > 1) { c.h = 1 - c.y; if (r) c.l = c.h * r / ri }
+    }
+    setCadre(c)
+  }
+  const fin = () => { geste.current = null; window.removeEventListener('pointermove', bouge) }
+  const valider = () => {
+    if (!nat) return
+    const plein = cadre.x === 0 && cadre.y === 0 && cadre.l === 1 && cadre.h === 1
+    onValider(plein ? null : { x: Math.round(cadre.x * nat.l), y: Math.round(cadre.y * nat.h), l: Math.round(cadre.l * nat.l), h: Math.round(cadre.h * nat.h) })
+  }
+  return (
+    <Modale titre="Recadrer la photo" large onFermer={onAnnuler} pied={<><button className="btn-clair" onClick={onAnnuler}>Annuler</button><button className="btn-principal" onClick={valider}><Check className="h-4 w-4" />Ajouter la photo</button></>}>
+      <div className="mb-3 flex flex-wrap gap-1.5">{FORMATS.map(([k, t]) => <button key={k} type="button" onClick={() => appliquerFormat(k)} className={`rounded-full border px-3 py-1 text-xs ${format === k ? 'border-nuit bg-nuit text-white' : 'border-nuit-100'}`}><Crop className="mr-1 inline h-3 w-3" />{t}</button>)}</div>
+      <div ref={boite} className="relative mx-auto w-fit max-w-full touch-none select-none">
+        <img src={image.url} alt="" className="block max-h-[60vh] max-w-full" draggable={false} />
+        <div className="absolute inset-0 bg-black/45" style={{ clipPath: `polygon(0 0,100% 0,100% 100%,0 100%,0 0,${cadre.x * 100}% ${cadre.y * 100}%,${cadre.x * 100}% ${(cadre.y + cadre.h) * 100}%,${(cadre.x + cadre.l) * 100}% ${(cadre.y + cadre.h) * 100}%,${(cadre.x + cadre.l) * 100}% ${cadre.y * 100}%,${cadre.x * 100}% ${cadre.y * 100}%)` }} />
+        <div onPointerDown={(e) => bas(e, 'deplacer')} className="absolute cursor-move border-2 border-white shadow" style={{ left: cadre.x * 100 + '%', top: cadre.y * 100 + '%', width: cadre.l * 100 + '%', height: cadre.h * 100 + '%' }}>
+          <div onPointerDown={(e) => bas(e, 'taille')} className="absolute -bottom-2 -right-2 h-5 w-5 cursor-nwse-resize rounded-full border-2 border-white bg-or shadow" />
+        </div>
+      </div>
+      <p className="mt-2 text-center text-xs text-nuit-600/70">Déplacez le cadre ; tirez le rond pour l'agrandir. « Libre » sans toucher au cadre garde la photo entière.</p>
+    </Modale>
+  )
+}
+
+/** Point d'intérêt : un clic sur la photo marque ce qui doit rester visible quand elle est coupée. */
+function PointInteret({ src, publie, valeurInit, onFermer, onValider }) {
+  const [pt, setPt] = useState(valeurInit || [50, 50])
+  const clic = (e) => { const r = e.currentTarget.getBoundingClientRect(); setPt([Math.round((e.clientX - r.left) / r.width * 100), Math.round((e.clientY - r.top) / r.height * 100)]) }
+  const u = urlImage(src, publie)
+  return (
+    <Modale titre="Point d'intérêt" large onFermer={onFermer} pied={<><button className="btn-clair" onClick={onFermer}>Annuler</button><button className="btn-principal" onClick={() => onValider(pt)}>Enregistrer</button></>}>
+      <p className="mb-2 text-sm text-nuit-600">Touchez ce qui doit rester visible (un visage, l'autel…) quand la photo est coupée sur une carte ou un bandeau.</p>
+      <div className="relative mx-auto w-fit max-w-full cursor-crosshair" onClick={clic}>
+        <img src={u} alt="" className="block max-h-[50vh] max-w-full" />
+        <span className="pointer-events-none absolute h-6 w-6 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-white bg-or/70 shadow" style={{ left: pt[0] + '%', top: pt[1] + '%' }} />
+      </div>
+      <div className="mt-3 grid grid-cols-3 gap-2">{[16 / 9, 1, 3 / 4].map((r) => <div key={r} className="overflow-hidden rounded-lg border border-nuit-100" style={{ aspectRatio: r }}><img src={u} alt="" className="h-full w-full object-cover" style={{ objectPosition: `${pt[0]}% ${pt[1]}%` }} /></div>)}</div>
+    </Modale>
+  )
+}

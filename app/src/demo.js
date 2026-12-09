@@ -556,6 +556,21 @@ export async function demoApi(action, p) {
     case 'propre.annuler': return demoPropre()
     case 'liturgie.reglages': case 'liturgie.reglagesEcrire': return { github_ok: true, depot: 'abbemolin/appMesse' }
     case 'liturgie.tester': return { github: '✓ Dépôt abbemolin/appMesse : 15 fêtes lues.' }
+    // ─── tuile « Site » (brouillons en mémoire) ───
+    case 'site.etat': { const v = {}; Object.entries(etat.siteVerrous || {}).forEach(([c, x]) => { if (x.uid !== moi.id || p.tous) v[c] = x }); return { brouillons: etat.siteBrouillons || {}, verrous: v, moi: moi.id, depot: 'abbemolin/site-croix-glorieuse', url: 'https://nouveau.croix-glorieuse.org', cle_ok: true } }
+    case 'site.lire': { const b = (etat.siteBrouillons || {})[p.chemin]; return b ? { contenu: JSON.parse(JSON.stringify(b.contenu)), par: b.par_nom, le: b.le } : null }
+    case 'site.lireTous': return Object.fromEntries(Object.entries(etat.siteBrouillons || {}).filter(([c]) => !p.chemins || p.chemins.includes(c)).map(([c, b]) => [c, JSON.parse(JSON.stringify(b.contenu))]))
+    case 'site.ecrire': { etat.siteBrouillons = etat.siteBrouillons || {}; const le = new Date().toISOString(); const b = etat.siteBrouillons[p.chemin]; etat.siteBrouillons[p.chemin] = { contenu: JSON.parse(JSON.stringify(p.contenu)), par: moi.id, par_nom: moi.nom, le, titre: p.titre || b?.titre || '', supprime: p.contenu === null, lies: p.lies || b?.lies || [] }; return { le } }
+    case 'site.abandonner': delete (etat.siteBrouillons || {})[p.chemin]; return true
+    case 'site.verrou': return null
+    case 'site.envoyer': return { src: '/images/' + String(p.nom).toLowerCase().replace(/[^a-z0-9.]+/g, '-'), brut: 'data:image/webp;base64,' + p.base64 }
+    case 'site.publier': p.chemins.forEach((c) => delete etat.siteBrouillons[c]); return { commit: 'demo', publies: p.chemins, le: new Date().toISOString() }
+    case 'site.suivi': return { etat: 'completed', resultat: 'success' }
+    case 'site.drive': return []
+    case 'site.liens': return Object.fromEntries((p.urls || []).map((u) => [u, /introuvable/.test(u) ? 404 : 200]))
+    case 'site.reglages': case 'site.reglagesEcrire': return { cle_ok: true, cle_propre: false, depot: 'abbemolin/site-croix-glorieuse', url: 'https://nouveau.croix-glorieuse.org' }
+    case 'site.tester': return { message: '✓ Dépôt abbemolin/site-croix-glorieuse : lecture et écriture.' }
+    case 'site.evenements': return etat.evenements || []
     case 'annonces.liste': return etat.annoncesNl.slice().sort((a, b) => (b.prioritaire ? 1 : 0) - (a.prioritaire ? 1 : 0) || (a.ordre ?? 1e9) - (b.ordre ?? 1e9))
     case 'annonces.ecrire': { if (p.id) { const a = etat.annoncesNl.find((x) => x.id === p.id); Object.assign(a, p); return a } const a = { id: Date.now(), created_at: new Date().toISOString(), ordre: null, ...p }; etat.annoncesNl.push(a); return a }
     case 'annonces.supprimer': etat.annoncesNl = etat.annoncesNl.filter((x) => x.id !== p.id); return true
