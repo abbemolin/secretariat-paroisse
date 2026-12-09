@@ -43,6 +43,26 @@ function resumeFil_(t, suivis) {
   };
 }
 
+/** Résumés de plusieurs fils en une fois : messages lus d'un seul appel Gmail (au lieu de ~8 appels par fil). */
+function resumesMails_(fils, suivis) {
+  var tous = fils.length && typeof GmailApp.getMessagesForThreads === 'function' ? GmailApp.getMessagesForThreads(fils) : [];
+  return fils.map(function (t, i) {
+    var msgs = tous[i] || [];
+    if (!msgs.length) return resumeFil_(t, suivis);
+    var dernier = msgs[msgs.length - 1];
+    var libelles = t.getLabels().map(function (l) { return l.getName(); });
+    return {
+      id: t.getId(), sujet: msgs[0].getSubject() || '(sans objet)', de: dernier.getFrom(), a: dernier.getTo(),
+      date: dernier.getDate().toISOString(),
+      extrait: dernier.getPlainBody().replace(/\s+/g, ' ').slice(0, 140),
+      nonLu: msgs.some(function (m) { return m.isUnread(); }), nb: msgs.length, important: msgs.some(function (m) { return m.isStarred(); }),
+      libelles: libelles.filter(function (l) { return l.indexOf(TRI_RACINE + '/') !== 0; }),
+      tri: triDuFil_(libelles),
+      suivi: suiviPublic_(suivis[t.getId()])
+    };
+  });
+}
+
 var FILTRES_MAIL = {
   boite: 'in:inbox', nonlus: 'in:inbox is:unread', envoyes: 'in:sent', suivis: 'is:starred'
 };
@@ -60,12 +80,12 @@ function listerMails_(p, s) {
     }).sort(function (a, b) { return String(suivis[b].maj_le).localeCompare(String(suivis[a].maj_le)); });
     fils = ids.slice(debut, debut + taille).map(function (id) { try { return GmailApp.getThreadById(id); } catch (e) { return null; } })
       .filter(function (t) { return t; });
-    return { fils: fils.map(function (t) { return resumeFil_(t, suivis); }), suivant: ids.length > debut + taille ? debut + taille : null };
+    return { fils: resumesMails_(fils, suivis), suivant: ids.length > debut + taille ? debut + taille : null };
   }
   var q = p.libelle ? 'label:"' + String(p.libelle).replace(/"/g, '') + '"' : (FILTRES_MAIL[p.filtre] || 'in:inbox');
   if (p.recherche) q += ' ' + p.recherche;
   fils = GmailApp.search(q, debut, taille);
-  return { fils: fils.map(function (t) { return resumeFil_(t, suivis); }), suivant: fils.length === taille ? debut + taille : null };
+  return { fils: resumesMails_(fils, suivis), suivant: fils.length === taille ? debut + taille : null };
 }
 
 function commentairesDe_(cible) {

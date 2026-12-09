@@ -65,7 +65,7 @@ function doGet() {
 
 var DEBUT_ = 0;
 function doPost(e) {
-  DEBUT_ = Date.now();
+  DEBUT_ = Date.now(); VALEURS_ = {}; LECTURES_MS_ = {}; CACHE_FEUILLES_ = false;
   try {
     var req = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     if (!req.action && req.eventType) return notificationHelloAsso_(req);   // notification HelloAsso
@@ -93,12 +93,16 @@ function doPost(e) {
     if (/^pay\./.test(action)) return json_({ ok: true, data: actionPaiementPublique_(action, p) });
     if (/^boutique\./.test(action)) return json_({ ok: true, data: actionBoutique_(action, p) });
 
+    var lecture = !!ROUTES[action] && estLecture_(action, p);
+    CACHE_FEUILLES_ = lecture;   // lectures : feuilles servies par la copie (5 min, rendue caduque par tout enregistrement)
     var session = verifierSession_(req.token);
     var route = ROUTES[action];
     if (!route) throw erreur_('ACTION_INCONNUE', 'Action inconnue : ' + action);
     verifierCharte_(action, session);   // pages avec données personnelles : charte de confidentialité de l'année
     verifierAcces_(action, p, session, route);
-    return json_({ ok: true, data: route.fn(p, session) });
+    var data = route.fn(p, session);
+    if (!lecture) changerVersionFeuilles_();   // tout enregistrement invalide les copies des feuilles
+    return json_({ ok: true, data: data });
   } catch (err) {
     console.error(err && err.stack || err);
     return json_({ ok: false, code: err.code || 'ERREUR', message: err.message || String(err) });
@@ -409,10 +413,58 @@ function echapper_(t) {
 /** Lit une feuille en objets ({_ligne} = n° de ligne). Toutes les cellules sont au format texte. */
 var VALEURS_ = {};
 /** Chaque feuille n'est lue qu'une fois par requête ; toute écriture efface ce cache. */
-function oublierLignes_(nom) { if (nom) delete VALEURS_[nom]; else VALEURS_ = {}; }
+function oublierLignes_(nom) { if (nom) delete VALEURS_[nom]; else VALEURS_ = {}; changerVersionFeuilles_(); }
+
+// ─── Copies des feuilles entre deux appels (CacheService) ───
+// Seulement pendant les lectures (doPost) ; toute écriture (ecrireLigne_, oublierLignes_, action d'enregistrement) change
+// la version, ce qui rend toutes les copies caduques. Durée de vie : 5 minutes (modifications faites à la main dans la feuille).
+var CACHE_FEUILLES_ = false;
+var VERSION_FEUILLES_ = null;
+function versionFeuilles_() {
+  if (VERSION_FEUILLES_ === null) { try { VERSION_FEUILLES_ = CacheService.getScriptCache().get('fv') || '0'; } catch (e) { VERSION_FEUILLES_ = '0'; } }
+  return VERSION_FEUILLES_;
+}
+function changerVersionFeuilles_() {
+  VERSION_FEUILLES_ = String(Date.now()) + Math.random().toString(36).slice(2, 6);
+  try { CacheService.getScriptCache().put('fv', VERSION_FEUILLES_, 21600); } catch (e) { /* cache indisponible */ }
+}
+function cleFeuille_(nom) { return 'f:' + versionFeuilles_() + ':' + nom; }
+function lireCacheFeuille_(nom) {
+  try {
+    var c = CacheService.getScriptCache(), k = cleFeuille_(nom), n = Number(c.get(k) || 0);
+    if (!n) return null;
+    var cles = []; for (var i = 0; i < n; i++) cles.push(k + ':' + i);
+    var m = c.getAll(cles), t = '';
+    for (var j = 0; j < n; j++) { if (m[cles[j]] == null) return null; t += m[cles[j]]; }
+    return JSON.parse(t, function (cle, v) { return v && typeof v === 'object' && v.$d !== undefined && Object.keys(v).length === 1 ? new Date(v.$d) : v; });
+  } catch (e) { return null; }
+}
+function ecrireCacheFeuille_(nom, valeurs) {
+  try {
+    var t = JSON.stringify(valeurs.map(function (r) { return r.map(function (v) { return v instanceof Date ? { $d: v.getTime() } : v; }); }));
+    if (t.length > 2000000) return;   // trop grosse : lue directement
+    var k = cleFeuille_(nom), morceaux = {}, n = 0;
+    for (var i = 0; i < t.length; i += 90000) morceaux[k + ':' + (n++)] = t.slice(i, i + 90000);
+    morceaux[k] = String(n);
+    CacheService.getScriptCache().putAll(morceaux, 300);
+  } catch (e) { /* cache plein ou indisponible : sans copie */ }
+}
+/** Lecture sans enregistrement : les feuilles peuvent venir de la copie. */
+var LECTURES_EN_PLUS_ = ['app.init', 'app.demarrage', 'accueil.resume', 'journee.resume', 'intentions.agenda', 'recherche', 'registres', 'statistiques', 'signatures.liste', 'reglages.lire', 'auth.me'];
+function estLecture_(action, p) {
+  if (p && (p.ecrire || p.inscrire || p.depart)) return false;
+  return LECTURE_.test(action) || LECTURES_EN_PLUS_.indexOf(action) > -1 || action === 'notifications.prefs';
+}
 var LECTURES_MS_ = {};   // durée de lecture de chaque feuille pendant l'appel (mesure de rapidité)
 function lignes_(nom) {
-  if (!VALEURS_[nom]) { var t0 = Date.now(); VALEURS_[nom] = feuille_(nom).getDataRange().getValues(); LECTURES_MS_[nom] = Date.now() - t0; }
+  if (!VALEURS_[nom]) {
+    var t0 = Date.now(), c = CACHE_FEUILLES_ ? lireCacheFeuille_(nom) : null;
+    if (c) { VALEURS_[nom] = c; LECTURES_MS_[nom + ' (copie)'] = Date.now() - t0; }
+    else {
+      VALEURS_[nom] = feuille_(nom).getDataRange().getValues(); LECTURES_MS_[nom] = Date.now() - t0;
+      if (CACHE_FEUILLES_) ecrireCacheFeuille_(nom, VALEURS_[nom]);
+    }
+  }
   var valeurs = VALEURS_[nom].slice();
   var entetes = valeurs.shift();
   return valeurs.map(function (r, i) {
@@ -447,6 +499,13 @@ function ecrireLigne_(nom, obj) {
     var ids = f.getRange(debut, 1, n - debut + 1, 1).getValues();
     for (var k = ids.length - 1; k >= 0; k--) if (String(ids[k][0]) === String(row[0])) { n = debut + k; break; }
     obj._ligne = n;
+  }
+  else if (String(f.getRange(obj._ligne, 1, 1, 1).getValues()[0][0]) !== String(row[0])) {
+    // la ligne a bougé depuis la lecture (suppression, copie ancienne) : on retrouve la bonne par l'identifiant
+    var n2 = f.getLastRow(), col = n2 >= 2 ? f.getRange(2, 1, n2 - 1, 1).getValues() : [], trouve = 0;
+    for (var q = 0; q < col.length; q++) if (String(col[q][0]) === String(row[0])) { trouve = q + 2; break; }
+    if (!trouve) { delete obj._ligne; return ecrireLigne_(nom, obj); }
+    obj._ligne = trouve;
   }
   f.getRange(obj._ligne, 1, 1, row.length).setNumberFormat('@').setValues([row]);
   oublierLignes_(nom);

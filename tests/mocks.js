@@ -26,7 +26,7 @@ global.fetches = [];
 Object.assign(global, {
   SpreadsheetApp: { openById() { return SS; } },
   PropertiesService: { getScriptProperties() { return { getProperty: k => (k in props ? props[k] : null), setProperty(k, v) { props[k] = String(v); return this; }, deleteProperty(k) { delete props[k]; return this; }, getProperties: () => ({ ...props }) }; } },
-  CacheService: { getScriptCache() { return { get: k => (k in cache ? cache[k] : null), put(k, v) { cache[k] = String(v); }, remove(k) { delete cache[k]; } }; } },
+  CacheService: { getScriptCache() { return { get: k => (k in cache ? cache[k] : null), put(k, v) { cache[k] = String(v); }, remove(k) { delete cache[k]; }, putAll(m) { Object.keys(m).forEach((k) => { cache[k] = String(m[k]); }); }, getAll(ks) { const r = {}; ks.forEach((k) => { if (k in cache) r[k] = cache[k]; }); return r; } }; } },
   LockService: { getScriptLock() { return { waitLock() {}, releaseLock() {} }; } },
   Utilities: {
     getUuid: () => crypto.randomUUID(),
