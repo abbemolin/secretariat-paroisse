@@ -1,16 +1,14 @@
-// Accueil du site : grande photo et titre, les 6 actions, blocs en plus, bandeau d'avis, fenêtre d'accueil.
+// Accueil du site : grande photo et titre, sections (ordre, affichage, réglages), bandeau d'avis, fenêtre d'accueil.
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft, ChevronDown, ChevronRight, Eye, LayoutList, Lock, Send } from 'lucide-react'
 import { Interrupteur } from '../ui.jsx'
 import { useSite, useVerrou } from './contexte.jsx'
 import Apercu from './Apercu.jsx'
-import EditeurBlocs from './EditeurBlocs.jsx'
 import TexteRiche from './TexteRiche.jsx'
+import SectionsAccueil, { sectionsDe } from './SectionsAccueil.jsx'
 import { Champ, ChampDate, ChampImage, ChampLien, Liste } from './Champs.jsx'
 
-const ICONES = [['croix', 'Croix'], ['eau', 'Eau (baptême)'], ['anneaux', 'Alliances'], ['maison', 'Maison'], ['livre', 'Livre'], ['coeur', 'Cœur'], ['horloge', 'Horloge'], ['lieu', 'Lieu'], ['tel', 'Téléphone'], ['textes', 'Missel'], ['loupe', 'Loupe']]
-const ZONES = [['haut', 'Sous la grande photo'], ['apresActions', 'Après « Que souhaitez-vous faire ? »'], ['apresVisite', 'Après « Première visite » et « Nous trouver »'], ['apresActualites', 'Après les actualités']]
 
 function Section({ titre, sous, children, ouvert, basculer }) {
   return <div className="carte">
@@ -27,7 +25,7 @@ export default function SiteAccueil() {
   const [ouvert, setOuvert] = useState('hero')
   const [onglet, setOnglet] = useState('blocs')
   const changer = (fn) => enregistrer('accueil', (x) => { x = x || {}; fn(x); return x }, { titre: 'Accueil' })
-  const H = a.hero || {}, P = a.popup || {}, B = a.bandeau || {}, Z = a.blocs || {}
+  const H = a.hero || {}, P = a.popup || {}, B = a.bandeau || {}
   const majPopup = (champs) => changer((x) => {
     const n = { ...(x.popup || {}), ...champs }
     // Nouvelle fenêtre (titre, texte ou dates changés) : les visiteurs qui avaient fermé la précédente la verront
@@ -57,18 +55,20 @@ export default function SiteAccueil() {
             <div><span className="etiquette">Raccourcis sous la recherche</span>
               <Liste elements={H.raccourcis} lectureSeule={ro} ajouter="Ajouter un raccourci" nouveau={() => ({ texte: '', lien: '' })} onChange={(l) => changer((x) => { x.hero.raccourcis = l })}
                 rendu={(r, m) => <div className="grid gap-2 sm:grid-cols-2"><input className="champ" placeholder="Texte" value={r.texte} disabled={ro} onChange={(e) => m({ ...r, texte: e.target.value })} /><ChampLien valeur={r.lien} lectureSeule={ro} onChange={(lien) => m({ ...r, lien })} /></div>} /></div>
+            <div className="flex items-center justify-between"><span className="text-sm">Recherche « Que cherchez-vous ? »</span><Interrupteur actif={H.recherche !== false} disabled={ro} onChange={(v) => changer((x) => { x.hero = { ...(x.hero || {}), recherche: v } })} /></div>
+            {H.recherche !== false && <div className="grid gap-2 sm:grid-cols-2">
+              <Champ etiquette="Question de la recherche" valeur={H.rechercheTitre} placeholder="Que cherchez-vous ?" lectureSeule={ro} onChange={(v) => changer((x) => { x.hero = { ...(x.hero || {}), rechercheTitre: v } })} />
+              <Champ etiquette="Exemple dans le champ" valeur={H.rechercheExemple} placeholder="Baptême, confession…" lectureSeule={ro} onChange={(v) => changer((x) => { x.hero = { ...(x.hero || {}), rechercheExemple: v } })} />
+            </div>}
+            <div className="flex items-center justify-between"><span className="text-sm">Encadré « Aujourd'hui » (agenda du jour)</span><Interrupteur actif={H.aujourdhui !== false} disabled={ro} onChange={(v) => changer((x) => { x.hero = { ...(x.hero || {}), aujourdhui: v } })} /></div>
+            {H.aujourdhui !== false && <div className="grid gap-2 sm:grid-cols-2">
+              <Champ etiquette="Titre de l'encadré" valeur={H.aujourdhuiTitre} placeholder="Aujourd'hui" lectureSeule={ro} onChange={(v) => changer((x) => { x.hero = { ...(x.hero || {}), aujourdhuiTitre: v } })} />
+              <Champ etiquette="Texte du bouton" valeur={H.aujourdhuiBouton} placeholder="Horaires et agenda" lectureSeule={ro} onChange={(v) => changer((x) => { x.hero = { ...(x.hero || {}), aujourdhuiBouton: v } })} />
+              <div className="sm:col-span-2"><span className="etiquette">Lien du bouton</span><ChampLien valeur={H.aujourdhuiLien || '/horaires/'} lectureSeule={ro} onChange={(v) => changer((x) => { x.hero = { ...(x.hero || {}), aujourdhuiLien: v } })} /></div>
+            </div>}
           </Section>
-          <Section titre="Que souhaitez-vous faire ? (les actions)" sous={(a.actions || []).length + ' actions'} {...s('actions')}>
-            <Liste elements={a.actions} lectureSeule={ro} ajouter="Ajouter une action" nouveau={() => ({ icone: 'croix', titre: '', texte: '', lien: '' })} onChange={(l) => changer((x) => { x.actions = l })}
-              rendu={(c, m) => <div className="grid gap-2 sm:grid-cols-2">
-                <label className="block"><span className="etiquette">Icône</span><select className="champ" value={c.icone} disabled={ro} onChange={(e) => m({ ...c, icone: e.target.value })}>{ICONES.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
-                <Champ etiquette="Titre" valeur={c.titre} lectureSeule={ro} onChange={(titre) => m({ ...c, titre })} />
-                <Champ etiquette="Petit texte" valeur={c.texte} lectureSeule={ro} onChange={(texte) => m({ ...c, texte })} />
-                <div><span className="etiquette">Lien</span><ChampLien valeur={c.lien} lectureSeule={ro} onChange={(lien) => m({ ...c, lien })} /></div></div>} />
-          </Section>
-          <Section titre="Blocs en plus" sous={ZONES.reduce((n, [k]) => n + (Z[k] || []).length, 0) + ' bloc(s)'} {...s('blocs')}>
-            <p className="text-xs text-nuit-600/70">Pour un temps fort (Noël, pèlerinage…) : des blocs placés entre les sections de l'accueil.</p>
-            {ZONES.map(([k, t]) => <div key={k}><div className="mb-1 text-sm font-medium">{t}</div><EditeurBlocs blocs={Z[k] || []} lectureSeule={ro} onChange={(bl) => changer((x) => { x.blocs = { ...(x.blocs || {}), [k]: bl } })} /></div>)}
+          <Section titre="Sections de la page" sous={sectionsDe(a).filter((x) => !x.masque).length + ' affichée(s)'} {...s('sections')}>
+            <SectionsAccueil a={a} changer={changer} ro={ro} />
           </Section>
           <Section titre="Bandeau d'avis (toutes les pages)" sous={B.actif ? 'actif' : 'inactif'} {...s('bandeau')}>
             <div className="flex items-center justify-between"><span className="text-sm">Afficher le bandeau</span><Interrupteur actif={!!B.actif} disabled={ro} onChange={(v) => changer((x) => { x.bandeau = { ...(x.bandeau || {}), actif: v } })} /></div>
