@@ -34,6 +34,7 @@ function entretienNocturne() {
   try { entretienPrieres_(); } catch (e) { console.error('entretien prières', e); }
   try { entretienRgpd_(); } catch (e) { console.error('entretien RGPD', e); }
   try { entretienEnvois_(); } catch (e) { console.error('entretien envois', e); }
+  try { entretienDemandesSite_(); } catch (e) { console.error('entretien demandes site', e); }
   try { desactiverAnnoncesExpirees_(); } catch (e) { console.error('annonces expirées', e); }
   var jour = Utilities.formatDate(new Date(), 'Europe/Paris', 'u');   // 7 = dimanche
   if (jour === '7') try { sauvegarder_('automatique'); } catch (e) { console.error('sauvegarde', e); }

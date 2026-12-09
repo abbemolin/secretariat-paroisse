@@ -72,6 +72,7 @@ function doPost(e) {
 
     if (action === 'auth.login') return json_({ ok: true, data: login_(p) });
     if (action === 'public.demande') return json_({ ok: true, data: recevoirDemandePublique_(p) });
+    if (action === 'public.demandeSite') return json_({ ok: true, data: recevoirDemandeSite_(p) });
     if (action === 'public.contact') return json_({ ok: true, data: recevoirContactPublic_(p) });
     if (action === 'public.infos') return json_({ ok: true, data: infosPubliques_(p) });
     if (action === 'public.notif') return json_({ ok: true, data: derniereNotifPublique_() });
@@ -183,6 +184,7 @@ var ROUTES = {
   'formulaires.relancer':  { fn: function (p, s) { return relancerFormulaireRoute_(p, s); }, droit: 'dossiers' },
   'formulaires.surPlace':  { fn: function (p, s) { return surPlaceRoute_(p, s); }, droit: 'dossiers' },
   'formulaires.surPlaceEtat': { fn: function (p, s) { return etatSurPlaceRoute_(p, s); }, droit: 'dossiers' },
+  'formulaires.classerDemande': { fn: function (p, s) { return classerDemandeSiteRoute_(p, s); }, droit: 'dossiers' },
   'formulaires.retirer':   { fn: function (p, s) { return retirerEnvoiRoute_(p, s); }, droit: 'dossiers' },
   'dossiers.lot':          { fn: function (p, s) { return dossiersLotRoute_(p, s); }, droit: 'dossiers' },
   'dossiers.lienDepot':    { fn: function (p, s) { return lienDepotRoute_(p, s); }, droit: 'dossiers' },

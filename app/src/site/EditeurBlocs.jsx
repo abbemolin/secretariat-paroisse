@@ -222,18 +222,18 @@ function FormulaireBloc({ bloc: b, onChange, lectureSeule: ro }) {
           <select className="champ" value={cle} disabled={ro} onChange={(e) => onChange({ type: 'formulaire', formulaire: e.target.value, replie: b.replie, ancre: b.ancre })}>
             <optgroup label="Inscriptions par e-mail">{FORMULAIRES_SITE.filter((x) => x.genre === 'brevo').map((x) => <option key={x.cle} value={x.cle}>{x.nom}</option>)}</optgroup>
             <optgroup label="Message">{FORMULAIRES_SITE.filter((x) => x.genre === 'contact').map((x) => <option key={x.cle} value={x.cle}>{x.nom}</option>)}</optgroup>
-            <optgroup label="Formulaires de l'appli (dossiers)">{FORMULAIRES_SITE.filter((x) => x.genre === 'app').map((x) => <option key={x.cle} value={x.cle}>{x.nom}</option>)}</optgroup>
+            <optgroup label="Demandes (le secrétariat envoie ensuite le formulaire complet)">{FORMULAIRES_SITE.filter((x) => x.genre === 'demande').map((x) => <option key={x.cle} value={x.cle}>{x.nom}</option>)}</optgroup>
           </select>
-          <span className="mt-1 block text-xs text-nuit-600/70">{f.genre === 'brevo' ? 'L\'adresse e-mail est ajoutée à la liste Brevo correspondante.' : f.genre === 'contact' ? 'Le message arrive dans le Courrier de l\'appli, non lu, avec le libellé « Site web ». On répond directement à la personne.' : 'Le même formulaire que dans l\'appli : la demande crée un dossier. Ses questions se modifient dans l\'appli.'}</span></label>
-        {f.genre !== 'app' && <div className="grid gap-2 sm:grid-cols-2">
+          <span className="mt-1 block text-xs text-nuit-600/70">{f.genre === 'brevo' ? 'L\'adresse e-mail est ajoutée à la liste Brevo correspondante.' : f.genre === 'contact' ? 'Le message arrive dans le Courrier de l\'appli, non lu, avec le libellé « Site web ». On répond directement à la personne.' : 'Le site demande l\'essentiel (nom, e-mail, téléphone, prénom de l\'enfant ou des fiancés, date souhaitée, message). La demande arrive dans Formulaires → Demandes du site ; le secrétariat envoie ensuite le formulaire complet.'}</span></label>
+        <div className="grid gap-2 sm:grid-cols-2">
           <Champ etiquette="Titre" valeur={b.titre} onChange={(titre) => set({ titre })} lectureSeule={ro} placeholder={f.titre} />
           <Champ etiquette="Phrase d'introduction" valeur={b.intro} onChange={(intro) => set({ intro })} lectureSeule={ro} placeholder={f.intro} />
-        </div>}
+        </div>
         {f.genre === 'contact' && <label className="block"><span className="etiquette">Objet choisi d'avance</span>
           <select className="champ" value={b.objet || ''} disabled={ro} onChange={(e) => set({ objet: e.target.value })}>
             <option value="">— aucun (la personne choisit) —</option>{OBJETS_CONTACT.map((o) => <option key={o}>{o}</option>)}
           </select></label>}
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!b.replie} disabled={ro} onChange={(e) => set({ replie: e.target.checked })} />Replié : une carte « Remplir le formulaire » qu'on ouvre (pour les longs formulaires)</label>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!b.replie} disabled={ro} onChange={(e) => set({ replie: e.target.checked })} />Replié : une carte « Remplir le formulaire » qu'on ouvre (utile quand la page en a plusieurs)</label>
         {b.replie && <div className="grid gap-2 sm:grid-cols-2">
           <Champ etiquette="Titre de la carte" valeur={b.titre_replie} onChange={(titre_replie) => set({ titre_replie })} lectureSeule={ro} placeholder={f.titre || f.nom} />
           <Champ etiquette="Petite phrase" valeur={b.texte_replie} onChange={(texte_replie) => set({ texte_replie })} lectureSeule={ro} placeholder="Pour les jeunes en 3e" />

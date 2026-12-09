@@ -63,8 +63,9 @@ Les utilisateurs (curé, vicaire, secrétaire) ont leur **propre compte dans l'a
   photothèque (WebP, recadrage, point d'intérêt, Google Drive, texte alternatif), corbeille 30 jours, publication des éléments cochés en un envoi
   (contrôle des liens et des textes alternatifs), journal. Clé GitHub : Site → Réglages (sinon celle de Réglages → Liturgie).
   Bloc « Formulaire » : lettre du dimanche et CEA (envoyés à Brevo), « Écrire au secrétariat » (`public.contact`, `Contact.gs` :
-  le message arrive dans le Courrier, non lu, libellé « Site web », répondre = répondre à la personne), et les formulaires de l'appli
-  (`app/public/formulaires/*.html`, repris par le site à chaque construction). Bloc « Carte avec bouton » pour HelloAsso / Google Forms.
+  le message arrive dans le Courrier, non lu, libellé « Site web », répondre = répondre à la personne), et des **demandes courtes**
+  (baptême enfant/adulte, mariage, première communion, profession de foi, confirmation : `public.demandeSite`, `DemandesSite.gs`) qui
+  arrivent dans Formulaires → « Demandes du site » ; le secrétariat envoie ensuite le formulaire complet (prérempli). Bloc « Carte avec bouton » pour HelloAsso / Google Forms.
 - **Notifications** : dans l'appli (cloche) et **sur le téléphone** (à activer dans Mon compte).
 - **Réglages** : paroisse, signatures, réponses types, journal de toutes les actions.
 - Rôles : **Administrateur** (tout), **Curé / prêtre** (courrier, agenda, dossiers, documents), **Secrétaire** (idem + réglages).

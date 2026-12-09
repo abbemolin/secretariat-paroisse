@@ -91,7 +91,7 @@ function listerFormulairesRoute_(p, s) {
     .map(function (k) { var f = FORMULAIRES_ENVOI[k]; return { cle: k, nom: f.nom, sorte: f.sorte, ecole: !!f.ecole }; });
   var lisibles = function (x) { var f = FORMULAIRES_ENVOI[x.formulaire]; return f && (s.role === 'admin' || peutLire_(s, 'dossiers', f.sorte)); };
   var envois = lignesEnvois_().filter(lisibles).sort(function (a, b) { return String(b.envoye_le).localeCompare(String(a.envoye_le)); }).slice(0, 300).map(envoiPublic_);
-  return { catalogue: catalogue, envois: envois };
+  return { catalogue: catalogue, envois: envois, demandes: demandesSiteVisibles_(s) };
 }
 function envoyerFormulaireRoute_(p, s) {
   var cle = String(p.formulaire || ''), f = FORMULAIRES_ENVOI[cle];
@@ -112,6 +112,7 @@ function envoyerFormulaireRoute_(p, s) {
   envoyerMailFormulaire_(x, false);
   verrou_(function () { feuilleEnvois_(); ecrireLigne_('Envois', x); });
   journaliser_(s, 'Formulaire envoyé', f.nom + ' – ' + mail);
+  if (p.demande_id) lierDemandeSite_(String(p.demande_id), x.id, s);
   return listerFormulairesRoute_(p, s);
 }
 function envoyerMailFormulaire_(x, relance) {
