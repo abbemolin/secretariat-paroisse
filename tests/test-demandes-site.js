@@ -45,5 +45,22 @@ verif(post('formulaires.classerDemande', { id: c.id }, tokC).data.demandes.find(
 verif(post('formulaires.classerDemande', { id: c.id, remettre: true }, tokC).data.demandes.find(x => x.id === c.id).etat === 'nouvelle', 'remettre');
 verif(post('formulaires.classerDemande', { id: d.id }, tokC).code === 'INTERDIT', 'pas d\'action sans accès');
 
+// Cor Unum : la demande devient une fiche
+T.ecrireLigne_('Utilisateurs', { id: 'sec2', identifiant: 'sec2', nom: 'Marie', role: 'secretaire', sel: 's', hash: T.hacher_('motdepasse', 's'), actif: 'true', acces: JSON.stringify({ dossiers: { bapteme: 'm' }, reglages: [] }) });
+props.CHARTES_EQUIPE = JSON.stringify({ cure: new Date().toISOString(), cat: new Date().toISOString(), sec2: new Date().toISOString() });
+const tokS2 = post('auth.login', { identifiant: 'sec2', motdepasse: 'motdepasse' }).data.token;
+verif(!post('public.demandeSite', { formulaire: 'cor_unum', nom: 'Durand', email: 'd@ex.fr', telephone: '06', consentement: true }).ok, 'Cor Unum : prénom obligatoire');
+r = post('public.demandeSite', { formulaire: 'cor_unum', prenoms: 'Luc', nom: 'Durand', email: 'luc@ex.fr', telephone: '06 12', role: 'chef', profil: 'Recommençant', situation: 'En couple', message: 'Quartier Neudorf', consentement: true, page: '/cor-unum/' });
+verif(r.ok, 'Cor Unum : demande reçue ' + (r.message || ''));
+L = post('formulaires.liste', {}, tok).data;
+const cu = L.demandes.find(x => x.formulaire === 'cor_unum');
+verif(cu && cu.formulaire_nom === 'Cor Unum : chef de fraternité' && cu.details.prenoms === 'Luc' && cu.details.profil === 'Recommençant' && cu.details.situation === 'En couple', 'Cor Unum : dans la liste avec les détails');
+verif(!post('formulaires.liste', {}, tokS2).data.demandes.some(x => x.formulaire === 'cor_unum'), 'Cor Unum : invisible sans accès Cor Unum');
+verif(post('formulaires.demandeCor', { id: cu.id }, tokS2).code === 'INTERDIT', 'Cor Unum : pas de fiche sans accès');
+L = post('formulaires.demandeCor', { id: cu.id }, tok).data;
+const fiche = T.lignes_('CorUnum').find(x => x.email === 'luc@ex.fr');
+verif(fiche && fiche.prenoms === 'Luc' && fiche.nom === 'Durand' && fiche.chef_possible === 'Oui' && JSON.parse(fiche.profils)[0] === 'Recommençant' && fiche.situation === 'En couple' && /Neudorf/.test(fiche.note) && fiche.statut === 'actif', 'Cor Unum : fiche créée');
+verif(L.demandes.find(x => x.id === cu.id).etat === 'envoye' && L.demandes.find(x => x.id === cu.id).cor_id === fiche.id, 'Cor Unum : demande traitée et reliée');
+verif(!post('formulaires.demandeCor', { id: cu.id }, tok).ok, 'Cor Unum : pas de doublon');
 console.log(`${ok} vérifications réussies, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

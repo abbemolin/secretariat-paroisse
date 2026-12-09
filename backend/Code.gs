@@ -185,6 +185,7 @@ var ROUTES = {
   'formulaires.relancer':  { fn: function (p, s) { return relancerFormulaireRoute_(p, s); }, droit: 'dossiers' },
   'formulaires.surPlace':  { fn: function (p, s) { return surPlaceRoute_(p, s); }, droit: 'dossiers' },
   'formulaires.surPlaceEtat': { fn: function (p, s) { return etatSurPlaceRoute_(p, s); }, droit: 'dossiers' },
+  'formulaires.demandeCor': { fn: function (p, s) { return demandeVersCorRoute_(p, s); }, droit: 'dossiers' },
   'formulaires.classerDemande': { fn: function (p, s) { return classerDemandeSiteRoute_(p, s); }, droit: 'dossiers' },
   'formulaires.retirer':   { fn: function (p, s) { return retirerEnvoiRoute_(p, s); }, droit: 'dossiers' },
   'dossiers.lot':          { fn: function (p, s) { return dossiersLotRoute_(p, s); }, droit: 'dossiers' },
