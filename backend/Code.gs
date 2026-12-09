@@ -72,6 +72,7 @@ function doPost(e) {
 
     if (action === 'auth.login') return json_({ ok: true, data: login_(p) });
     if (action === 'public.demande') return json_({ ok: true, data: recevoirDemandePublique_(p) });
+    if (action === 'public.contact') return json_({ ok: true, data: recevoirContactPublic_(p) });
     if (action === 'public.infos') return json_({ ok: true, data: infosPubliques_(p) });
     if (action === 'public.notif') return json_({ ok: true, data: derniereNotifPublique_() });
     if (action === 'public.dons') return json_({ ok: true, data: fonctionActive_('dons') ? causesPubliques_() : [] });
