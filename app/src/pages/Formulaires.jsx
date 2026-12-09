@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { Send, Loader2, RotateCw, Trash2, Printer, FileText, ClipboardList, CheckCircle2, Clock, FolderHeart, School, UserRound, MonitorSmartphone, QrCode, Globe, Phone, Mail, CalendarDays, Undo2, EyeOff } from 'lucide-react'
+import { Send, Loader2, RotateCw, Trash2, Printer, FileText, ClipboardList, CheckCircle2, Clock, FolderHeart, School, UserRound, MonitorSmartphone, QrCode, Globe, Phone, Mail, CalendarDays, Undo2, EyeOff, HeartHandshake } from 'lucide-react'
 import { api } from '../api.js'
 import { useApp } from '../App.jsx'
 import { Chargement, Erreur, EnTete, Modale, Vide, Aide, dateCourte, heure, useCharger, useConfirmer, useNotif } from '../ui.jsx'
@@ -207,6 +207,11 @@ function Demandes({ demandes, catalogue, setData, onEnvoyer }) {
   const [occupe, setOccupe] = useState('')
   const liste = demandes.filter((x) => filtre === 'tous' || x.etat === filtre)
   const nb = (e) => demandes.filter((x) => x.etat === e).length
+  const app = useApp()
+  async function versCor(x) {
+    setOccupe(x.id)
+    try { setData(await api('formulaires.demandeCor', { id: x.id })); notifier('Fiche Cor Unum créée : placez-la dans une fraternité') } catch (e) { notifier(e.message, 'erreur') } finally { setOccupe('') }
+  }
   async function classer(x, remettre) {
     setOccupe(x.id)
     try { setData(await api('formulaires.classerDemande', { id: x.id, remettre })); notifier(remettre ? 'Demande remise dans « À traiter »' : 'Demande écartée') } catch (e) { notifier(e.message, 'erreur') } finally { setOccupe('') }
@@ -215,20 +220,23 @@ function Demandes({ demandes, catalogue, setData, onEnvoyer }) {
     <>
       <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
         {[['nouvelle', `À traiter (${nb('nouvelle')})`], ['envoye', 'Formulaire envoyé'], ['ecartee', 'Écartées'], ['tous', 'Toutes']].map(([k, l]) => <button key={k} onClick={() => setFiltre(k)} className={`pastille border px-3 py-1 ${filtre === k ? 'border-nuit bg-nuit text-white' : 'border-nuit-100 bg-white text-nuit-600'}`}>{l}</button>)}
-        <Aide>Le site demande seulement l'essentiel (nom, e-mail, téléphone, prénom de l'enfant ou des fiancés, date souhaitée, message). « Envoyer le formulaire complet » ouvre l'envoi déjà rempli ; le dossier se crée quand la personne remplit le formulaire. Les demandes sont effacées un an après leur réception.</Aide>
+        <Aide>Cor Unum : « Créer la fiche Cor Unum » l'ajoute aux inscriptions de l'année, à placer ensuite dans une fraternité. Sacrements : le site demande seulement l'essentiel (nom, e-mail, téléphone, prénom de l'enfant ou des fiancés, date souhaitée, message). « Envoyer le formulaire complet » ouvre l'envoi déjà rempli ; le dossier se crée quand la personne remplit le formulaire. Les demandes sont effacées un an après leur réception.</Aide>
       </div>
       {!liste.length ? <Vide icone={Globe} texte={filtre === 'nouvelle' ? 'Aucune demande du site à traiter.' : 'Aucune demande.'} /> : (
         <div className="space-y-3">
           {liste.map((x) => {
             const f = catalogue.find((c) => c.cle === x.formulaire)
+            const cor = x.formulaire === 'cor_unum', det = x.details || {}
             return (
               <div key={x.id} className="carte p-4 text-sm">
                 <div className="flex flex-wrap items-start gap-2">
                   <div className="min-w-0 flex-1">
                     <div className="text-xs font-semibold uppercase tracking-wide text-or-700">{x.formulaire_nom}</div>
-                    <div className="text-base font-medium">{x.concerne ? <>{x.concerne} <span className="font-normal text-nuit-600">– {x.nom}</span></> : x.nom}</div>
+                    <div className="text-base font-medium">{cor ? `${det.prenoms || ''} ${x.nom}` : x.concerne ? <>{x.concerne} <span className="font-normal text-nuit-600">– {x.nom}</span></> : x.nom}</div>
+                    {cor && <div className="text-xs text-nuit-600">{[det.profil, det.situation].filter(Boolean).join(' · ')}</div>}
                     <div className="text-xs text-nuit-600/75">Reçue le {dateCourte(x.recu_le)} à {heure(x.recu_le)}{x.page && ` · page ${x.page}`}</div>
                   </div>
+                  {x.etat === 'envoye' && x.cor_id && <Link to="/cor-unum" className="pastille bg-green-50 text-green-800"><CheckCircle2 className="h-3 w-3" />fiche Cor Unum créée{x.traite_par && ` par ${x.traite_par}`}</Link>}
                   {x.etat === 'envoye' && x.envoi && (x.envoi.rempli_le
                     ? <span className="pastille bg-green-50 text-green-800"><CheckCircle2 className="h-3 w-3" />formulaire rempli le {dateCourte(x.envoi.rempli_le)}</span>
                     : <span className="pastille bg-or-50 text-or-600"><Clock className="h-3 w-3" />formulaire envoyé le {dateCourte(x.envoi.envoye_le)}, pas encore rempli</span>)}
@@ -241,7 +249,10 @@ function Demandes({ demandes, catalogue, setData, onEnvoyer }) {
                 </div>
                 {x.message && <p className="mt-2 whitespace-pre-line rounded-lg bg-nuit-50 p-2.5 text-nuit-700">{x.message}</p>}
                 <div className="mt-3 flex flex-wrap items-center gap-2">
-                  {x.etat === 'nouvelle' && (f
+                  {x.etat === 'nouvelle' && cor && (app.peut('cor_unum')
+                    ? <button className="btn-principal h-8 py-1 text-xs" disabled={!!occupe} onClick={() => versCor(x)}>{occupe === x.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <HeartHandshake className="h-3.5 w-3.5" />}Créer la fiche Cor Unum</button>
+                    : <span className="text-xs text-nuit-600/70">Vous n'avez pas accès à Cor Unum.</span>)}
+                  {x.etat === 'nouvelle' && !cor && (f
                     ? <button className="btn-principal h-8 py-1 text-xs" onClick={() => onEnvoyer(f, x)}><Send className="h-3.5 w-3.5" />Envoyer le formulaire complet</button>
                     : <span className="text-xs text-nuit-600/70">Vous n'avez pas accès à ce formulaire.</span>)}
                   {x.etat === 'envoye' && x.envoi?.dossier_ids?.slice(0, 2).map((id) => <Link key={id} to={`/dossiers/${id}`} className="pastille border border-nuit-100 text-nuit hover:border-or"><FolderHeart className="h-3 w-3" />dossier</Link>)}

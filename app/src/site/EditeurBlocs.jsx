@@ -4,14 +4,14 @@ import { useState } from 'react'
 import { ChevronDown, ChevronRight, Copy, GripVertical, Lock, Plus, Trash2, ArrowUp, ArrowDown, Recycle, Upload, Loader2 } from 'lucide-react'
 import { useConfirmer, useNotif } from '../ui.jsx'
 import { useSite } from './contexte.jsx'
-import { BLOCS, NOM_BLOC, texteDeHtml, siteApi, slugifier, blobEnBase64, FORMULAIRES_SITE, OBJETS_CONTACT } from './donnees.js'
+import { BLOCS, NOM_BLOC, texteDeHtml, siteApi, slugifier, blobEnBase64, FORMULAIRES_SITE, OBJETS_CONTACT, PICTOS } from './donnees.js'
 import TexteRiche from './TexteRiche.jsx'
 import { Champ, ChampImage, ChampLien, Liste } from './Champs.jsx'
 
 const resumeBloc = (b) => {
   switch (b.type) {
     case 'texte': case 'encadre': return texteDeHtml(b.html).slice(0, 90) || 'Texte vide'
-    case 'intertitre': return b.texte || 'Intertitre vide'
+    case 'intertitre': return [b.surtitre, b.texte].filter(Boolean).join(' — ') || 'Intertitre vide'
     case 'image': return b.legende || b.alt || (b.src ? b.src.split('/').pop() : 'Aucune photo')
     case 'galerie': return (b.images || []).length + ' photo(s)'
     case 'cartes': return (b.cartes || []).map((c) => c.titre).filter(Boolean).join(' · ') || (b.cartes || []).length + ' carte(s)'
@@ -26,6 +26,11 @@ const resumeBloc = (b) => {
     case 'html': return texteDeHtml(b.html).slice(0, 90) || 'Code (formulaire, widget)'
     case 'formulaire': return (FORMULAIRES_SITE.find((f) => f.cle === (b.formulaire || (b.champs ? 'contact' : '')))?.nom || 'Formulaire') + (b.replie ? ' · replié' : '')
     case 'appel': return [b.titre, b.bouton].filter(Boolean).join(' — ') || b.lien || 'Carte'
+    case 'entete': return b.titre || 'Titre de la page'
+    case 'chiffre': return [b.valeur, b.texte].filter(Boolean).join(' — ') || 'Chiffre'
+    case 'chiffres': case 'etapes': case 'pictos': return (b.items || []).map((x) => x.valeur || x.titre).filter(Boolean).join(' · ') || (b.items || []).length + ' élément(s)'
+    case 'citation': return b.texte || 'Citation'
+    case 'bandeau': return b.titre || 'Bandeau'
     default: return ''
   }
 }
@@ -124,7 +129,13 @@ function FormulaireBloc({ bloc: b, onChange, lectureSeule: ro }) {
     case 'texte':
       return <TexteRiche valeur={b.html} onChange={(html) => set({ html })} lectureSeule={ro} />
     case 'intertitre':
-      return <Champ etiquette="Intertitre" valeur={b.texte} onChange={(texte) => set({ texte })} lectureSeule={ro} />
+      return <div className="space-y-2">
+        <Champ etiquette="Intertitre" valeur={b.texte} onChange={(texte) => set({ texte })} lectureSeule={ro} />
+        <div className="grid gap-2 sm:grid-cols-2">
+          <Champ etiquette="Petit titre au-dessus (facultatif)" valeur={b.surtitre} onChange={(surtitre) => set({ surtitre })} lectureSeule={ro} placeholder="1 · Un constat" aide="Rempli, l'intertitre ouvre une nouvelle partie (trait et espace au-dessus)." />
+          {b.surtitre && <Champ etiquette="Ancre (facultatif)" valeur={b.ancre} onChange={(ancre) => set({ ancre: ancre.replace(/[^\w-]/g, '-') })} lectureSeule={ro} placeholder="pratique" aide={b.ancre ? `Lien direct : …/#${b.ancre}` : ''} />}
+        </div>
+      </div>
     case 'image':
       return <div className="space-y-3">
         <ChampImage src={b.src} alt={b.alt} onChange={(x) => set(x)} lectureSeule={ro} />
@@ -146,11 +157,60 @@ function FormulaireBloc({ bloc: b, onChange, lectureSeule: ro }) {
       return <div className="space-y-3">
         <div className="flex items-center gap-2 text-sm"><span className="etiquette mb-0">Nombre de colonnes</span>
           {[2, 3].map((n) => <button key={n} type="button" disabled={ro} onClick={() => set({ colonnes: Array.from({ length: n }, (_, k) => b.colonnes[k] || { blocs: [{ type: 'texte', html: '<p></p>' }] }) })} className={`rounded-full border px-3 py-0.5 ${b.colonnes.length === n ? 'border-nuit bg-nuit text-white' : 'border-nuit-100'}`}>{n}</button>)}
+          {b.colonnes.length === 2 && <select className="champ w-auto py-0.5 text-xs" value={b.proportions || ''} disabled={ro} onChange={(e) => set({ proportions: e.target.value || undefined })}><option value="">Largeurs égales</option><option value="large-etroit">Large | étroite</option><option value="etroit-large">Étroite | large</option></select>}
           <span className="text-xs text-nuit-600/70">Sur téléphone, les colonnes passent l'une sous l'autre.</span></div>
         <div className={`grid gap-3 ${b.colonnes.length === 3 ? 'lg:grid-cols-3' : 'lg:grid-cols-2'}`}>
           {b.colonnes.map((c, k) => <div key={k} className="rounded-lg bg-nuit-50/40 p-2"><div className="mb-1 text-xs font-semibold text-nuit-600">Colonne {k + 1}</div>
             <EditeurBlocs imbrique blocs={c.blocs} lectureSeule={ro} onChange={(bl) => set({ colonnes: b.colonnes.map((y, j) => (j === k ? { ...y, blocs: bl } : y)) })} /></div>)}
         </div>
+      </div>
+    case 'entete':
+      return <div className="space-y-2">
+        <p className="text-xs text-nuit-600/80">À placer en premier : il remplace le titre de la page et la page prend toute la largeur.</p>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <Champ etiquette="Petit titre au-dessus" valeur={b.surtitre} onChange={(surtitre) => set({ surtitre })} lectureSeule={ro} placeholder="S'engager · Vivre en fraternité" />
+          <Champ etiquette="Titre" valeur={b.titre} onChange={(titre) => set({ titre })} lectureSeule={ro} placeholder="Titre de la page" />
+          <Champ etiquette="Verset ou citation (facultatif)" multiligne valeur={b.citation} onChange={(citation) => set({ citation })} lectureSeule={ro} />
+          <Champ etiquette="Référence" valeur={b.reference} onChange={(reference) => set({ reference })} lectureSeule={ro} placeholder="Actes des Apôtres 4, 32" />
+        </div>
+        <Champ etiquette="Phrase de présentation" multiligne valeur={b.texte} onChange={(texte) => set({ texte })} lectureSeule={ro} />
+        <div><span className="etiquette">Boutons (le premier est plein)</span>
+          <Liste elements={b.boutons} onChange={(boutons) => set({ boutons })} nouveau={() => ({ texte: '', lien: '' })} ajouter="Ajouter un bouton" lectureSeule={ro}
+            rendu={(x, m) => <div className="grid gap-2 sm:grid-cols-2"><Champ etiquette="Texte" valeur={x.texte} onChange={(texte) => m({ ...x, texte })} lectureSeule={ro} /><div><span className="etiquette">Lien</span><ChampLien valeur={x.lien} onChange={(lien) => m({ ...x, lien })} lectureSeule={ro} /></div></div>} /></div>
+        <ChampImage etiquette="Image (à droite)" src={b.image} alt={b.alt} onChange={(v) => set({ image: v.src ?? b.image, alt: v.alt ?? b.alt })} lectureSeule={ro} />
+      </div>
+    case 'chiffre':
+      return <div className="grid gap-2 sm:grid-cols-[10rem_1fr]">
+        <Champ etiquette="Chiffre" valeur={b.valeur} onChange={(valeur) => set({ valeur })} lectureSeule={ro} placeholder="50 %" />
+        <Champ etiquette="Texte" multiligne valeur={b.texte} onChange={(texte) => set({ texte })} lectureSeule={ro} />
+      </div>
+    case 'chiffres':
+      return <Liste elements={b.items} onChange={(items) => set({ items: items.slice(0, 4) })} nouveau={() => ({ valeur: '', texte: '' })} ajouter="Ajouter un chiffre" lectureSeule={ro}
+        rendu={(x, m) => <div className="grid gap-2 grid-cols-[6rem_1fr]"><Champ etiquette="Chiffre" valeur={x.valeur} onChange={(valeur) => m({ ...x, valeur })} lectureSeule={ro} /><Champ etiquette="Légende" valeur={x.texte} onChange={(texte) => m({ ...x, texte })} lectureSeule={ro} /></div>} />
+    case 'etapes':
+      return <div className="space-y-2">
+        <div className="grid gap-2 sm:grid-cols-2"><Champ etiquette="Mot devant le numéro" valeur={b.prefixe} onChange={(prefixe) => set({ prefixe })} lectureSeule={ro} placeholder="Étape, Mois, Semaine…" />
+          <Champ etiquette="Note sous les étapes (facultatif)" valeur={b.note} onChange={(note) => set({ note })} lectureSeule={ro} /></div>
+        <Liste elements={b.items} onChange={(items) => set({ items })} nouveau={() => ({ titre: '', texte: '' })} ajouter="Ajouter une étape" lectureSeule={ro} horizontal
+          rendu={(x, m, i) => <div className="space-y-1"><span className="text-xs font-semibold text-or-700">{(b.prefixe || 'Étape') + ' ' + (i + 1)}</span><Champ etiquette="Titre" valeur={x.titre} onChange={(titre) => m({ ...x, titre })} lectureSeule={ro} /><Champ etiquette="Texte" valeur={x.texte} onChange={(texte) => m({ ...x, texte })} lectureSeule={ro} /></div>} />
+      </div>
+    case 'pictos':
+      return <Liste elements={b.items} onChange={(items) => set({ items: items.slice(0, 4) })} nouveau={() => ({ icone: 'croix', titre: '', texte: '' })} ajouter="Ajouter une carte" lectureSeule={ro}
+        rendu={(x, m) => <div className="grid gap-2 sm:grid-cols-[9rem_1fr]">
+          <label className="block"><span className="etiquette">Pictogramme</span><select className="champ" value={x.icone || 'croix'} disabled={ro} onChange={(e) => m({ ...x, icone: e.target.value })}>{PICTOS.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
+          <div className="space-y-1"><Champ etiquette="Titre" valeur={x.titre} onChange={(titre) => m({ ...x, titre })} lectureSeule={ro} /><Champ etiquette="Texte" multiligne valeur={x.texte} onChange={(texte) => m({ ...x, texte })} lectureSeule={ro} /></div></div>} />
+    case 'citation':
+      return <div className="space-y-2"><Champ etiquette="Citation" multiligne valeur={b.texte} onChange={(texte) => set({ texte })} lectureSeule={ro} />
+        <Champ etiquette="Auteur ou référence (facultatif)" valeur={b.auteur} onChange={(auteur) => set({ auteur })} lectureSeule={ro} /></div>
+    case 'bandeau':
+      return <div className="space-y-2">
+        <div className="grid gap-2 sm:grid-cols-2"><Champ etiquette="Petit titre au-dessus" valeur={b.surtitre} onChange={(surtitre) => set({ surtitre })} lectureSeule={ro} />
+          <Champ etiquette="Titre" valeur={b.titre} onChange={(titre) => set({ titre })} lectureSeule={ro} /></div>
+        <Champ etiquette="Texte (facultatif)" multiligne valeur={b.texte} onChange={(texte) => set({ texte })} lectureSeule={ro} />
+        <Liste elements={b.choix} onChange={(choix) => set({ choix: choix.slice(0, 3) })} nouveau={() => ({ titre: '', texte: '', bouton: '', lien: '' })} ajouter="Ajouter un choix" lectureSeule={ro} horizontal
+          rendu={(x, m) => <div className="space-y-1"><Champ etiquette="Titre" valeur={x.titre} onChange={(titre) => m({ ...x, titre })} lectureSeule={ro} /><Champ etiquette="Texte" valeur={x.texte} onChange={(texte) => m({ ...x, texte })} lectureSeule={ro} />
+            <Champ etiquette="Bouton" valeur={x.bouton} onChange={(bouton) => m({ ...x, bouton })} lectureSeule={ro} /><div><span className="etiquette">Lien du bouton</span><ChampLien valeur={x.lien} onChange={(lien) => m({ ...x, lien })} lectureSeule={ro} /></div></div>} />
+        <p className="text-xs text-nuit-600/70">Astuce : un lien « #inscription » mène au formulaire de la page qui a cette ancre ; pour Cor Unum, « #inscription-chef » coche aussi « chef de fraternité ».</p>
       </div>
     case 'boutons':
       return <Liste elements={b.boutons} onChange={(boutons) => set({ boutons })} nouveau={() => ({ texte: '', lien: '' })} ajouter="Ajouter un bouton" lectureSeule={ro}

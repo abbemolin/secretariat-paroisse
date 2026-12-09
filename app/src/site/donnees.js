@@ -57,6 +57,13 @@ export const BLOCS = [
   { type: 'prochaines', titre: 'Prochaines dates', aide: 'Les dates de l\'agenda pour cette activité', neuf: () => ({ type: 'prochaines', titre: 'Prochaines dates', motifs: [], recherche: '' }) },
   { type: 'video', titre: 'Vidéo YouTube', aide: 'Lien d\'une vidéo ou d\'une liste YouTube', neuf: () => ({ type: 'integration', url: '' }) },
   { type: 'integration', titre: 'Intégration', aide: 'HelloAsso, Google Maps, YouTube', neuf: () => ({ type: 'integration', url: '' }) },
+  { type: 'entete', titre: 'Grand haut de page', aide: 'Titre, verset, phrase, boutons et image (à mettre en premier)', neuf: () => ({ type: 'entete', surtitre: '', titre: '', citation: '', reference: '', texte: '', boutons: [], image: '' }) },
+  { type: 'chiffre', titre: 'Chiffre mis en valeur', aide: 'Un grand chiffre sur fond bordeaux', neuf: () => ({ type: 'chiffre', valeur: '', texte: '' }) },
+  { type: 'chiffres', titre: 'Chiffres clés', aide: '2 à 4 chiffres côte à côte', neuf: () => ({ type: 'chiffres', items: [{ valeur: '', texte: '' }, { valeur: '', texte: '' }, { valeur: '', texte: '' }] }) },
+  { type: 'etapes', titre: 'Étapes', aide: 'Étapes numérotées (mois, semaines…)', neuf: () => ({ type: 'etapes', prefixe: 'Étape', items: [{ titre: '', texte: '' }, { titre: '', texte: '' }, { titre: '', texte: '' }] }) },
+  { type: 'pictos', titre: 'Cartes à pictogramme', aide: '2 à 4 idées avec un pictogramme', neuf: () => ({ type: 'pictos', items: [{ icone: 'croix', titre: '', texte: '' }, { icone: 'coeur', titre: '', texte: '' }, { icone: 'gens', titre: '', texte: '' }] }) },
+  { type: 'citation', titre: 'Citation', aide: 'Une phrase mise en valeur', neuf: () => ({ type: 'citation', texte: '', auteur: '' }) },
+  { type: 'bandeau', titre: 'Bandeau final', aide: 'Fond bordeaux pleine largeur, avec 1 à 3 choix', neuf: () => ({ type: 'bandeau', surtitre: '', titre: '', texte: '', choix: [{ titre: '', texte: '', bouton: '', lien: '' }] }) },
   { type: 'formulaire', titre: 'Formulaire', aide: 'Lettre du dimanche, contact, baptême, mariage…', neuf: () => ({ type: 'formulaire', formulaire: 'contact' }) },
   { type: 'appel', titre: 'Carte avec bouton', aide: 'Don, adhésion (HelloAsso), formulaire Google…', neuf: () => ({ type: 'appel', titre: '', texte: '', bouton: '', lien: '' }) },
   { type: 'reutilisable', titre: 'Bloc réutilisable', aide: 'Un bloc partagé par plusieurs pages', neuf: () => ({ type: 'reutilisable', ref: '' }) },
@@ -75,8 +82,10 @@ export const FORMULAIRES_SITE = [
   { cle: 'premiere_communion', nom: 'Première communion (demande)', genre: 'demande', titre: 'Inscrire votre enfant à la première communion', intro: 'Laissez-nous vos coordonnées : le secrétariat vous enverra par e-mail le formulaire d\'inscription.' },
   { cle: 'profession_foi', nom: 'Profession de foi (demande)', genre: 'demande', titre: 'Inscrire votre enfant à la profession de foi', intro: 'Laissez-nous vos coordonnées : le secrétariat vous enverra par e-mail le formulaire d\'inscription.' },
   { cle: 'confirmation_jeune', nom: 'Confirmation des jeunes (demande)', genre: 'demande', titre: 'Inscrire un jeune à la confirmation', intro: 'Laissez-nous vos coordonnées : le secrétariat vous enverra par e-mail le formulaire d\'inscription.' },
+  { cle: 'cor_unum', nom: 'Cor Unum (inscription)', genre: 'demande', titre: 'S\'inscrire à Cor Unum', intro: 'Laissez-nous vos coordonnées : nous vous proposerons une fraternité.' },
   { cle: 'confirmand', nom: 'Confirmation d\'un adulte (demande)', genre: 'demande', titre: 'Demander la confirmation', intro: 'Laissez-nous vos coordonnées : le secrétariat vous enverra par e-mail le formulaire complet.' },
 ]
+export const PICTOS = [['croix', 'Croix'], ['coeur', 'Cœur'], ['gens', 'Personnes'], ['livre', 'Livre'], ['priere', 'Prière'], ['main', 'Main'], ['etoile', 'Étoile'], ['eau', 'Eau'], ['anneaux', 'Anneaux'], ['maison', 'Maison'], ['horloge', 'Horloge'], ['lieu', 'Lieu'], ['courrier', 'Lettre']]
 export const OBJETS_CONTACT = ['Faire célébrer une messe', 'Baptême, mariage, sacrements', 'Catéchisme', 'Rendez-vous avec un prêtre', 'Musique sacrée', 'Autre']
 // ─── Modèles de page ───
 export const MODELES = [
