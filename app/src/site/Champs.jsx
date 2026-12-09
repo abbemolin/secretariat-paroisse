@@ -16,7 +16,7 @@ export function ChampLien({ valeur, onChange, autoFocus, lectureSeule, placehold
   const choix = useMemo(() => {
     const l = (listes?.pages || []).filter((p) => !p._etat).map((p) => ({ lien: '/' + p.slug + '/', titre: p.titre }))
     ;(publie?.site?.menu || []).forEach((r) => l.push({ lien: r.lien, titre: r.titre + ' (rubrique)' }))
-    ;[['/', 'Accueil'], ['/horaires/', 'Horaires et agenda'], ['/textes/', 'Textes de la messe du jour'], ['/actualites/', 'Actualités'], ['/lettre/', 'La lettre du dimanche'], ['/premiere-visite/', 'Première visite ?'], ['/recherche/', 'Rechercher']].forEach(([lien, titre]) => { if (!l.some((x) => x.lien === lien)) l.push({ lien, titre }) })
+    ;[['/', 'Accueil'], ['/horaires/', 'Horaires et agenda'], ['/textes/', 'Textes de la messe du jour'], ['/actualites/', 'Actualités'], ['/annonces/', 'Annonces de la paroisse'], ['/lettre/', 'La lettre du dimanche'], ['/premiere-visite/', 'Première visite ?'], ['/recherche/', 'Rechercher']].forEach(([lien, titre]) => { if (!l.some((x) => x.lien === lien)) l.push({ lien, titre }) })
     ;(listes?.articles || []).forEach((a) => l.push({ lien: '/actualites/' + a.slug + '/', titre: 'Article : ' + a.titre }))
     return l
   }, [listes, publie])
