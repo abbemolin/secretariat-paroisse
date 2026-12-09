@@ -185,7 +185,7 @@ function FormulaireBloc({ bloc: b, onChange, lectureSeule: ro }) {
         <Champ etiquette="Texte" multiligne valeur={b.texte} onChange={(texte) => set({ texte })} lectureSeule={ro} />
       </div>
     case 'chiffres':
-      return <Liste elements={b.items} onChange={(items) => set({ items: items.slice(0, 4) })} nouveau={() => ({ valeur: '', texte: '' })} ajouter="Ajouter un chiffre" lectureSeule={ro} horizontal
+      return <Liste elements={b.items} onChange={(items) => set({ items: items.slice(0, 4) })} nouveau={() => ({ valeur: '', texte: '' })} ajouter="Ajouter un chiffre" lectureSeule={ro}
         rendu={(x, m) => <div className="grid gap-2 grid-cols-[6rem_1fr]"><Champ etiquette="Chiffre" valeur={x.valeur} onChange={(valeur) => m({ ...x, valeur })} lectureSeule={ro} /><Champ etiquette="Légende" valeur={x.texte} onChange={(texte) => m({ ...x, texte })} lectureSeule={ro} /></div>} />
     case 'etapes':
       return <div className="space-y-2">
