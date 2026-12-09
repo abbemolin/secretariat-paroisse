@@ -14,7 +14,7 @@ var FICHIERS_ATTENDUS = {
     'Code.gs': ['doGet', 'marquerNotificationsLues_', 943],
     'Comptes.gs': ['feuilleComptes_', 'entretienComptes_', 790],
     'Confirmands.gs': ['confessionDe_', 'changerTypeConf_', 244],
-    'Contact.gs': ['recevoirContactPublic_', 'rangerContact_', 45],
+    'Contact.gs': ['recevoirContactPublic_', 'rangerContact_', 53],
     'Contacts.gs': ['sansAccentsC_', 'contactsRoute_', 984],
     'CorUnum.gs': ['feuilleCor_', 'menageCorRoute_', 1263],
     'Courrier.gs': ['aliasDisponible_', 'commenterMail_', 273],

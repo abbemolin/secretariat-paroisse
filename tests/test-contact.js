@@ -28,6 +28,14 @@ r = post({ ...bon, page: 'https://pirate.example/x' }); verif(r.ok && !/pirate/.
 for (let i = 0; i < 25; i++) r = post(bon);
 verif(!r.ok && /Trop de messages/.test(r.message), 'limite par heure');
 
+// Question à un prêtre (« Des questions ? »)
+global.CacheService.getScriptCache().put('contact_n', '0');
+const nq = global.mails.length;
+r = post({ type: 'question', nom: 'Claire', email: 'claire@ex.fr', objet: 'Confession', message: 'Comment faire ?', reponse: 'email', consentement: true });
+verif(r.ok && /^\[Site\] Question – Confession – Claire$/.test(global.mails[nq].sujet), 'question : sujet ' + (global.mails[nq] || {}).sujet);
+verif(!post({ type: 'question', nom: 'Claire', email: 'claire@ex.fr', message: 'x', reponse: 'telephone', consentement: true }).ok, 'question par téléphone : numéro obligatoire');
+r = post({ type: 'question', nom: 'Paul', email: 'p@ex.fr', telephone: '06 01', message: 'Rappelez-moi', reponse: 'telephone', consentement: true });
+verif(r.ok && /Souhaite être rappelé\(e\) au 06 01/.test(global.mails[global.mails.length - 1].texte) && /^\[Site\] Question – Paul$/.test(global.mails[global.mails.length - 1].sujet), 'question par téléphone : numéro en tête');
 // Annonces publiques pour le site
 global.UrlFetchApp = { fetch: () => ({ getResponseCode: () => 200, getContentText: () => JSON.stringify([{ id: 'a1', titre: 'Messe de minuit', prioritaire: true }]) }) };
 r = JSON.parse(T.doPost({ postData: { contents: JSON.stringify({ action: 'public.annonces' }) } }).t);

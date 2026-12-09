@@ -75,6 +75,7 @@ export const NOM_BLOC = { ...Object.fromEntries(BLOCS.map((b) => [b.type, b.titr
 export const FORMULAIRES_SITE = [
   { cle: 'lettre', nom: 'Lettre du dimanche (inscription)', genre: 'brevo', titre: 'Recevoir la lettre du dimanche', intro: 'Chaque semaine, les annonces de la paroisse, les horaires et les rendez-vous à venir.' },
   { cle: 'cea', nom: 'Catéchisme élémentaire pour adultes (inscription)', genre: 'brevo', titre: 'S\'inscrire au catéchisme élémentaire pour adultes', intro: 'Laissez votre adresse e-mail : vous recevrez les informations et les dates du CEA.' },
+  { cle: 'question', nom: 'Question à un prêtre', genre: 'question', titre: 'Votre question', intro: 'Un prêtre de la paroisse vous répond personnellement, en général sous quelques jours.' },
   { cle: 'contact', nom: 'Écrire au secrétariat', genre: 'contact', titre: 'Écrire au secrétariat', intro: 'Le secrétariat vous répond par e-mail, en général sous quelques jours.' },
   { cle: 'bapteme', nom: 'Baptême d\'un enfant (demande)', genre: 'demande', titre: 'Demander le baptême de votre enfant', intro: 'Laissez-nous vos coordonnées : le secrétariat vous enverra par e-mail le formulaire complet.' },
   { cle: 'catechumene', nom: 'Baptême d\'un adulte (demande)', genre: 'demande', titre: 'Demander le baptême', intro: 'Laissez-nous vos coordonnées : le secrétariat vous enverra par e-mail le formulaire complet, puis un prêtre vous recontactera.' },
