@@ -57,10 +57,36 @@ export const BLOCS = [
   { type: 'prochaines', titre: 'Prochaines dates', aide: 'Les dates de l\'agenda pour cette activité', neuf: () => ({ type: 'prochaines', titre: 'Prochaines dates', motifs: [], recherche: '' }) },
   { type: 'video', titre: 'Vidéo YouTube', aide: 'Lien d\'une vidéo ou d\'une liste YouTube', neuf: () => ({ type: 'integration', url: '' }) },
   { type: 'integration', titre: 'Intégration', aide: 'HelloAsso, Google Maps, YouTube', neuf: () => ({ type: 'integration', url: '' }) },
+  { type: 'formulaire', titre: 'Formulaire', aide: 'Lettre du dimanche, contact, baptême, mariage…', neuf: () => ({ type: 'formulaire', formulaire: 'contact' }) },
+  { type: 'appel', titre: 'Carte avec bouton', aide: 'Don, adhésion (HelloAsso), formulaire Google…', neuf: () => ({ type: 'appel', titre: '', texte: '', bouton: '', lien: '' }) },
   { type: 'reutilisable', titre: 'Bloc réutilisable', aide: 'Un bloc partagé par plusieurs pages', neuf: () => ({ type: 'reutilisable', ref: '' }) },
   { type: 'separateur', titre: 'Séparateur', aide: 'Un trait entre deux parties', neuf: () => ({ type: 'separateur' }) },
 ]
-export const NOM_BLOC = { ...Object.fromEntries(BLOCS.map((b) => [b.type, b.titre])), html: 'Bloc figé (formulaire, code)', formulaire: 'Formulaire (à refaire)', agenda: 'Agenda complet', video: 'Vidéo YouTube' }
+export const NOM_BLOC = { ...Object.fromEntries(BLOCS.map((b) => [b.type, b.titre])), html: 'Bloc figé (formulaire, code)', agenda: 'Agenda complet', video: 'Vidéo YouTube' }
+
+// ─── Formulaires du site (voir rendu.mjs du site) ───
+export const FORMULAIRES_SITE = [
+  { cle: 'lettre', nom: 'Lettre du dimanche (inscription)', genre: 'brevo', titre: 'Recevoir la lettre du dimanche', intro: 'Chaque semaine, les annonces de la paroisse, les horaires et les rendez-vous à venir.' },
+  { cle: 'cea', nom: 'Catéchisme élémentaire pour adultes (inscription)', genre: 'brevo', titre: 'S\'inscrire au catéchisme élémentaire pour adultes', intro: 'Laissez votre adresse e-mail : vous recevrez les informations et les dates du CEA.' },
+  { cle: 'contact', nom: 'Écrire au secrétariat', genre: 'contact', titre: 'Écrire au secrétariat', intro: 'Le secrétariat vous répond par e-mail, en général sous quelques jours.' },
+  { cle: 'bapteme', nom: 'Demande de baptême (enfant)', genre: 'app' },
+  { cle: 'catechumene', nom: 'Baptême d\'un adulte', genre: 'app' },
+  { cle: 'mariage', nom: 'Demande de mariage', genre: 'app' },
+  { cle: 'premiere_communion', nom: 'Inscription à la première communion', genre: 'app' },
+  { cle: 'profession_foi', nom: 'Inscription à la profession de foi', genre: 'app' },
+  { cle: 'confirmation_jeune', nom: 'Inscription à la confirmation (jeunes)', genre: 'app' },
+  { cle: 'confirmand', nom: 'Confirmation d\'un adulte', genre: 'app' },
+  { cle: 'parrainage', nom: 'Certificat de parrain / marraine', genre: 'app' },
+]
+export const OBJETS_CONTACT = ['Faire célébrer une messe', 'Baptême, mariage, sacrements', 'Catéchisme', 'Rendez-vous avec un prêtre', 'Musique sacrée', 'Autre']
+/** Formulaires de l'appli (servis par l'appli elle-même) pour l'aperçu du site. */
+let formulairesApp = null
+export function chargerFormulairesApp() {
+  if (!formulairesApp) formulairesApp = Promise.all(FORMULAIRES_SITE.filter((f) => f.genre === 'app').map((f) =>
+    fetch(import.meta.env.BASE_URL + 'formulaires/' + f.cle + '.html').then((r) => (r.ok ? r.text() : '')).catch(() => '').then((t) => [f.cle, t])))
+    .then((l) => Object.fromEntries(l.filter(([, t]) => t)))
+  return formulairesApp
+}
 
 // ─── Modèles de page ───
 export const MODELES = [

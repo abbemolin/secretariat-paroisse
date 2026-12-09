@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { ChevronDown, ChevronRight, Copy, GripVertical, Lock, Plus, Trash2, ArrowUp, ArrowDown, Recycle, Upload, Loader2 } from 'lucide-react'
 import { useConfirmer, useNotif } from '../ui.jsx'
 import { useSite } from './contexte.jsx'
-import { BLOCS, NOM_BLOC, texteDeHtml, siteApi, slugifier, blobEnBase64 } from './donnees.js'
+import { BLOCS, NOM_BLOC, texteDeHtml, siteApi, slugifier, blobEnBase64, FORMULAIRES_SITE, OBJETS_CONTACT } from './donnees.js'
 import TexteRiche from './TexteRiche.jsx'
 import { Champ, ChampImage, ChampLien, Liste } from './Champs.jsx'
 
@@ -24,6 +24,8 @@ const resumeBloc = (b) => {
     case 'integration': return b.url || 'Aucun lien'
     case 'video': return b.src || ''
     case 'html': return texteDeHtml(b.html).slice(0, 90) || 'Code (formulaire, widget)'
+    case 'formulaire': return (FORMULAIRES_SITE.find((f) => f.cle === (b.formulaire || (b.champs ? 'contact' : '')))?.nom || 'Formulaire') + (b.replie ? ' · replié' : '')
+    case 'appel': return [b.titre, b.bouton].filter(Boolean).join(' — ') || b.lien || 'Carte'
     default: return ''
   }
 }
@@ -82,7 +84,7 @@ export default function EditeurBlocs({ blocs, onChange, lectureSeule, imbrique, 
     <div>
       <Insertion onAjouter={(b) => inserer(0, b)} imbrique={imbrique} lectureSeule={lectureSeule} toujours={!l.length} />
       {l.map((b, i) => {
-        const fige = b.type === 'html' || b.type === 'agenda' || b.type === 'formulaire'
+        const fige = b.type === 'html' || b.type === 'agenda'
         const estOuvert = ouvert === i
         return (
           <div key={i}>
@@ -213,8 +215,52 @@ function FormulaireBloc({ bloc: b, onChange, lectureSeule: ro }) {
         {texteDeHtml(b.html) && <p className="rounded bg-nuit-50 p-2 text-xs">{texteDeHtml(b.html).slice(0, 300)}…</p>}</div>
     case 'agenda':
       return <p className="text-sm text-nuit-600">L'agenda complet (semaine, mois, recherche), lu dans l'agenda Google de la paroisse.</p>
-    case 'formulaire':
-      return <p className="text-sm text-nuit-600">Formulaire de l'ancien site, à refaire : il affiche pour l'instant l'adresse du secrétariat.</p>
+    case 'formulaire': {
+      const cle = b.formulaire || (b.champs ? 'contact' : 'contact'), f = FORMULAIRES_SITE.find((x) => x.cle === cle) || FORMULAIRES_SITE[2]
+      return <div className="space-y-2">
+        <label className="block"><span className="etiquette">Formulaire</span>
+          <select className="champ" value={cle} disabled={ro} onChange={(e) => onChange({ type: 'formulaire', formulaire: e.target.value, replie: b.replie, ancre: b.ancre })}>
+            <optgroup label="Inscriptions par e-mail">{FORMULAIRES_SITE.filter((x) => x.genre === 'brevo').map((x) => <option key={x.cle} value={x.cle}>{x.nom}</option>)}</optgroup>
+            <optgroup label="Message">{FORMULAIRES_SITE.filter((x) => x.genre === 'contact').map((x) => <option key={x.cle} value={x.cle}>{x.nom}</option>)}</optgroup>
+            <optgroup label="Formulaires de l'appli (dossiers)">{FORMULAIRES_SITE.filter((x) => x.genre === 'app').map((x) => <option key={x.cle} value={x.cle}>{x.nom}</option>)}</optgroup>
+          </select>
+          <span className="mt-1 block text-xs text-nuit-600/70">{f.genre === 'brevo' ? 'L\'adresse e-mail est ajoutée à la liste Brevo correspondante.' : f.genre === 'contact' ? 'Le message arrive dans le Courrier de l\'appli, non lu, avec le libellé « Site web ». On répond directement à la personne.' : 'Le même formulaire que dans l\'appli : la demande crée un dossier. Ses questions se modifient dans l\'appli.'}</span></label>
+        {f.genre !== 'app' && <div className="grid gap-2 sm:grid-cols-2">
+          <Champ etiquette="Titre" valeur={b.titre} onChange={(titre) => set({ titre })} lectureSeule={ro} placeholder={f.titre} />
+          <Champ etiquette="Phrase d'introduction" valeur={b.intro} onChange={(intro) => set({ intro })} lectureSeule={ro} placeholder={f.intro} />
+        </div>}
+        {f.genre === 'contact' && <label className="block"><span className="etiquette">Objet choisi d'avance</span>
+          <select className="champ" value={b.objet || ''} disabled={ro} onChange={(e) => set({ objet: e.target.value })}>
+            <option value="">— aucun (la personne choisit) —</option>{OBJETS_CONTACT.map((o) => <option key={o}>{o}</option>)}
+          </select></label>}
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!b.replie} disabled={ro} onChange={(e) => set({ replie: e.target.checked })} />Replié : une carte « Remplir le formulaire » qu'on ouvre (pour les longs formulaires)</label>
+        {b.replie && <div className="grid gap-2 sm:grid-cols-2">
+          <Champ etiquette="Titre de la carte" valeur={b.titre_replie} onChange={(titre_replie) => set({ titre_replie })} lectureSeule={ro} placeholder={f.titre || f.nom} />
+          <Champ etiquette="Petite phrase" valeur={b.texte_replie} onChange={(texte_replie) => set({ texte_replie })} lectureSeule={ro} placeholder="Pour les jeunes en 3e" />
+        </div>}
+        <Champ etiquette="Ancre (facultatif)" valeur={b.ancre} onChange={(ancre) => set({ ancre: ancre.replace(/[^\w-]/g, '-') })} lectureSeule={ro} placeholder="inscription" aide={b.ancre ? `Lien direct : …/#${b.ancre} (le formulaire s'ouvre tout seul)` : 'Pour faire un lien direct vers ce formulaire.'} />
+      </div>
+    }
+    case 'appel': {
+      const u = b.lien || '', service = /helloasso/.test(u) ? 'HelloAsso' : /docs\.google\.com\/forms|forms\.gle/.test(u) ? 'Google Forms' : ''
+      return <div className="space-y-2">
+        <div className="grid gap-2 sm:grid-cols-2">
+          <Champ etiquette="Titre" valeur={b.titre} onChange={(titre) => set({ titre })} lectureSeule={ro} placeholder="Faire un don" />
+          <Champ etiquette="Texte du bouton" valeur={b.bouton} onChange={(bouton) => set({ bouton })} lectureSeule={ro} placeholder="Je fais un don" />
+        </div>
+        <Champ etiquette="Texte" multiligne valeur={b.texte} onChange={(texte) => set({ texte })} lectureSeule={ro} />
+        <div><span className="etiquette">Lien du bouton</span><ChampLien valeur={u} onChange={(lien) => set({ lien })} lectureSeule={ro} placeholder="https://www.helloasso.com/…, https://forms.gle/…" />
+          <span className="mt-0.5 block text-xs text-nuit-600/70">{service ? '✓ ' + service + ' : s\'ouvre dans un nouvel onglet.' : 'Un formulaire HelloAsso, Google Forms, ou n\'importe quelle page.'}</span></div>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <Champ etiquette="Petite note" valeur={b.note} onChange={(note) => set({ note })} lectureSeule={ro} placeholder={service === 'HelloAsso' ? 'Paiement sécurisé sur HelloAsso' : service ? 'Formulaire Google : s\'ouvre dans un nouvel onglet' : 'facultatif'} />
+          <label className="block"><span className="etiquette">Pictogramme</span>
+            <select className="champ" value={b.icone || ''} disabled={ro} onChange={(e) => set({ icone: e.target.value || undefined })}>
+              <option value="">Automatique</option><option value="coeur">Cœur</option><option value="paiement">Carte de paiement</option><option value="formulaire">Formulaire</option><option value="livre">Livre</option><option value="courrier">Lettre</option><option value="croix">Croix</option>
+            </select></label>
+        </div>
+        <Champ etiquette="Ancre (facultatif)" valeur={b.ancre} onChange={(ancre) => set({ ancre: ancre.replace(/[^\w-]/g, '-') })} lectureSeule={ro} placeholder="don" />
+      </div>
+    }
     default:
       return <p className="text-sm text-nuit-600">Bloc « {b.type} ».</p>
   }
