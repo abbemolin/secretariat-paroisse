@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { LogOut, Loader2, Smartphone, Bell, BellOff, Users, Settings, Moon, Type, BellRing } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { api, activerPush, desactiverPush, abonnementActuel, pushPossible, estDemo } from '../api.js'
+import { api, activerPush, desactiverPush, abonnementActuel, pushPossible, estDemo, mesures } from '../api.js'
 import { useApp } from '../App.jsx'
 import { Erreur, useNotif, ROLES, Interrupteur, Chargement } from '../ui.jsx'
 import { lireAffichage, ecrireAffichage, TAILLES, THEMES } from '../affichage.js'
@@ -30,6 +30,7 @@ export default function Compte() {
         <div className="space-y-5">
           <Notifications />
           <PrefsNotifications />
+          <Rapidite />
           <form className="carte space-y-3 p-5" onSubmit={changer}>
             <h2 className="text-xl font-semibold">Changer mon mot de passe</h2>
             <div><label className="etiquette">Mot de passe actuel</label><input className="champ" type="password" value={ancien} onChange={(e) => setAncien(e.target.value)} required autoComplete="current-password" /></div>
@@ -127,6 +128,29 @@ function PrefsNotifications() {
           <label className="flex items-center gap-3 text-sm"><Interrupteur actif={p.calme.actif} onChange={(v) => enregistrer({ ...p, calme: { ...p.calme, actif: v } })} /><span className="flex-1"><strong>Heures calmes</strong><br /><span className="text-xs text-nuit-600/70">Les notifications restent dans l'appli, mais rien ne sonne sur le téléphone.</span></span></label>
           {p.calme.actif && <div className="mt-2 flex items-center gap-2 text-sm">De <input type="time" className="champ w-28 py-1" value={p.calme.de} onChange={(e) => enregistrer({ ...p, calme: { ...p.calme, de: e.target.value } })} /> à <input type="time" className="champ w-28 py-1" value={p.calme.a} onChange={(e) => enregistrer({ ...p, calme: { ...p.calme, a: e.target.value } })} /></div>}
         </div>
+      </>}
+    </div>
+  )
+}
+
+/** Mesure de rapidité : les derniers appels au serveur (durée totale et durée de travail du serveur). */
+function Rapidite() {
+  const notifier = useNotif()
+  const [l, setL] = useState(() => mesures())
+  useEffect(() => { const t = setInterval(() => setL(mesures()), 2000); return () => clearInterval(t) }, [])
+  const med = (v) => { const x = v.filter((n) => n != null).sort((a, b) => a - b); return x.length ? x[Math.floor(x.length / 2)] : null }
+  const total = med(l.map((x) => x.total)), serveur = med(l.map((x) => x.serveur))
+  const texte = () => 'Rapidité (' + new Date().toLocaleString('fr-FR') + ', ' + navigator.userAgent + ')\n' + l.map((x) => `${new Date(x.le).toLocaleTimeString('fr-FR')}  ${x.action}  total ${x.total} ms  serveur ${x.serveur ?? '?'} ms${x.lect ? '  feuilles ' + Object.entries(x.lect).map(([k, v]) => k + ' ' + v).join(', ') : ''}`).join('\n')
+  return (
+    <div className="carte space-y-2 p-5">
+      <h2 className="text-xl font-semibold">Rapidité de l'appli</h2>
+      {!l.length ? <p className="text-sm text-nuit-600">Aucun appel mesuré depuis l'ouverture. Utilisez l'appli quelques minutes, puis revenez ici.</p> : <>
+        <p className="text-sm text-nuit-600">{l.length} appels mesurés · médiane <strong>{total} ms</strong> au total, dont <strong>{serveur ?? '?'} ms</strong> de travail du serveur. La différence est le temps de Google et du réseau.</p>
+        <div className="max-h-56 overflow-auto rounded-lg border border-nuit-100 text-xs">
+          <table className="w-full"><thead className="bg-nuit-50 text-left"><tr><th className="px-2 py-1">Appel</th><th className="px-2 py-1 text-right">Total</th><th className="px-2 py-1 text-right">Serveur</th></tr></thead>
+            <tbody>{l.slice().reverse().map((x, i) => <tr key={i} className="border-t border-nuit-50"><td className="px-2 py-1">{x.action}</td><td className="px-2 py-1 text-right">{x.total} ms</td><td className="px-2 py-1 text-right">{x.serveur ?? '?'} ms</td></tr>)}</tbody></table>
+        </div>
+        <button type="button" className="btn-clair" onClick={async () => { try { await navigator.clipboard.writeText(texte()); notifier('Mesures copiées : collez-les dans votre message') } catch { notifier('Copie impossible', 'erreur') } }}>Copier les mesures</button>
       </>}
     </div>
   )

@@ -206,11 +206,21 @@ if (typeof window !== 'undefined') {
   setInterval(() => { if (fileAttente().length) viderFile() }, 30000)
 }
 
+// ─── Mesure de rapidité : durée totale et durée côté serveur des derniers appels (Réglages → Rapidité) ───
+const MESURES = []
+export const mesures = () => MESURES.slice()
+function noterMesure(action, total, serveur, lect) {
+  MESURES.push({ action, total: Math.round(total), serveur: serveur ?? null, lect: lect || null, le: Date.now() })
+  if (MESURES.length > 200) MESURES.shift()
+}
+if (typeof window !== 'undefined') window.mesures = () => console.table(MESURES)
+
 async function appel(action, payload) {
   if (estDemo()) return (await import('./demo.js')).demoApi(action, payload)   // l'aperçu n'alourdit pas l'appli réelle
   const url = urlApi()
   if (!url) throw new ErreurApi('CONFIG', "L'adresse du serveur n'est pas configurée.")
   let rep
+  const t0 = performance.now()
   try {
     // text/plain évite la requête préalable CORS, que Apps Script ne gère pas.
     rep = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -220,6 +230,7 @@ async function appel(action, payload) {
   }
   let json
   try { json = await rep.json() } catch { throw new ErreurApi('REPONSE', 'Réponse inattendue du serveur.') }
+  noterMesure(action, performance.now() - t0, json.ms, json.lect)
   if (!json.ok) {
     if (json.code === 'SESSION') { ecrireToken(null); surSessionExpiree() }
     throw new ErreurApi(json.code, json.message)
