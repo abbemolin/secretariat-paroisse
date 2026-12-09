@@ -11,7 +11,7 @@
  * }
  * Les administrateurs ont toujours tout (et seuls eux gèrent les utilisateurs).
  */
-var PAGES_ACCES = ['courrier', 'agenda', 'extraits', 'registres', 'catechisme', 'catechumenat', 'cor_unum', 'retraites', 'documents', 'statistiques', 'annonces', 'liturgie', 'intentions', 'paroissiens', 'propositions', 'contacts'];
+var PAGES_ACCES = ['courrier', 'agenda', 'extraits', 'registres', 'catechisme', 'catechumenat', 'cor_unum', 'retraites', 'documents', 'statistiques', 'annonces', 'liturgie', 'intentions', 'paroissiens', 'propositions', 'contacts', 'site'];
 // Sortes rattachées aux droits des baptêmes (aussi déclarée dans Dossiers.gs : Acces.gs fonctionne même si l'un des deux n'est pas à jour)
 var SORTES_COMME_BAPTEME = ['bapteme_ailleurs', 'parrainage', 'recommandation'];
 var SORTES_ACCES = ['bapteme', 'premiere_communion', 'profession_foi', 'confirmation_jeune', 'mariage', 'obseques', 'catechumene', 'confirmand'];
@@ -34,6 +34,7 @@ function accesDuRole_(role) {
   x.paroissiens = role === 'cure' || role === 'vicaire' || role === 'secretaire' ? 'm' : '';   // App des paroissiens : demandes d'accès et comptes
   x.intentions = role === 'cure' || role === 'vicaire' ? 'm' : '';
   x.contacts = 'm';   // contacts : toute l'équipe
+  x.site = role === 'cure' || role === 'vicaire' || role === 'secretaire' ? 'm' : '';   // tuile « Site » : curé, vicaire, secrétaire (et administrateurs)
   x.propositions = role === 'cure' || role === 'vicaire' ? 'm' : '';   // propositions spirituelles : curé et prêtres   // tuile « Intentions de messe » : prêtres (et administrateurs)   // tuile « Liturgie » : prêtres et diacres
   if (role === 'secretaire') { x.reglages = tous.filter(function (o) { return o !== 'Sauvegardes' && o !== 'Newsletter' && o !== 'Liturgie'; }); x.signer = true; }
   return x;
@@ -59,6 +60,7 @@ function accesDe_(u) {
   if (a.paroissiens === undefined) r.paroissiens = base.paroissiens;
   if (a.propositions === undefined) r.propositions = base.propositions;
   if (a.contacts === undefined) r.contacts = base.contacts;
+  if (a.site === undefined) r.site = base.site;
   return r;
 }
 /** Nettoie les accès envoyés par l'administrateur. */
@@ -82,6 +84,7 @@ function droitsDe_(role, a) {
   if (a.paroissiens) d.push('paroissiens');
   if (a.propositions) d.push('propositions');
   if (a.contacts) d.push('contacts');
+  if (a.site) d.push('site');
   if (role === 'admin') d.push('utilisateurs');
   if (a.reglages.length) d.push('reglages');
   return d;

@@ -6,12 +6,12 @@
  */
 var FICHIERS_ATTENDUS = {
     'AFaire.gs': ['aFaireApp_', 'aFaireEspace_', 56],
-    'Acces.gs': ['accesComplet_', 'verifierFilAttribue_', 195],
+    'Acces.gs': ['accesComplet_', 'verifierFilAttribue_', 198],
     'AccordBapteme.gs': ['sensAccord_', 'inf0Jeton_', 193],
     'Agenda.gs': ['calendrier_', 'chercherRendezVous_', 126],
     'Catechisme.gs': ['feuilleCate_', 'mailPaiementCate_', 474],
     'Catechumenes.gs': ['prenomNom_', 'exportCatechumenes_', 130],
-    'Code.gs': ['doGet', 'marquerNotificationsLues_', 859],
+    'Code.gs': ['doGet', 'marquerNotificationsLues_', 875],
     'Comptes.gs': ['feuilleComptes_', 'entretienComptes_', 790],
     'Confirmands.gs': ['confessionDe_', 'changerTypeConf_', 244],
     'Contacts.gs': ['sansAccentsC_', 'contactsRoute_', 984],
@@ -45,6 +45,7 @@ var FICHIERS_ATTENDUS = {
     'Retraites.gs': ['feuilleRet_', 'mailConfirmationRetraite_', 400],
     'Rgpd.gs': ['rgpdListe_', 'rgpdRoute_', 160],
     'Sacrements.gs': ['demanderSacrementApp_', 'ecrireCausesDons_', 137],
+    'Site.gs': ['siteChemin_', 'siteTester_', 220],
     'Statistiques.gs': ['statSacrements_', 'statistiquesRoute_', 77],
     'Stockage.gs': ['proprietesReelles_', 'ecrireStock_', 74],
     'Tri.gs': ['triReglages_', 'triDuFil_', 274]

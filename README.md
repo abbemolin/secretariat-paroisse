@@ -55,6 +55,13 @@ Les utilisateurs (curé, vicaire, secrétaire) ont leur **propre compte dans l'a
   traduction de l'hymne en vers à droite de chaque strophe ; les traductions suivent la taille des textes. PDF de
   8 pages A4 au plus (marges de 8 mm, puis espacements, portées et textes réduits peu à peu si besoin). Antienne sans partition dans
   l'office : retrouvée dans GregoBase par son texte. Même aperçu, PDF, Drive et envoi.
+- **Site** (tuile, curé, vicaire, secrétaire) : éditeur du site croix-glorieuse.org (dépôt `abbemolin/site-croix-glorieuse`).
+  Pages en blocs (texte riche, photo, galerie, cartes, colonnes, boutons, encadré, questions/réponses, fichier, contact et lieu,
+  prochaines dates de l'agenda, intégration YouTube/HelloAsso/Google Maps, blocs réutilisables), aperçu fidèle à droite (téléphone / ordinateur),
+  brouillons partagés sur le serveur (Drive « Site – brouillons ») avec verrou, annuler/rétablir, menu par glisser-déposer,
+  accueil (grande photo, actions, blocs en plus, bandeau d'avis, fenêtre d'accueil), actualités (programmées, épinglées, reliées à l'agenda),
+  photothèque (WebP, recadrage, point d'intérêt, Google Drive, texte alternatif), corbeille 30 jours, publication des éléments cochés en un envoi
+  (contrôle des liens et des textes alternatifs), journal. Clé GitHub : Site → Réglages (sinon celle de Réglages → Liturgie).
 - **Notifications** : dans l'appli (cloche) et **sur le téléphone** (à activer dans Mon compte).
 - **Réglages** : paroisse, signatures, réponses types, journal de toutes les actions.
 - Rôles : **Administrateur** (tout), **Curé / prêtre** (courrier, agenda, dossiers, documents), **Secrétaire** (idem + réglages).

@@ -71,3 +71,22 @@ html.sombre .apercu-clair, html.sombre .apercu-clair * { background-color: #fff 
 .livret-partition svg [fill="#000"], .livret-partition svg text { fill: currentColor; }
 .livret-partition svg text.dropCap { fill: #b3122b; }
 html.sombre .livret-partition svg text.dropCap { fill: #ff8a96; }
+
+/* ─── Tuile « Site » : texte riche (rendu proche du site) ─── */
+.texte-site { font-size: 0.95rem; line-height: 1.6; color: #241c1e; }
+.texte-site:empty::before { content: attr(data-placeholder); color: #9b8f8c; }
+.texte-site p { margin: 0 0 0.6em; }
+.texte-site h2 { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.6rem; font-weight: 600; color: #551a25; margin: 0.8em 0 0.3em; line-height: 1.15; }
+.texte-site h3 { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.3rem; font-weight: 600; color: #551a25; margin: 0.7em 0 0.3em; }
+.texte-site h4 { font-weight: 700; margin: 0.6em 0 0.2em; }
+.texte-site ul { list-style: disc; padding-left: 1.4em; margin: 0 0 0.6em; }
+.texte-site ol { list-style: decimal; padding-left: 1.4em; margin: 0 0 0.6em; }
+.texte-site blockquote { border-left: 3px solid #f0d29e; padding-left: 0.9em; color: #4d4446; font-style: italic; margin: 0.6em 0; }
+.texte-site a { color: #551a25; text-decoration: underline; }
+.texte-site table { border-collapse: collapse; width: 100%; margin: 0.6em 0; }
+.texte-site th, .texte-site td { border: 1px solid #ebe1d5; padding: 0.3em 0.5em; text-align: left; }
+.texte-site th { background: #f6ece6; color: #551a25; }
+.texte-site .a-centre { text-align: center; }
+.texte-site .c-bordeaux { color: #551a25; }
+.texte-site .c-or { color: #7a4f12; }
+.texte-site .c-gris { color: #5b5254; }
