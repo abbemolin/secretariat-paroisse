@@ -23,7 +23,7 @@ const resumeBloc = (b) => {
     case 'prochaines': return (b.titre || 'Prochaines dates') + ' — ' + ((b.motifs || []).join(', ') || 'aucun mot')
     case 'integration': return b.url || 'Aucun lien'
     case 'video': return b.src || ''
-    case 'html': return texteDeHtml(b.html).slice(0, 90) || 'Code (formulaire, widget)'
+    case 'html': return texteDeHtml(b.html).slice(0, 90) || (b.html ? 'Code HTML' : 'Vide')
     case 'formulaire': return (FORMULAIRES_SITE.find((f) => f.cle === (b.formulaire || (b.champs ? 'contact' : '')))?.nom || 'Formulaire') + (b.replie ? ' · replié' : '')
     case 'appel': return [b.titre, b.bouton].filter(Boolean).join(' — ') || b.lien || 'Carte'
     case 'entete': return b.titre || 'Titre de la page'
@@ -89,7 +89,7 @@ export default function EditeurBlocs({ blocs, onChange, lectureSeule, imbrique, 
     <div>
       <Insertion onAjouter={(b) => inserer(0, b)} imbrique={imbrique} lectureSeule={lectureSeule} toujours={!l.length} />
       {l.map((b, i) => {
-        const fige = b.type === 'html' || b.type === 'agenda'
+        const fige = b.type === 'agenda'
         const estOuvert = ouvert === i
         return (
           <div key={i}>
@@ -271,8 +271,13 @@ function FormulaireBloc({ bloc: b, onChange, lectureSeule: ro }) {
     case 'separateur':
       return <p className="text-sm text-nuit-600/70">Un trait fin entre deux parties de la page.</p>
     case 'html':
-      return <div className="space-y-2 text-sm text-nuit-600"><p><Lock className="mr-1 inline h-4 w-4" />Bloc figé repris de l'ancien site (formulaire, widget ou code). Il se déplace ou se supprime, mais ne se modifie pas ici.</p>
-        {texteDeHtml(b.html) && <p className="rounded bg-nuit-50 p-2 text-xs">{texteDeHtml(b.html).slice(0, 300)}…</p>}</div>
+      return <div className="space-y-2">
+        <label className="block"><span className="etiquette">HTML</span>
+          <textarea className="champ min-h-[180px] font-mono text-xs" spellCheck={false} value={b.html || ''} readOnly={ro} placeholder={'<div class="mon-bloc">…</div>'} onChange={(e) => onChange({ ...b, html: e.target.value })} /></label>
+        <label className="block"><span className="etiquette">CSS (facultatif)</span>
+          <textarea className="champ min-h-[110px] font-mono text-xs" spellCheck={false} value={b.css || ''} readOnly={ro} placeholder={'.mon-bloc { … }'} onChange={(e) => onChange({ ...b, css: e.target.value })} /></label>
+        <p className="text-xs text-nuit-600/70">Le code est collé tel quel dans la page. Le CSS s'applique à toute la page : préfixez vos règles par une classe propre au bloc (ex. <code>.mon-bloc</code>). Les scripts ne s'exécutent pas dans l'aperçu, seulement sur le site publié.</p>
+      </div>
     case 'agenda':
       return <p className="text-sm text-nuit-600">L'agenda complet (semaine, mois, recherche), lu dans l'agenda Google de la paroisse.</p>
     case 'formulaire': {

@@ -57,6 +57,7 @@ export const BLOCS = [
   { type: 'prochaines', titre: 'Prochaines dates', aide: 'Les dates de l\'agenda pour cette activité', neuf: () => ({ type: 'prochaines', titre: 'Prochaines dates', motifs: [], recherche: '' }) },
   { type: 'video', titre: 'Vidéo YouTube', aide: 'Lien d\'une vidéo ou d\'une liste YouTube', neuf: () => ({ type: 'integration', url: '' }) },
   { type: 'integration', titre: 'Intégration', aide: 'HelloAsso, Google Maps, YouTube', neuf: () => ({ type: 'integration', url: '' }) },
+  { type: 'html', titre: 'HTML / CSS', aide: 'Coller du code HTML et son CSS', neuf: () => ({ type: 'html', html: '', css: '' }) },
   { type: 'entete', titre: 'Grand haut de page', aide: 'Titre, verset, phrase, boutons et image (à mettre en premier)', neuf: () => ({ type: 'entete', surtitre: '', titre: '', citation: '', reference: '', texte: '', boutons: [], image: '' }) },
   { type: 'chiffre', titre: 'Chiffre mis en valeur', aide: 'Un grand chiffre sur fond bordeaux', neuf: () => ({ type: 'chiffre', valeur: '', texte: '' }) },
   { type: 'chiffres', titre: 'Chiffres clés', aide: '2 à 4 chiffres côte à côte', neuf: () => ({ type: 'chiffres', items: [{ valeur: '', texte: '' }, { valeur: '', texte: '' }, { valeur: '', texte: '' }] }) },
@@ -69,7 +70,7 @@ export const BLOCS = [
   { type: 'reutilisable', titre: 'Bloc réutilisable', aide: 'Un bloc partagé par plusieurs pages', neuf: () => ({ type: 'reutilisable', ref: '' }) },
   { type: 'separateur', titre: 'Séparateur', aide: 'Un trait entre deux parties', neuf: () => ({ type: 'separateur' }) },
 ]
-export const NOM_BLOC = { ...Object.fromEntries(BLOCS.map((b) => [b.type, b.titre])), html: 'Bloc figé (formulaire, code)', agenda: 'Agenda complet', video: 'Vidéo YouTube' }
+export const NOM_BLOC = { ...Object.fromEntries(BLOCS.map((b) => [b.type, b.titre])), agenda: 'Agenda complet', video: 'Vidéo YouTube' }
 
 // ─── Formulaires du site (voir rendu.mjs du site) ───
 export const FORMULAIRES_SITE = [
