@@ -13,7 +13,11 @@
  *     la vérification des liens externes.
  *
  * « chemin » = chemin du fichier sous contenu/ sans « .json » : site, accueil, phototheque, images,
- * pages/<adresse>, articles/<adresse>, blocs/<id>, corbeille/<id>.
+ * sons, pages/<adresse>, articles/<adresse>, blocs/<id>, corbeille/<id>.
+ *
+ * SONS (podcasts, contes) : le catalogue (séries et épisodes) est l'élément « sons » (contenu/sons.json, brouillon et
+ * publication comme le reste) ; les fichiers MP3 vont dans un dépôt à part, SONS_DEPOT, publié par GitHub Pages
+ * (adresse SONS_URL, modifiable dans Site → Réglages), pour ne pas alourdir le dépôt du site.
  */
 var SITE_DEPOT = 'abbemolin/site-croix-glorieuse';
 var SITE_BRANCHE = 'main';
@@ -22,7 +26,7 @@ var SITE_VERROU_MIN = 20;   // un verrou sans activité depuis 20 minutes est li
 
 function siteChemin_(c) {
   c = String(c || '').trim();
-  if (!/^(site|accueil|phototheque|images|(pages|articles|blocs|corbeille)\/[a-z0-9][a-z0-9-]{0,80})$/.test(c)) throw erreur_('VALIDATION', 'Élément du site inconnu : ' + c);
+  if (!/^(site|accueil|phototheque|images|sons|(pages|articles|blocs|corbeille)\/[a-z0-9][a-z0-9-]{0,80})$/.test(c)) throw erreur_('VALIDATION', 'Élément du site inconnu : ' + c);
   return c;
 }
 function siteIndex_() { var x = json2_(props_().getProperty('SITE_INDEX'), null) || {}; x.brouillons = x.brouillons || {}; x.verrous = x.verrous || {}; return x; }
@@ -113,7 +117,8 @@ function siteGithub_(methode, chemin, corps) {
   if (corps !== undefined) { o.contentType = 'application/json'; o.payload = JSON.stringify(corps); }
   var rep = UrlFetchApp.fetch('https://api.github.com' + chemin, o), code = rep.getResponseCode(), txt = rep.getContentText();
   if (code === 401) throw erreur_('GITHUB', 'Clé GitHub refusée (expirée ou fausse) : Site → Réglages.');
-  if (code === 403 || (code === 404 && methode !== 'get')) throw erreur_('GITHUB', 'La clé GitHub n\'a pas accès au dépôt ' + SITE_DEPOT + ' (droit « Contents » en écriture).');
+  var depot = (String(chemin).match(/^\/repos\/([^\/]+\/[^\/?]+)/) || [])[1] || SITE_DEPOT;
+  if (code === 403 || (code === 404 && methode !== 'get')) throw erreur_('GITHUB', 'La clé GitHub n\'a pas accès au dépôt ' + depot + ' (droit « Contents » en écriture).');
   if (code === 404) return null;
   if (code >= 300) throw erreur_('GITHUB', 'GitHub : erreur ' + code + ' ' + txt.slice(0, 200));
   return txt ? JSON.parse(txt) : {};
@@ -174,6 +179,62 @@ function siteSuivi_(p) {
   return run ? { etat: run.status, resultat: run.conclusion, le: run.updated_at } : { etat: 'attente' };
 }
 
+// ─── Sons : fichiers MP3 dans le dépôt SONS_DEPOT (GitHub Pages) ───
+var SONS_DEPOT = 'abbemolin/sons-croix-glorieuse';
+var SONS_MAX = 15 * 1024 * 1024;
+function sonsUrl_() { return String(PropertiesService.getScriptProperties().getProperty('SONS_URL') || 'https://abbemolin.github.io/sons-croix-glorieuse').replace(/\/+$/, ''); }
+function sonsSlug_(t, max) { return String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe').replace(/æ/g, 'ae').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, max || 70); }
+function sonsChemin_(c) {
+  c = String(c || '');
+  if (!/^[a-z0-9][a-z0-9-]{0,70}\/[a-z0-9][a-z0-9.-]{0,100}\.(mp3|m4a)$/.test(c)) throw erreur_('VALIDATION', 'Fichier son inconnu : ' + c);
+  return c;
+}
+/** Envoie un son (base64) dans le dépôt des sons : <série>/<nom>.mp3. Renvoie son adresse publique. */
+function siteSonEnvoyer_(p, s) {
+  var serie = sonsSlug_(p.serie, 60) || 'divers', ext = /\.m4a$/i.test(p.nom || '') ? '.m4a' : '.mp3';
+  var nom = sonsSlug_(String(p.nom || '').replace(/\.[a-z0-9]+$/i, ''), 80) || 'son';
+  if (!p.base64) throw erreur_('VALIDATION', 'Fichier vide.');
+  if (String(p.base64).length > Math.ceil(SONS_MAX / 3) * 4 + 8) throw erreur_('TROP_GROS', 'Fichier trop lourd (15 Mo au plus) : allégez-le d\'abord.');
+  var chemin = serie + '/' + nom + ext;
+  if (siteGithub_('get', '/repos/' + SONS_DEPOT + '/contents/' + chemin + '?ref=main')) chemin = serie + '/' + nom + '-' + uid_().slice(0, 5) + ext;
+  siteGithub_('put', '/repos/' + SONS_DEPOT + '/contents/' + chemin, { message: 'Son : ' + chemin + ' (envoyé par ' + s.nom + ')', content: p.base64, branch: 'main' });
+  journaliser_(s, 'Site : son envoyé', chemin);
+  return { src: sonsUrl_() + '/' + chemin, brut: 'https://raw.githubusercontent.com/' + SONS_DEPOT + '/main/' + chemin, chemin: chemin, taille: Math.floor(String(p.base64).length * 3 / 4) };
+}
+/** Fichiers du dépôt des sons, avec l'adresse publique de chacun. */
+function siteSonsFichiers_() {
+  var t = siteGithub_('get', '/repos/' + SONS_DEPOT + '/git/trees/main?recursive=1');
+  if (!t) return { fichiers: [], url: sonsUrl_() };
+  var base = sonsUrl_();
+  return { url: base, tronque: !!t.truncated, fichiers: (t.tree || []).filter(function (x) { return x.type === 'blob' && /\.(mp3|m4a)$/i.test(x.path); })
+    .map(function (x) { return { chemin: x.path, taille: x.size, src: base + '/' + x.path }; }) };
+}
+/** Adresses de sons utilisées par le catalogue publié et par son brouillon (pour ne jamais supprimer un son utilisé). */
+function sonsUtilises_() {
+  var l = [], ajouter = function (c) { ((c && c.series) || []).forEach(function (x) { (x.episodes || []).forEach(function (e) { if (e.src) l.push(String(e.src)); }); }); };
+  try {
+    var pub = siteGithub_('get', '/repos/' + SITE_DEPOT + '/contents/contenu/sons.json?ref=' + SITE_BRANCHE);
+    if (pub && pub.content) ajouter(JSON.parse(Utilities.newBlob(Utilities.base64Decode(String(pub.content).replace(/\s/g, ''))).getDataAsString()));
+  } catch (e) { /* pas encore publié */ }
+  var b = siteIndex_().brouillons.sons;
+  if (b && b.fichier) try { ajouter(JSON.parse(DriveApp.getFileById(b.fichier).getBlob().getDataAsString())); } catch (e) { /* brouillon illisible */ }
+  return l;
+}
+function siteSonSupprimer_(p, s) {
+  var chemin = sonsChemin_(p.chemin);
+  var utilise = sonsUtilises_().some(function (u) { return u.slice(-(chemin.length + 1)) === '/' + chemin; });
+  if (utilise) throw erreur_('VALIDATION', 'Ce son est encore utilisé par un épisode (publié ou en brouillon) : retirez d\'abord l\'épisode.');
+  var f = siteGithub_('get', '/repos/' + SONS_DEPOT + '/contents/' + chemin + '?ref=main');
+  if (!f) return { supprime: chemin };
+  // suppression par un envoi (commit) sans le fichier : même méthode que la publication du site
+  var R = '/repos/' + SONS_DEPOT, ref = siteGithub_('get', R + '/git/ref/heads/main'), dernier = siteGithub_('get', R + '/git/commits/' + ref.object.sha);
+  var arbre = siteGithub_('post', R + '/git/trees', { base_tree: dernier.tree.sha, tree: [{ path: chemin, mode: '100644', type: 'blob', sha: null }] });
+  var commit = siteGithub_('post', R + '/git/commits', { message: 'Son supprimé : ' + chemin + ' (par ' + s.nom + ')', tree: arbre.sha, parents: [ref.object.sha] });
+  siteGithub_('patch', R + '/git/refs/heads/main', { sha: commit.sha });
+  journaliser_(s, 'Site : son supprimé', chemin);
+  return { supprime: chemin };
+}
+
 // ─── Drive de la paroisse : photos ───
 function siteDrive_(p) {
   var q = 'trashed = false and (mimeType contains "image/")';
@@ -203,18 +264,37 @@ function siteLiens_(p) {
 }
 
 // ─── Réglages ───
-function siteReglages_() { return { cle_ok: !!siteCle_(), cle_propre: !!PropertiesService.getScriptProperties().getProperty('SITE_GITHUB_CLE'), depot: SITE_DEPOT, url: SITE_URL }; }
+function siteReglages_() { return { cle_ok: !!siteCle_(), cle_propre: !!PropertiesService.getScriptProperties().getProperty('SITE_GITHUB_CLE'), depot: SITE_DEPOT, url: SITE_URL, sons_depot: SONS_DEPOT, sons_url: sonsUrl_() }; }
 function siteReglagesEcrire_(p, s) {
   var P = PropertiesService.getScriptProperties();
   if (p.cle) P.setProperty('SITE_GITHUB_CLE', String(p.cle).trim());
   if (p.cle_effacer) P.deleteProperty('SITE_GITHUB_CLE');
-  journaliser_(s, 'Site : réglages', p.cle ? 'clé GitHub enregistrée' : p.cle_effacer ? 'clé GitHub retirée' : '');
+  if (p.sons_url !== undefined) {
+    var u = String(p.sons_url || '').trim().replace(/\/+$/, '');
+    if (u && !/^https:\/\/[a-z0-9.-]+(\/[a-z0-9._-]+)*$/i.test(u)) throw erreur_('VALIDATION', 'Adresse des sons invalide (https://…).');
+    if (u) P.setProperty('SONS_URL', u); else P.deleteProperty('SONS_URL');
+  }
+  journaliser_(s, 'Site : réglages', p.cle ? 'clé GitHub enregistrée' : p.cle_effacer ? 'clé GitHub retirée' : p.sons_url !== undefined ? 'adresse des sons' : '');
   return siteReglages_();
 }
 function siteTester_() {
+  var m = [];
   try {
     var d = siteGithub_('get', '/repos/' + SITE_DEPOT);
-    if (!d) return { message: '✗ Dépôt ' + SITE_DEPOT + ' introuvable avec cette clé.' };
-    return { message: d.permissions && d.permissions.push ? '✓ Dépôt ' + SITE_DEPOT + ' : lecture et écriture.' : '✗ La clé peut lire le dépôt mais pas y écrire (droit « Contents » en écriture).' };
+    m.push(!d ? '✗ Dépôt ' + SITE_DEPOT + ' introuvable avec cette clé.' : d.permissions && d.permissions.push ? '✓ Dépôt ' + SITE_DEPOT + ' : lecture et écriture.' : '✗ La clé peut lire le dépôt mais pas y écrire (droit « Contents » en écriture).');
   } catch (e) { return { message: '✗ ' + e.message }; }
+  // Dépôt des sons : créé par la paroisse (public, GitHub Pages sur « main ») ; .nojekyll posé ici s'il manque
+  try {
+    var x = siteGithub_('get', '/repos/' + SONS_DEPOT);
+    if (!x) m.push('✗ Sons : dépôt ' + SONS_DEPOT + ' introuvable (créez-le, public, et ajoutez-le à la clé GitHub).');
+    else if (!(x.permissions && x.permissions.push)) m.push('✗ Sons : la clé ne peut pas écrire dans ' + SONS_DEPOT + '.');
+    else {
+      if (!siteGithub_('get', '/repos/' + SONS_DEPOT + '/contents/.nojekyll?ref=main'))
+        siteGithub_('put', '/repos/' + SONS_DEPOT + '/contents/.nojekyll', { message: 'Sons : publication directe des fichiers', content: '', branch: 'main' });
+      var enLigne = false;
+      try { enLigne = UrlFetchApp.fetch(sonsUrl_() + '/.nojekyll', { muteHttpExceptions: true, followRedirects: true }).getResponseCode() === 200; } catch (e) { /* injoignable */ }
+      m.push(enLigne ? '✓ Sons : ' + SONS_DEPOT + ', en ligne sur ' + sonsUrl_() + '.' : '✗ Sons : ' + sonsUrl_() + ' ne répond pas. Activez GitHub Pages sur ' + SONS_DEPOT + ' (Settings → Pages → Deploy from a branch → main), puis réessayez dans une minute.');
+    }
+  } catch (e) { m.push('✗ Sons : ' + e.message); }
+  return { message: m.join('\n') };
 }

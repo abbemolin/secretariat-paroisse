@@ -1,7 +1,7 @@
 // Tuile « Site » : éditeur du site croix-glorieuse.org.
 import { useEffect, useState } from 'react'
 import { Link, Navigate, Route, Routes, useNavigate, useParams } from 'react-router-dom'
-import { FilePlus2, Search, Send, Loader2, CheckCircle2, AlertTriangle, EyeOff, Clock, Trash2, RotateCcw, Newspaper, Plus, Recycle, KeyRound, ExternalLink, Pin } from 'lucide-react'
+import { FilePlus2, Search, Send, Loader2, CheckCircle2, AlertTriangle, EyeOff, Clock, Trash2, RotateCcw, Newspaper, Plus, Recycle, KeyRound, ExternalLink, Pin, Headphones } from 'lucide-react'
 import { Chargement, EnTete, Erreur, Modale, Vide, dateRelative, useNotif } from '../ui.jsx'
 import { FournisseurSite, useSite } from './contexte.jsx'
 import { MODELES, RUBRIQUES_ARTICLES, SITE_URL, slugifier, normaliser, siteApi, LIBELLES_SPECIAUX } from './donnees.js'
@@ -10,6 +10,7 @@ import { Phototheque, urlImage } from './Champs.jsx'
 import SiteMenu from './SiteMenu.jsx'
 import SiteAccueil from './SiteAccueil.jsx'
 import SitePublier from './SitePublier.jsx'
+import SiteSons from './SiteSons.jsx'
 
 export default function SiteTuile() {
   return <FournisseurSite><Contenu /></FournisseurSite>
@@ -30,6 +31,7 @@ function Contenu() {
       <Route path="menu" element={<SiteMenu />} />
       <Route path="accueil" element={<SiteAccueil />} />
       <Route path="photos" element={<PagePhotos />} />
+      <Route path="sons" element={<SiteSons />} />
       <Route path="publier" element={<SitePublier />} />
       <Route path="reglages" element={<Reglages />} />
       <Route path="*" element={<Navigate to="/site" replace />} />
@@ -208,6 +210,7 @@ function Reglages() {
   const [r, setR] = useState(null)
   const [cle, setCle] = useState('')
   const [test, setTest] = useState('')
+  const [sonsUrl, setSonsUrl] = useState(null)
   useEffect(() => { siteApi('reglages').then(setR).catch((e) => notifier(e.message, 'erreur')) }, [])   // eslint-disable-line react-hooks/exhaustive-deps
   if (!r) return <Chargement />
   const enregistrerCle = async (effacer) => { try { setR(await siteApi('reglagesEcrire', effacer ? { cle_effacer: true } : { cle })); setCle(''); notifier('Enregistré') } catch (e) { notifier(e.message, 'erreur') } }
@@ -222,7 +225,14 @@ function Reglages() {
         {r.cle_propre && <button className="btn-clair" onClick={() => enregistrerCle(true)}>Retirer la clé</button>}
         <button className="btn-clair" onClick={async () => { setTest('…'); try { setTest((await siteApi('tester')).message) } catch (e) { setTest('✗ ' + e.message) } }}>Tester</button>
       </div>
-      {test && <p className="text-sm">{test}</p>}
+      {test && <p className="whitespace-pre-line text-sm">{test}</p>}
+    </div>
+    <div className="carte mt-4 space-y-3 p-4">
+      <h2 className="flex items-center gap-2 text-lg font-semibold"><Headphones className="h-5 w-5 text-or-700" />Sons (podcasts, contes)</h2>
+      <p className="text-sm text-nuit-600">Les fichiers MP3 vont dans le dépôt <strong>{r.sons_depot}</strong>, à part, pour ne pas alourdir le site. Une fois : créez ce dépôt sur GitHub (public, avec un README), activez GitHub Pages (Settings → Pages → Deploy from a branch → main), ajoutez-le à la clé GitHub (droit « Contents » en écriture), puis « Tester » ci-dessus.</p>
+      <label className="block"><span className="etiquette">Adresse des sons</span><input className="champ" value={sonsUrl ?? r.sons_url} onChange={(e) => setSonsUrl(e.target.value)} placeholder="https://abbemolin.github.io/sons-croix-glorieuse" />
+        <span className="mt-0.5 block text-xs text-nuit-600/70">À changer seulement si vous donnez au dépôt des sons un domaine propre (ex. https://sons.croix-glorieuse.org). Les épisodes déjà envoyés gardent leur adresse.</span></label>
+      {sonsUrl !== null && sonsUrl !== r.sons_url && <button className="btn-principal" onClick={async () => { try { setR(await siteApi('reglagesEcrire', { sons_url: sonsUrl })); setSonsUrl(null); notifier('Enregistré') } catch (e) { notifier(e.message, 'erreur') } }}>Enregistrer l'adresse</button>}
     </div>
   </div>
 }

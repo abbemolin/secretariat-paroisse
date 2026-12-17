@@ -35,7 +35,7 @@ export function slugifier(t) {
 }
 /** Texte sans accents ni ponctuation, pour chercher. */
 export const normaliser = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe').replace(/[^a-z0-9]+/g, ' ').trim()
-export const LIBELLES_SPECIAUX = { site: 'Menu et réglages du site', accueil: 'Accueil', phototheque: 'Photothèque (textes et points d\'intérêt)', images: 'Dimensions des photos' }
+export const LIBELLES_SPECIAUX = { site: 'Menu et réglages du site', accueil: 'Accueil', sons: 'Sons (podcasts, contes)', phototheque: 'Photothèque (textes et points d\'intérêt)', images: 'Dimensions des photos' }
 export const RUBRIQUES_ARTICLES = ['Enseignements', 'Vie de la paroisse', 'Saints et dévotions']
 
 // Adresses fixes du site (créées par le gabarit, pas par une page)
@@ -52,6 +52,7 @@ export const BLOCS = [
   { type: 'boutons', titre: 'Boutons', aide: 'Un ou plusieurs boutons vers une page', neuf: () => ({ type: 'boutons', boutons: [{ texte: '', lien: '' }] }) },
   { type: 'encadre', titre: 'Encadré', aide: 'Texte mis en valeur sur un fond coloré', neuf: () => ({ type: 'encadre', couleur: 'doux', html: '<p></p>' }) },
   { type: 'faq', titre: 'Questions / réponses', aide: 'Questions qu\'on déplie', neuf: () => ({ type: 'faq', titre: 'Questions fréquentes', questions: [{ q: '', r: '<p></p>' }] }) },
+  { type: 'audio', titre: 'Audio (podcast, conte)', aide: 'Une série d\'épisodes ou un seul épisode à écouter', neuf: () => ({ type: 'audio', serie: '', episode: '', nombre: 10 }) },
   { type: 'fichier', titre: 'Fichier à télécharger', aide: 'PDF, livret, bulletin d\'inscription', neuf: () => ({ type: 'fichier', src: '', titre: '', taille: '' }) },
   { type: 'contact', titre: 'Contact et lieu', aide: 'Personne à contacter, plan d\'accès', neuf: () => ({ type: 'contact', titre: 'Contact', personnes: [{ nom: '', role: '', email: '', telephone: '' }], lieu: { nom: '', adresse: '' } }) },
   { type: 'prochaines', titre: 'Prochaines dates', aide: 'Les dates de l\'agenda pour cette activité', neuf: () => ({ type: 'prochaines', titre: 'Prochaines dates', motifs: [], recherche: '' }) },
