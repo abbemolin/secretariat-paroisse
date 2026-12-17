@@ -192,7 +192,7 @@ function pub(u) {
 }
 const alertesDemo = (d) => { const i = d.infos, a = []; if (!['confirmand', 'confirmation_jeune', 'catechumene'].includes(d.type)) return a; if (i.bapteme_inconnu === 'oui' && !i.bapteme_date && !i.bapteme_paroisse) a.push('bapteme_a_trouver'); if (i.autre_confession === 'oui') a.push('autre_confession'); if (d.type === 'catechumene' && i.en_attente === 'oui' && !i.annee_sacrements) a.push('en_attente'); if (d.type === 'confirmand' && i.naissance_date && (Date.now() - new Date(i.naissance_date)) / 3.156e10 < 18) a.push('mineur'); return a }
 const resume = (d) => ({ ...d, alertes: alertesDemo(d), autre_confession: d.infos.autre_confession || '', nom: nomDe(d), preparation: d.infos.preparation === 'Autre école' ? d.infos.ecole_autre : d.infos.preparation || '', etapes: Object.keys(d.etapes).filter((k) => d.etapes[k]?.fait), documents: Object.keys(d.documents).filter((k) => d.documents[k]?.recu), date_souhaitee: d.infos.date_souhaitee || '', annee: d.infos.annee_sacrements || d.infos.annee_scolaire || '', liste: d.type === 'catechumene' ? { prenom_bapteme: d.infos.prenom_bapteme || '', parrain: d.infos.parrain_marraine || '', accompagnateur: d.infos.accompagnateurs || '', lieu: [d.infos.lieu_celebration, d.infos.commune_celebration].filter(Boolean).join(', ') } : undefined })
-const complet = (d) => ({ ...d, alertes: alertesDemo(d), nom: nomDe(d), historique: [...d.historique].reverse(), fils: d.fils.map((id) => etat.fils.find((f) => f.id === id)).filter(Boolean).map((f) => ({ id: f.id, sujet: f.sujet, date: f.date })) })
+const complet = (d) => ({ ...d, rdv: d.type === 'premiere_communion' ? rdvEtat().rdvs.find((x) => x.dossier_id === d.id) || null : null, alertes: alertesDemo(d), nom: nomDe(d), historique: [...d.historique].reverse(), fils: d.fils.map((id) => etat.fils.find((f) => f.id === id)).filter(Boolean).map((f) => ({ id: f.id, sujet: f.sujet, date: f.date })) })
 function nomDe(d) {
   const i = d.infos, np = (p, n) => [p, String(n || '').toUpperCase()].filter(Boolean).join(' ')
   if (['bapteme', 'bapteme_ailleurs', 'premiere_communion', 'profession_foi', 'confirmation_jeune'].includes(d.type)) return np(i.enfant_prenoms, i.enfant_nom)
@@ -208,6 +208,25 @@ const dossiersDrive = {
 }
 const attendre = () => new Promise((r) => setTimeout(r, 200))
 
+// Rendez-vous avec le curé (démonstration)
+const rdvEtat = () => (etat.rdv ||= { reglages: { actif: false, lieu: 'Presbytère, 2 quai Charles Frey, Strasbourg', duree: 15, agenda: true }, invites: {},
+  plages: [{ id: 'pl1', date: new Date(jour(5)).toLocaleDateString('sv-SE'), debut: '17:00', fin: '18:30', malgre_agenda: false }, { id: 'pl2', date: new Date(jour(12)).toLocaleDateString('sv-SE'), debut: '10:00', fin: '11:00', malgre_agenda: false }],
+  rdvs: [{ id: 'rd1', debut: jour(5, 17, 15), fin: jour(5, 17, 30), lieu: 'Presbytère, 2 quai Charles Frey, Strasbourg', enfant: 'Chloé DUPONT', contact_nom: 'Anne Dupont', email: 'm.dupont@example.fr', telephone: '06 11 22 33 44', dossier_id: 'd9' },
+    { id: 'rd2', debut: jour(5, 17, 45), fin: jour(5, 18), lieu: 'Presbytère, 2 quai Charles Frey, Strasbourg', enfant: 'Zoé ROTH', contact_nom: 'Paul Roth', email: 'p.roth@example.fr', telephone: '06 55 66 77 88', dossier_id: '' }] })
+const rdvDemo = () => {
+  const r = rdvEtat()
+  const plages = r.plages.map((p) => {
+    const creneaux = [], fin = new Date(`${p.date}T${p.fin}`)
+    for (let t = new Date(`${p.date}T${p.debut}`); +t + r.reglages.duree * 60000 <= +fin; t = new Date(+t + r.reglages.duree * 60000)) {
+      const x = r.rdvs.find((y) => +new Date(y.debut) === +t), occupe = p.id === 'pl1' && t.getHours() === 18 && !p.malgre_agenda
+      creneaux.push({ debut: t.toISOString(), fin: new Date(+t + r.reglages.duree * 60000).toISOString(), etat: x ? 'pris' : occupe ? 'occupe' : 'libre', rdv: x?.id || '', motif: occupe ? 'Chapelet' : '' })
+    }
+    return { ...p, duree: r.reglages.duree, creneaux }
+  }).sort((a, b) => (a.date + a.debut).localeCompare(b.date + b.debut))
+  const pris = new Set(r.rdvs.map((x) => x.dossier_id))
+  return { reglages: { ...r.reglages }, lien: 'https://secretariat.croix-glorieuse.org/rendez-vous/?c=demo', plages, rdvs: r.rdvs.slice(),
+    sans_rdv: etat.dossiers.filter((d) => d.type === 'premiere_communion' && d.etat === 'ouvert' && !pris.has(d.id)).map((d) => ({ id: d.id, nom: nomDe(d), email: d.email, invite_le: r.invites[d.id] || '' })) }
+}
 export async function demoApi(action, p) {
   await attendre()
   const role = new URLSearchParams(location.search).get('role')
@@ -435,6 +454,12 @@ export async function demoApi(action, p) {
     case 'textes.ecrire': { const v = p.texte; if (v.id) Object.assign(etat.textes.textes.find((t) => t.id === v.id), v); else etat.textes.textes.unshift({ ...v, id: 't' + Date.now(), cree_le: new Date().toISOString(), auteur: moi.nom, cible_nom: etat.textes.promotions.find((x) => x.cle === v.cible)?.nom || 'Une personne', fichiers: (v.nouveaux || []).map((f, i) => ({ id: 'n' + i, nom: f.nom })), nb_dest: 3, nb_lus: 0, lus: [] }); return etat.textes }
     case 'textes.supprimer': etat.textes.textes = etat.textes.textes.filter((t) => t.id !== p.id); return etat.textes
     case 'calendrier.ecrire': { if (p.supprimer) etat.textes.calendrier = etat.textes.calendrier.filter((x) => x.id !== p.supprimer); else { const e = p.evenement; const x = etat.textes.calendrier.find((y) => y.id === e.id); if (x) Object.assign(x, e); else etat.textes.calendrier.push({ ...e, id: 'c' + Date.now(), cible_nom: etat.textes.promotions.find((y) => y.cle === e.cible)?.nom }) } return etat.textes }
+    case 'rendezvous.liste': return rdvDemo()
+    case 'rendezvous.ajouterPlage': { const r = rdvEtat(); r.plages.push({ id: 'pl' + Date.now(), date: p.date, debut: p.debut, fin: p.fin, malgre_agenda: !!p.malgre_agenda }); return rdvDemo() }
+    case 'rendezvous.retirerPlage': { const r = rdvEtat(); r.plages = r.plages.filter((x) => x.id !== p.id); return rdvDemo() }
+    case 'rendezvous.annuler': { const r = rdvEtat(); r.rdvs = r.rdvs.filter((x) => x.id !== p.id); return { ...rdvDemo(), mail: true } }
+    case 'rendezvous.regler': { Object.assign(rdvEtat().reglages, p, p.duree ? { duree: Number(p.duree) } : {}); return rdvDemo() }
+    case 'rendezvous.inviter': p.ids.forEach((x) => { rdvEtat().invites[x] = new Date().toISOString() }); return { nb: p.ids.length }
     case 'retraites.liste': return { annee: p.annee || '2026-2027', annees: ['2026-2027'], retraites: etat.retraites.filter((r) => r.annee === (p.annee || '2026-2027')).map(retResume) }
     case 'retraites.lire': return retLire(p.id)
     case 'retraites.ecrire': {

@@ -148,6 +148,7 @@ function dossierComplet_(d, leger) {
   res.rencontres = don.rencontres || [];
   res.pieces = don.pieces || [];
   res.historique = (don.historique || []).slice().reverse();
+  try { res.rdv = rdvDuDossier_(d); } catch (e) { res.rdv = null; }   // réservé en ligne (RendezVous.gs)
   try { res.fraternite = fraterniteDuDossier_(d); } catch (e) { res.fraternite = null; }
   // Version légère (préparation hors ligne) : sans Drive ni Gmail
   res.photo = leger ? ((don.photo && don.photo.mini) || '') : photoMini_(d);
@@ -199,6 +200,7 @@ function creerDossier_(p, s) {
     ajouterHistorique_(nouveau, s.nom, 'Dossier créé' + (p.filId ? ' depuis un mail' : ''));
     return ecrireLigne_('Dossiers', nouveau);
   });
+  if (d.type === 'premiere_communion') { relierRdvNouveauDossier_(d); d = trouverDossier_(d.id); }   // rendez-vous déjà réservé en ligne
   if (p.filId) modifierSuiviMail_({ filId: p.filId, dossier_id: d.id }, s);
   if (d.responsable && d.responsable !== s.uid) {
     notifier_(d.responsable, 'Dossier confié par ' + s.nom, TYPES_DOSSIER[d.type].nom + ' – ' + d.nom, '#/dossiers/' + d.id);
@@ -278,6 +280,8 @@ function supprimerDossier_(p, s) {
       var fe = db_().getSheetByName('Espaces');
       if (fe) { lignes_('Espaces').filter(function (x) { return x.dossier_id === d.id; }).reverse().forEach(function (x) { fe.deleteRow(x._ligne); }); oublierLignes_(); }
     } catch (e) {}
+    // rendez-vous avec le curé : gardé (à annuler dans la page « Rendez-vous »), seulement délié
+    try { if (db_().getSheetByName('Rdv')) lignes_('Rdv').forEach(function (x) { if (x.dossier_id === d.id) { x.dossier_id = ''; ecrireLigne_('Rdv', x); } }); } catch (e) {}
     // fiches Cor Unum reliées : lien retiré
     try {
       if (db_().getSheetByName('CorUnum')) lignes_('CorUnum').forEach(function (x) {
@@ -519,6 +523,7 @@ function recevoirDemandePublique_(p) {
       });
     } catch (e) { console.error('certificat formulaire', e); }
   }
+  if (!complete) relierRdvNouveauDossier_(d);   // rendez-vous avec le curé réservé avant l'inscription
   if (p.envoi && !surPlace) marquerEnvoi_(String(p.envoi), d.id);   // formulaire envoyé depuis l'onglet « Formulaires »
   if (surPlace) {
     finirSurPlace_(p.surplace, d.id);
@@ -530,7 +535,8 @@ function recevoirDemandePublique_(p) {
   lignes_('Utilisateurs').filter(estActif_).forEach(function (u) {
     notifier_(u.id, (complete ? 'Inscription reçue (dossier complété) : ' : 'Nouvelle demande : ') + TYPES_DOSSIER[d.type].nom, d.nom, '#/dossiers/' + d.id);
   });
-  return { recu: true };
+  // Première communion : lien personnel (déjà rempli) pour le rendez-vous avec le curé
+  return d.type === 'premiere_communion' && reglages_().url_rdv_paroisse ? { recu: true, rdv: lienRdvDossier_(d.id) } : { recu: true };
 }
 
 // ─────────────────────────────── CÉLÉBRATIONS COLLECTIVES ────────────────────
@@ -561,7 +567,7 @@ function infosPubliques_(p) {
   var r = reglages_();
   return {
     annee: annee, date: promo.date || '', lieu: promo.lieu || '',
-    rdv: p.type === 'premiere_communion' ? { url: r.url_rdv_cure || '', integre: r.url_rdv_cure_integre || '' } : null
+    rdv: p.type === 'premiere_communion' ? (r.url_rdv_paroisse ? { url: r.url_rdv_paroisse, integre: '' } : { url: r.url_rdv_cure || '', integre: r.url_rdv_cure_integre || '' }) : null
   };
 }
 

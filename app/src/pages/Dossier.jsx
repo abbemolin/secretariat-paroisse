@@ -15,6 +15,7 @@ import { useActualisation } from '../actualisation.js'
 import { creerExtrait, PadSignature, chargerSceau } from './Extraits.jsx'
 import { PenLine, RefreshCw, HeartHandshake, Link2, Smartphone, Copy, QrCode } from 'lucide-react'
 import qrcode from '../qrcode.js'
+import { MailLienRdv } from './RendezVous.jsx'
 
 const champsEditables = (d) => ({
   infos: d.infos, etapes: d.etapes, documents: d.documents, rencontres: d.rencontres,
@@ -258,7 +259,7 @@ export default function Dossier() {
           </section>
           )}
 
-          {t.rdvCure && <RendezVousCure infos={b.infos} email={d.email}
+          {t.rdvCure && <RendezVousCure infos={b.infos} email={d.email} rdv={d.rdv} id={d.id} onInvite={() => notifier('Lien de réservation envoyé')}
             onChoix={(ev) => setB({ ...b, infos: { ...b.infos, rdv_cure_date: ev?.debut || '', rdv_cure_lieu: ev?.lieu || '', rdv_cure_evenement: ev?.id || '' },
               etapes: ev && !b.etapes.rdv_cure?.fait ? { ...b.etapes, rdv_cure: { fait: true, date: new Date().toISOString(), par: app.utilisateur.nom, libelle: 'Rendez-vous avec le curé' } } : b.etapes })}
             onRappel={() => ouvrirMail({
@@ -515,16 +516,28 @@ export function Imprimer({ modele, dossier, reglages, onFermer, onArchive, libre
   )
 }
 
-function RendezVousCure({ infos, email, onChoix, onRappel }) {
+function RendezVousCure({ infos: brutes, email, rdv, id, onInvite, onChoix, onRappel }) {
+  // Réservé en ligne : la réservation fait foi ; une date « rdv: » restée dans la fiche après une annulation ne compte plus
+  const infos = String(brutes.rdv_cure_evenement || '').startsWith('rdv:') ? { ...brutes, rdv_cure_date: '' } : brutes
+  const [lien, setLien] = useState(false)
   const [liste, setListe] = useState(null)
   const [ouvert, setOuvert] = useState(false)
   const [erreur, setErreur] = useState(null)
   useEffect(() => {
-    if (infos.rdv_cure_date) return
+    if (infos.rdv_cure_date || rdv) return
     api('agenda.rendezvous', { email }).then(setListe).catch(setErreur)
-  }, [email, infos.rdv_cure_date])
+  }, [email, infos.rdv_cure_date, rdv])
   const trouves = (liste || []).filter((e) => e.correspond)
   const passe = infos.rdv_cure_date && new Date(infos.rdv_cure_date) < new Date()
+  if (rdv) return (
+    <section className="carte p-4">
+      <h2 className="mb-2 text-xl font-semibold">Rendez-vous avec le curé</h2>
+      <p className="text-sm font-medium first-letter:uppercase">{jourLong(rdv.debut)} à {heure(rdv.debut)}</p>
+      <p className="text-xs text-nuit-600/70">{rdv.lieu}</p>
+      <p className="mt-2 text-xs text-nuit-600/80">Réservé en ligne par {rdv.contact_nom}. {new Date(rdv.debut) > new Date() && 'Le rappel part tout seul la veille.'}</p>
+      <Link to="/rendez-vous" className="btn-clair mt-3 py-1.5 text-xs">Voir les rendez-vous</Link>
+    </section>
+  )
   return (
     <section className="carte p-4">
       <h2 className="mb-2 text-xl font-semibold">Rendez-vous avec le curé</h2>
@@ -551,10 +564,14 @@ function RendezVousCure({ infos, email, onChoix, onRappel }) {
                 ))}
               </div>
             ) : <p className="text-xs text-nuit-600/75">Aucun rendez-vous trouvé avec l'e-mail des parents.</p>}
-          <button className="btn-clair mt-2 w-full py-1.5 text-xs" onClick={() => setOuvert(true)}>Choisir dans l'agenda</button>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <button className="btn-principal py-1.5 text-xs" disabled={!email} title={email ? undefined : 'Pas d\'adresse e-mail dans le dossier'} onClick={() => setLien(true)}><Mail className="h-4 w-4" />Envoyer le lien de réservation</button>
+            <button className="btn-clair py-1.5 text-xs" onClick={() => setOuvert(true)}>Choisir dans l'agenda</button>
+          </div>
         </>
       )}
       <Erreur erreur={erreur} />
+      {lien && <MailLienRdv ids={[id]} onFermer={() => setLien(false)} onEnvoye={() => { setLien(false); onInvite() }} />}
       {ouvert && (
         <Modale titre="Choisir le rendez-vous" onFermer={() => setOuvert(false)}>
           {!liste ? <Chargement /> : !liste.length ? <p className="text-sm text-nuit-600/70">Aucun rendez-vous dans les six prochains mois.</p> : (

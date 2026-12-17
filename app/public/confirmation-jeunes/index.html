@@ -162,7 +162,11 @@ main .cg-form{font-family:Arial,Helvetica,sans-serif}</style></head>
         if (SUR_PLACE && ICI && r.data && r.data.dossier_id) { location.href = '../#/dossiers/' + r.data.dossier_id; return; }
         form.querySelectorAll('fieldset,.cg-consent,button').forEach(function(x){ x.style.display = 'none'; });
         afficher('Merci ! Votre demande a bien été transmise au secrétariat de la paroisse. Nous vous recontacterons prochainement.', true);
-        if (infosRdv && infosRdv.integre) {
+        if (r.data && r.data.rdv) {   // réservation de la paroisse : lien personnel, déjà rempli
+          var rr = document.createElement('p');
+          rr.innerHTML = '<strong style="color:#521a22">Rendez-vous avec Monsieur le Curé :</strong> merci de choisir votre créneau dès maintenant.<br><a class="cg-rdv" href="' + echap(r.data.rdv) + '">Choisir un créneau</a>';
+          form.appendChild(rr);
+        } else if (infosRdv && infosRdv.integre) {
           var r2 = document.createElement('div');
           r2.innerHTML = '<p style="margin:1.4em 0 .6em;font-weight:bold;color:#521a22">Rendez-vous avec Monsieur le Curé : merci de vous inscrire rapidement.</p><iframe src="' + echap(infosRdv.integre) + '" style="border:0" width="100%" height="600" frameborder="0"></iframe>';
           form.appendChild(r2);
