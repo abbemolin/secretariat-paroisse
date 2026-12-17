@@ -124,6 +124,13 @@ const RUBRIQUES = [
     ['Ce qui se fait tout seul', 'La réservation est confirmée tout de suite : mail aux parents, notification au curé, étape cochée dans le dossier, rendez-vous inscrit dans l\'agenda Google « Rendez-vous du curé » (non public). Un rappel part la veille vers 9 h. Les parents peuvent déplacer ou annuler jusqu\'à la veille.'],
     ['Annuler un rendez-vous', 'La croix à côté du rendez-vous : la famille reçoit un mail d\'excuse avec un lien pour choisir un autre créneau. Fermez aussi la plage si vous n\'êtes plus disponible. N\'effacez pas le rendez-vous dans Google Agenda : la famille ne serait pas prévenue.']
   ] },
+  { titre: 'Les 40 Heures', droit: 'quarante', guides: [
+    ['Ouvrir les inscriptions', '40 Heures : vérifiez d\'abord les heures fermées (messes et offices de l\'agenda public), puis activez « Inscriptions ouvertes ». Les dates se calculent seules chaque année.'],
+    ['Fermer ou ouvrir une heure', 'Touchez l\'heure : « Fermer » avec un motif affiché sur le site, ou « Ouvrir cette heure ».'],
+    ['Inscrire ou retirer quelqu\'un', '« Inscrire » : nom, e-mail ou téléphone, une ou plusieurs heures. Pour retirer : touchez l\'heure, puis la croix. Aucun mail ne part au retrait.'],
+    ['Ce qui part tout seul', 'Confirmation à l\'inscription, rappel la veille des 40 Heures (samedi matin), remerciement le mercredi des Cendres. Le curé reçoit un résumé chaque matin. Les personnes sans e-mail ne reçoivent rien : appelez-les.'],
+    ['Planning, affiche, textes', 'Menu « Plus » : planning par jour avec les noms, affiche avec QR code, texte pour la lettre et WhatsApp avec les heures à pourvoir, mail à tous les inscrits.']
+  ] },
   { titre: 'Retraites', droit: 'retraites', guides: [
     ['Organiser une retraite', 'Retraites → « + Nouvelle retraite » : type, dates, heures, lieu, prix (lignes « compris » ou « option »), programme, à apporter, modalités. Le lien d\'inscription se copie ou s\'envoie.'],
     ['Suivre les inscriptions', 'La retraite → liste des inscrits : paiements, covoiturage (propose ou cherche une place), fiches santé et contacts d\'urgence (proposés à l\'effacement après la retraite : App des paroissiens → RGPD). Encaisser un paiement : « Ajouter ». Impression des listes pour le jour même.']

@@ -208,6 +208,21 @@ const dossiersDrive = {
 }
 const attendre = () => new Promise((r) => setTimeout(r, 200))
 
+// Les 40 Heures (démonstration)
+const QH_DEBUT = new Date('2027-02-07T20:00:00+01:00').getTime()
+const qhH = (i) => new Date(QH_DEBUT + i * 3600000).toISOString()
+const qhEtat = () => (etat.qh ||= { ouvert: false, regles: {}, gens: [['Marie Klein', 'marie.klein@example.fr', '', [0, 14]], ['Luc Klein', 'marie.klein@example.fr', '', [0]], ['Odile Weiss', '', '03 88 11 22 33', [13, 37]], ['Paul Roth', 'p.roth@example.fr', '06 55 66 77 88', [3, 4, 27]], ['Anne Meyer', 'a.meyer@example.fr', '', [3, 20]], ['Jean-Baptiste Schneider', 'jb.schneider@example.fr', '', [14, 38]]]
+  .map(([nom, email, telephone, h], i) => ({ id: 'q' + i, nom, email, telephone, heures: h.map(qhH) })) })
+const QH_AUTO = { 10: 'Laudes', 22: 'Messe', 34: 'Laudes', 40: 'Messe' }
+const qhDemo = () => {
+  const q = qhEtat(), compte = {}
+  q.gens.forEach((x) => x.heures.forEach((h) => { compte[h] = (compte[h] || 0) + 1 }))
+  const heures = Array.from({ length: 46 }, (_, i) => { const k = qhH(i), m = q.regles[k], auto = QH_AUTO[i] || ''; return { debut: k, n: compte[k] || 0, ferme: m === 'ouverte' ? '' : m || auto, auto, passee: new Date(k) <= new Date() } })
+  const o = heures.filter((h) => !h.ferme)
+  return { annee: '2027', debut: qhH(0), fin: qhH(46), ouvert: q.ouvert, lien: 'https://secretariat.croix-glorieuse.org/40-heures/', lieu: 'Église Saint-Louis, 11 rue Saint-Louis, Strasbourg', porte: 'La nuit, la porte de l\'église paraît fermée : il suffit de la pousser pour entrer.', par_heure: 2, quota: 100, heures,
+    bilan: { heures: o.length, vides: o.filter((h) => !h.n).length, seules: o.filter((h) => h.n === 1).length, assurees: o.filter((h) => h.n > 1).length, personnes: q.gens.filter((x) => x.heures.length).length },
+    adorateurs: q.gens.filter((x) => x.heures.length).map((x) => ({ ...x })).sort((a, b) => a.nom.localeCompare(b.nom, 'fr')) }
+}
 // Rendez-vous avec le curé (démonstration)
 const rdvEtat = () => (etat.rdv ||= { reglages: { actif: false, lieu: 'Presbytère, 2 quai Charles Frey, Strasbourg', duree: 15, agenda: true }, invites: {},
   plages: [{ id: 'pl1', date: new Date(jour(5)).toLocaleDateString('sv-SE'), debut: '17:00', fin: '18:30', malgre_agenda: false }, { id: 'pl2', date: new Date(jour(12)).toLocaleDateString('sv-SE'), debut: '10:00', fin: '11:00', malgre_agenda: false }],
@@ -454,6 +469,12 @@ export async function demoApi(action, p) {
     case 'textes.ecrire': { const v = p.texte; if (v.id) Object.assign(etat.textes.textes.find((t) => t.id === v.id), v); else etat.textes.textes.unshift({ ...v, id: 't' + Date.now(), cree_le: new Date().toISOString(), auteur: moi.nom, cible_nom: etat.textes.promotions.find((x) => x.cle === v.cible)?.nom || 'Une personne', fichiers: (v.nouveaux || []).map((f, i) => ({ id: 'n' + i, nom: f.nom })), nb_dest: 3, nb_lus: 0, lus: [] }); return etat.textes }
     case 'textes.supprimer': etat.textes.textes = etat.textes.textes.filter((t) => t.id !== p.id); return etat.textes
     case 'calendrier.ecrire': { if (p.supprimer) etat.textes.calendrier = etat.textes.calendrier.filter((x) => x.id !== p.supprimer); else { const e = p.evenement; const x = etat.textes.calendrier.find((y) => y.id === e.id); if (x) Object.assign(x, e); else etat.textes.calendrier.push({ ...e, id: 'c' + Date.now(), cible_nom: etat.textes.promotions.find((y) => y.cle === e.cible)?.nom }) } return etat.textes }
+    case 'quarante.liste': return qhDemo()
+    case 'quarante.ouvrir': qhEtat().ouvert = p.ouvert; return qhDemo()
+    case 'quarante.heure': if (p.etat) qhEtat().regles[p.heure] = p.etat; else delete qhEtat().regles[p.heure]; return qhDemo()
+    case 'quarante.ajouter': qhEtat().gens.push({ id: 'q' + Date.now(), nom: p.nom, email: p.email, telephone: p.telephone, heures: p.heures }); return { ...qhDemo(), mail: p.email ? true : null }
+    case 'quarante.retirer': qhEtat().gens.forEach((x) => { if (x.id === p.id) x.heures = x.heures.filter((h) => h !== p.heure) }); return qhDemo()
+    case 'quarante.ecrire': return { nb: qhEtat().gens.filter((x) => x.email).length, echecs: 0 }
     case 'rendezvous.liste': return rdvDemo()
     case 'rendezvous.ajouterPlage': { const r = rdvEtat(); r.plages.push({ id: 'pl' + Date.now(), date: p.date, debut: p.debut, fin: p.fin, malgre_agenda: !!p.malgre_agenda }); return rdvDemo() }
     case 'rendezvous.retirerPlage': { const r = rdvEtat(); r.plages = r.plages.filter((x) => x.id !== p.id); return rdvDemo() }

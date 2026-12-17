@@ -272,7 +272,7 @@ export function Interrupteur({ actif, onChange, disabled }) {
 
 /** Menu « ⋯ » pour les actions secondaires d'une barre d'outils.
  *  actions : [{ icone, libelle, onClick, disabled, aide }] (les éléments faux sont ignorés). */
-export function MenuPlusActions({ actions, libelle = 'Plus' }) {
+export function MenuPlusActions({ actions, libelle = 'Plus', aGauche }) {
   const [ouvert, setOuvert] = useState(false)
   const liste = (actions || []).filter(Boolean)
   if (!liste.length) return null
@@ -283,7 +283,7 @@ export function MenuPlusActions({ actions, libelle = 'Plus' }) {
       </button>
       {ouvert && <>
         <div className="fixed inset-0 z-40" onClick={() => setOuvert(false)} />
-        <div role="menu" className="carte absolute right-0 z-50 mt-1 w-60 overflow-hidden py-1 shadow-lg">
+        <div role="menu" className={`carte absolute z-50 mt-1 w-60 ${aGauche ? 'left-0 sm:left-auto sm:right-0' : 'right-0'} overflow-hidden py-1 shadow-lg`}>
           {liste.map((a) => {
             const I = a.icone
             return (

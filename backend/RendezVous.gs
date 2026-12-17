@@ -181,10 +181,13 @@ function mailConfirmationRdv_(x, deplace) {
     'Bonjour,\n\nVotre rendez-vous avec Monsieur le Curé, pour la première communion de ' + x.enfant_prenoms + ', est ' + (deplace ? 'déplacé' : 'confirmé') + ' :\n\n' + detailRdv_(x) +
     '\n\nEn cas d\'empêchement, vous pouvez déplacer ou annuler ce rendez-vous jusqu\'à la veille :\n[Bouton : ' + B_RDV_CHANGER + ']\n\n' + FORMULE_FIN, boutonChangerRdv_(x));
 }
+/** Le curé (rôle ou signature), sinon les administrateurs. */
+function destinatairesCure_() {
+  var us = lignes_('Utilisateurs').filter(estActif_), cures = us.filter(function (u) { return u.role === 'cure' || u.signature === 'cure'; });
+  return cures.length ? cures : us.filter(function (u) { return u.role === 'admin'; });
+}
 function prevenirCureRdv_(titre, x, texte) {
-  var us = lignes_('Utilisateurs').filter(estActif_);
-  var cures = us.filter(function (u) { return u.role === 'cure' || u.signature === 'cure'; });
-  (cures.length ? cures : us.filter(function (u) { return u.role === 'admin'; })).forEach(function (u) { notifier_(u.id, titre, enfantRdv_(x) + ' – ' + texte, '#/rendez-vous'); });
+  destinatairesCure_().forEach(function (u) { notifier_(u.id, titre, enfantRdv_(x) + ' – ' + texte, '#/rendez-vous'); });
 }
 
 // ─── Page publique ───

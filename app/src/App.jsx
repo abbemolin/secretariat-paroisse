@@ -1,7 +1,7 @@
 import { Suspense, createContext, lazy, useCallback, useContext, useEffect, useState } from 'react'
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { BoutonRecherche } from './pages/RechercheGlobale.jsx'
-import { CalendarClock, Globe, FileText, PanelTop, Images, Send, Recycle, Menu as IconeMenu } from 'lucide-react'
+import { CalendarClock, Hourglass, Globe, FileText, PanelTop, Images, Send, Recycle, Menu as IconeMenu } from 'lucide-react'
 import { Home, Mail, CalendarDays, FolderHeart, FolderOpen, Users, Settings, UserCircle, LogOut, Bell, CloudOff, RefreshCw, ScrollText, GraduationCap, HeartHandshake, Mountain, Flame, BookOpen, BookMarked, BarChart3, LifeBuoy, MoreHorizontal, X, Megaphone, CalendarRange, Newspaper, ChevronDown, Church, BookOpenText, Sun, Cross, BookHeart, Smartphone, Sparkles, ClipboardList, Contact, Music } from 'lucide-react'
 import { api, ecrireToken, enCache, fournir, lireToken, quandSessionExpire, estDemo, suivreFile, suivreReseau, viderFile, fileAttente } from './api.js'
 import { demarrerActualisation } from './actualisation.js'
@@ -40,6 +40,7 @@ const Documents = page(() => import('./pages/Documents.jsx'), '/documents')
 const Utilisateurs = page(() => import('./pages/Utilisateurs.jsx'), '/utilisateurs')
 const Reglages = page(() => import('./pages/Reglages.jsx'), '/reglages')
 const CorUnum = page(() => import('./pages/CorUnum.jsx'), '/cor-unum')
+const QuaranteHeures = page(() => import('./pages/QuaranteHeures.jsx'), '/40-heures')
 const RendezVous = page(() => import('./pages/RendezVous.jsx'), '/rendez-vous')
 const Retraites = page(() => import('./pages/Retraites.jsx'), '/retraites')
 const Catechumenat = page(() => import('./pages/Catechumenat.jsx'), '/catechumenat')
@@ -96,6 +97,7 @@ const MENU = [
   { groupe: 'Paroissiens', items: [
     { to: '/paroissiens', label: 'App des paroissiens', icone: Smartphone, droit: 'paroissiens' },
     { to: '/cor-unum', label: 'Cor Unum', icone: HeartHandshake, droit: 'cor_unum' },
+    { to: '/40-heures', label: '40 Heures', icone: Hourglass, droit: 'quarante' },
     { to: '/propositions', label: 'Propositions', icone: Sparkles, droit: 'propositions' }
   ] },
   { groupe: 'Gestion', secondaire: true, items: [
@@ -496,6 +498,7 @@ function Cadre() {
               {peut('documents') && <Route path="/documents" element={<Documents />} />}
               {peut('catechisme') && <Route path="/catechisme" element={<Catechisme />} />}
               {peut('cor_unum') && <Route path="/cor-unum" element={<CorUnum />} />}
+              {peut('quarante') && <Route path="/40-heures" element={<QuaranteHeures />} />}
               {peut('retraites') && <Route path="/retraites" element={<Retraites />} />}
               {peut('catechumenat') && <Route path="/catechumenat" element={<Catechumenat />} />}
               {peut('retraites') && <Route path="/retraites/:id" element={<Retraites />} />}

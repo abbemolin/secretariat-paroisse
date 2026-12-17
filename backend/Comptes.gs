@@ -747,7 +747,7 @@ function accepterCharte_(p, s) {
   journaliser_(s, 'Charte de confidentialité acceptée', '');
   return etatCharte_(s.uid);
 }
-var ZONES_DONNEES_ = ['courrier', 'contacts', 'dossiers', 'catechisme', 'catechumenat', 'cor_unum', 'retraites', 'extraits', 'registres', 'documents', 'intentions', 'paroissiens'];
+var ZONES_DONNEES_ = ['courrier', 'contacts', 'dossiers', 'catechisme', 'catechumenat', 'cor_unum', 'retraites', 'extraits', 'registres', 'documents', 'intentions', 'paroissiens', 'quarante'];
 /** Pages avec données personnelles : fermées tant que la charte de l'année n'est pas acceptée. */
 function verifierCharte_(action, s) {
   var zone = zoneAction_(action);
