@@ -2,11 +2,12 @@
 // Le catalogue est l'élément « sons » (brouillon puis publication, comme les pages) ; les blocs « Audio » des pages s'y réfèrent.
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowDown, ArrowLeft, ArrowUp, ChevronDown, ChevronRight, EyeOff, FolderOpen, Headphones, Loader2, Lock, Plus, Send, Trash2, Upload, CheckCircle2, AlertTriangle, Clock } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowUp, ChevronDown, ChevronRight, EyeOff, FolderOpen, Headphones, Loader2, Lock, Plus, Send, Trash2, Upload, CheckCircle2, AlertTriangle, Clock, Globe, Eye, ExternalLink } from 'lucide-react'
 import { Interrupteur, Modale, Vide, taille, useConfirmer, useNotif, dateCourte } from '../ui.jsx'
 import { BoutonEcouter, dureeCourte } from '../lecteur.jsx'
 import { useSite, useVerrou } from './contexte.jsx'
 import { Champ, ChampDate, ChampImage, urlImage } from './Champs.jsx'
+import Apercu from './Apercu.jsx'
 import { SITE_URL, blobEnBase64, siteApi, slugifier, nomSansExtension, altSuggere } from './donnees.js'
 import { SONS_MAX, SONS_VIDE, ORDRES, idCourt, aujourdhui, pistesDe, dureeFichier, allegerMp3 } from './sons.js'
 
@@ -51,6 +52,7 @@ export default function SiteSons() {
                 </button>
               })}
             </div>}
+          <PageAudios cat={cat} ro={ro} changer={changer} />
           <FichiersDepot cat={cat} />
         </>}
       {nouvelle && <NouvelleSerie cat={cat} onFermer={() => setNouvelle(false)} onCreer={(s) => { changer((x) => { x.series.push(s) }); setNouvelle(false); setChoisie(s.id) }} />}
@@ -242,6 +244,30 @@ function FichiersDepot({ cat }) {
             </li>)}</ul>}
         </>}
       </div>}
+    </div>
+  )
+}
+
+/** La page /audios/ du site : titre, phrase d'introduction, derniers épisodes ; aperçu. */
+function PageAudios({ cat, ro, changer }) {
+  const [ouvert, setOuvert] = useState(false)
+  const [apercu, setApercu] = useState(false)
+  const P = cat.page || {}
+  const maj = (champs) => changer((x) => { x.page = { ...(x.page || {}), ...champs } })
+  return (
+    <div className="carte mt-6">
+      <button className="flex w-full items-center gap-2 px-3 py-2.5 text-left" onClick={() => setOuvert(!ouvert)}>{ouvert ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}<Globe className="h-4 w-4 text-or-700" /><span className="font-medium">Page « {P.titre || 'Audios'} » du site</span><span className="ml-auto text-xs text-nuit-600/80">/audios/</span></button>
+      {ouvert && <div className="space-y-3 border-t border-nuit-100/70 p-3">
+        <p className="text-xs text-nuit-600/80">Cette page se remplit toute seule : derniers épisodes parus, puis une carte par série (dans l'ordre de la liste ci-dessus), chacune avec sa page. Elle est dans le menu : La paroisse → Nouvelles.</p>
+        <Champ etiquette="Titre" valeur={P.titre} placeholder="Audios" lectureSeule={ro} onChange={(titre) => maj({ titre })} />
+        <Champ etiquette="Phrase d'introduction" multiligne valeur={P.chapeau} placeholder="Podcasts, contes et enseignements de la paroisse, à écouter ici ou sur votre téléphone, même écran éteint." lectureSeule={ro} onChange={(chapeau) => maj({ chapeau })} />
+        <div className="flex items-center gap-2"><Interrupteur actif={P.derniers !== false} disabled={ro} onChange={(v) => maj({ derniers: v })} /><span className="text-sm">Montrer « Derniers épisodes parus »</span></div>
+        <div className="flex flex-wrap gap-2">
+          <button className="btn-clair" onClick={() => setApercu(true)}><Eye className="h-4 w-4" />Aperçu</button>
+          <a className="btn-clair" href={SITE_URL + '/audios/'} target="_blank" rel="noopener"><ExternalLink className="h-4 w-4" />Voir en ligne</a>
+        </div>
+      </div>}
+      {apercu && <Modale titre="Aperçu de la page Audios" large onFermer={() => setApercu(false)}><div className="h-[70vh]"><Apercu genre="audios" contenu={cat} /></div></Modale>}
     </div>
   )
 }
