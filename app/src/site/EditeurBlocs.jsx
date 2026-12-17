@@ -6,7 +6,7 @@ import { useConfirmer, useNotif } from '../ui.jsx'
 import { useSite } from './contexte.jsx'
 import { BLOCS, NOM_BLOC, texteDeHtml, siteApi, slugifier, blobEnBase64, FORMULAIRES_SITE, OBJETS_CONTACT, PICTOS } from './donnees.js'
 import TexteRiche from './TexteRiche.jsx'
-import { Champ, ChampImage, ChampLien, Liste } from './Champs.jsx'
+import { Champ, ChampDate, ChampImage, ChampLien, Liste } from './Champs.jsx'
 
 const resumeBloc = (b) => {
   switch (b.type) {
@@ -29,6 +29,7 @@ const resumeBloc = (b) => {
     case 'entete': return b.titre || 'Titre de la page'
     case 'chiffre': return [b.valeur, b.texte].filter(Boolean).join(' — ') || 'Chiffre'
     case 'chiffres': case 'etapes': case 'pictos': return (b.items || []).map((x) => x.valeur || x.titre).filter(Boolean).join(' · ') || (b.items || []).length + ' élément(s)'
+    case 'programme': return (b.items || []).length + ' rencontre(s)' + ((b.items || [])[0]?.titre ? ' — ' + b.items[0].titre : '')
     case 'citation': return b.texte || 'Citation'
     case 'bandeau': return b.titre || 'Bandeau'
     default: return ''
@@ -193,6 +194,17 @@ function FormulaireBloc({ bloc: b, onChange, lectureSeule: ro }) {
           <Champ etiquette="Note sous les étapes (facultatif)" valeur={b.note} onChange={(note) => set({ note })} lectureSeule={ro} /></div>
         <Liste elements={b.items} onChange={(items) => set({ items })} nouveau={() => ({ titre: '', texte: '' })} ajouter="Ajouter une étape" lectureSeule={ro} horizontal
           rendu={(x, m, i) => <div className="space-y-1"><span className="text-xs font-semibold text-or-700">{(b.prefixe || 'Étape') + ' ' + (i + 1)}</span><Champ etiquette="Titre" valeur={x.titre} onChange={(titre) => m({ ...x, titre })} lectureSeule={ro} /><Champ etiquette="Texte" valeur={x.texte} onChange={(texte) => m({ ...x, texte })} lectureSeule={ro} /></div>} />
+      </div>
+    case 'programme':
+      return <div className="space-y-2">
+        <div className="grid gap-2 sm:grid-cols-2"><Champ etiquette="Mot devant le numéro" valeur={b.prefixe} onChange={(prefixe) => set({ prefixe })} lectureSeule={ro} placeholder="Rencontre, Séance…" />
+          <Champ etiquette="Note sous la frise (facultatif)" valeur={b.note} onChange={(note) => set({ note })} lectureSeule={ro} /></div>
+        <p className="text-xs text-nuit-600/70">Classées par date sur le site ; la prochaine rencontre est mise en avant et les passées grisées automatiquement.</p>
+        <Liste elements={b.items} onChange={(items) => set({ items })} nouveau={() => ({ date: '', titre: '', points: '' })} ajouter="Ajouter une rencontre" lectureSeule={ro}
+          rendu={(x, m, i) => <div className="grid gap-2 sm:grid-cols-[11rem_1fr]">
+            <div><span className="text-xs font-semibold text-or-700">{(b.prefixe || 'Rencontre') + ' ' + (i + 1)}</span><ChampDate etiquette="Date" heure={false} valeur={x.date} onChange={(date) => m({ ...x, date: (date || '').slice(0, 10) })} lectureSeule={ro} /></div>
+            <div className="space-y-1"><Champ etiquette="Thème" valeur={x.titre} onChange={(titre) => m({ ...x, titre })} lectureSeule={ro} />
+              <Champ etiquette="Points abordés (un par ligne)" multiligne valeur={Array.isArray(x.points) ? x.points.join('\n') : (x.points || '')} onChange={(points) => m({ ...x, points })} lectureSeule={ro} /></div></div>} />
       </div>
     case 'pictos':
       return <Liste elements={b.items} onChange={(items) => set({ items: items.slice(0, 4) })} nouveau={() => ({ icone: 'croix', titre: '', texte: '' })} ajouter="Ajouter une carte" lectureSeule={ro}
