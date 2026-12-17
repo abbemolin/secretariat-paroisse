@@ -120,3 +120,9 @@ html.sombre .livret-partition svg text.dropCap { fill: #ff8a96; }
 .texte-site .ProseMirror-selectednode, .texte-site figure.ProseMirror-selectednode { outline: 3px solid #b8962a; outline-offset: 2px; border-radius: 8px; }
 .texte-site::after { content: ''; display: table; clear: both; }
 .texte-site .ProseMirror-gapcursor:after { border-top-color: #551a25; }
+
+/* Lecteur de sons (lecteur.jsx) */
+.lecteur-curseur::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 14px; height: 14px; border-radius: 9999px; background: #d08c4c; border: 0; }
+.lecteur-curseur::-moz-range-thumb { width: 14px; height: 14px; border-radius: 9999px; background: #d08c4c; border: 0; }
+body.avec-lecteur main { padding-bottom: 8.5rem; }
+@media (min-width: 1024px) { body.avec-lecteur main { padding-bottom: 5rem; } }

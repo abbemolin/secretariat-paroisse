@@ -1,6 +1,7 @@
 // Éditeur de blocs : liste des blocs d'une page (ou d'une zone), à remplir comme des fiches.
 // Ajouter entre deux blocs, glisser-déposer, monter/descendre, dupliquer, supprimer, transformer en bloc réutilisable.
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { ChevronDown, ChevronRight, Copy, GripVertical, Lock, Plus, Trash2, ArrowUp, ArrowDown, Recycle, Upload, Loader2 } from 'lucide-react'
 import { useConfirmer, useNotif } from '../ui.jsx'
 import { useSite } from './contexte.jsx'
@@ -19,6 +20,7 @@ const resumeBloc = (b) => {
     case 'boutons': return (b.boutons || []).map((x) => x.texte).filter(Boolean).join(' · ') || 'Boutons'
     case 'faq': return (b.questions || []).length + ' question(s)'
     case 'fichier': return b.titre || 'Fichier'
+    case 'audio': return b.serie ? (b.titre || b.serie) + (b.episode ? ' — un épisode' : ' — toute la série') : 'Aucune série choisie'
     case 'contact': return (b.personnes || []).map((p) => p.nom).filter(Boolean).join(', ') || 'Contact'
     case 'prochaines': return (b.titre || 'Prochaines dates') + ' — ' + ((b.motifs || []).join(', ') || 'aucun mot')
     case 'integration': return b.url || 'Aucun lien'
@@ -241,6 +243,8 @@ function FormulaireBloc({ bloc: b, onChange, lectureSeule: ro }) {
       </div>
     case 'fichier':
       return <ChampFichier bloc={b} set={set} lectureSeule={ro} />
+    case 'audio':
+      return <ChampAudio bloc={b} set={set} lectureSeule={ro} />
     case 'contact':
       return <div className="space-y-3">
         <Champ etiquette="Titre (facultatif)" valeur={b.titre} onChange={(titre) => set({ titre })} lectureSeule={ro} />
@@ -363,5 +367,28 @@ function ChampFichier({ bloc: b, set, lectureSeule }) {
       {b.src && <span className="text-sm text-nuit-600">{b.src.split('/').pop()} {b.taille && `· ${b.taille}`}</span>}
     </div>
     <Champ etiquette="Titre affiché" valeur={b.titre} onChange={(titre) => set({ titre })} lectureSeule={lectureSeule} placeholder="Bulletin d'inscription 2026-2027" />
+  </div>
+}
+
+/** Bloc « Audio » : une série des Sons (tous ses épisodes) ou un seul épisode. */
+function ChampAudio({ bloc: b, set, lectureSeule: ro }) {
+  const { valeur } = useSite()
+  const series = (valeur('sons') || {}).series || []
+  const serie = series.find((s) => s.id === b.serie)
+  if (!series.length) return <p className="text-sm text-nuit-600">Aucune série pour l'instant : créez-la et envoyez ses épisodes dans <Link to="/site/sons" className="underline">Sons</Link>.</p>
+  return <div className="space-y-2">
+    <div className="grid gap-2 sm:grid-cols-2">
+      <label className="block"><span className="etiquette">Série</span>
+        <select className="champ" value={b.serie || ''} disabled={ro} onChange={(e) => set({ serie: e.target.value, episode: '' })}>
+          <option value="">— choisir —</option>{series.map((s) => <option key={s.id} value={s.id}>{s.titre || s.id}</option>)}</select></label>
+      <label className="block"><span className="etiquette">Épisodes</span>
+        <select className="champ" value={b.episode || ''} disabled={ro || !serie} onChange={(e) => set({ episode: e.target.value })}>
+          <option value="">Toute la série ({(serie?.episodes || []).length})</option>{(serie?.episodes || []).map((e, i) => <option key={e.id} value={e.id}>{serie.ordre !== 'recent' ? i + 1 + '. ' : ''}{e.titre}</option>)}</select></label>
+    </div>
+    <div className="grid gap-2 sm:grid-cols-2">
+      <Champ etiquette="Titre (vide : celui de la série)" valeur={b.titre} onChange={(titre) => set({ titre })} lectureSeule={ro} placeholder={serie?.titre} />
+      {!b.episode && <Champ etiquette="Épisodes montrés d'abord" type="number" min="1" valeur={b.nombre ?? 10} onChange={(n) => set({ nombre: Math.max(1, +n || 10) })} lectureSeule={ro} aide="Les autres derrière « Afficher les autres épisodes »." />}
+    </div>
+    {serie && <Link to="/site/sons" className="inline-block text-xs underline">Modifier la série et ses épisodes →</Link>}
   </div>
 }

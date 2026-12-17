@@ -66,6 +66,12 @@ Les utilisateurs (curé, vicaire, secrétaire) ont leur **propre compte dans l'a
   accueil (grande photo, actions, blocs en plus, bandeau d'avis, fenêtre d'accueil), actualités (programmées, épinglées, reliées à l'agenda),
   photothèque (WebP, recadrage, point d'intérêt, Google Drive, texte alternatif), corbeille 30 jours, publication des éléments cochés en un envoi
   (contrôle des liens et des textes alternatifs), journal. Clé GitHub : Site → Réglages (sinon celle de Réglages → Liturgie).
+  **Sons** (podcasts, contes) : séries et épisodes (élément `sons` = `contenu/sons.json`, brouillon et publication comme les pages),
+  MP3 envoyés dans un dépôt à part, `abbemolin/sons-croix-glorieuse` (GitHub Pages ; adresse modifiable dans Site → Réglages), 15 Mo au plus,
+  **allégés dans le navigateur** si besoin (voix : mono 64 kbit/s ; musique : stéréo jusqu'à 128 kbit/s), épisodes masqués ou programmés,
+  fichiers inutilisés supprimables (jamais un fichier encore utilisé). Bloc **« Audio »** : une série ou un épisode dans une page ;
+  sur le site, **lecteur en bas de l'écran qui continue quand on change de page** (`gabarit/lecteur.js`), reprise là où on s'était arrêté,
+  commandes du téléphone écran verrouillé. Dans l'appli, un lecteur commun (`app/src/lecteur.jsx`) continue d'une page à l'autre.
   Bloc « Formulaire » : lettre du dimanche et CEA (envoyés à Brevo), « Écrire au secrétariat » (`public.contact`, `Contact.gs` :
   le message arrive dans le Courrier, non lu, libellé « Site web », répondre = répondre à la personne), et des **demandes courtes**
   (baptême enfant/adulte, mariage, première communion, profession de foi, confirmation : `public.demandeSite`, `DemandesSite.gs`) qui

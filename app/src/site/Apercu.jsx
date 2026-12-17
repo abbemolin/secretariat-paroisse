@@ -16,7 +16,7 @@ export function useCtxRendu() {
     const toutes = Object.fromEntries(listes.pages.map((p) => [p.slug, p]))
     for (const r of site.menu) for (const g of r.groupes) g.liens = g.liens.filter((l) => { const s = l.lien.replace(/^\/|\/$/g, ''); return !toutes[s] || visibles[s] })
     const articles = listes.articles.filter((a) => !etatPublication(a)).sort((a, b) => (b.epingle ? 1 : 0) - (a.epingle ? 1 : 0) || String(b.date).localeCompare(String(a.date)))
-    return { site, accueil, dims: valeur('images') || {}, photos: valeur('phototheque') || {}, pages: visibles, articles, reutilisables: Object.fromEntries(listes.blocs.map((b) => [b.slug, b])) }
+    return { site, accueil, dims: valeur('images') || {}, photos: valeur('phototheque') || {}, pages: visibles, articles, reutilisables: Object.fromEntries(listes.blocs.map((b) => [b.slug, b])), sons: valeur('sons') || { series: [] } }
   }, [publie, valeur, listes])
 }
 

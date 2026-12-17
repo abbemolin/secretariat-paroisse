@@ -8,7 +8,7 @@ import { useSite } from './contexte.jsx'
 import { ADRESSES_FIXES, LIBELLES_SPECIAUX, SITE_URL, adresseDe, etatPublication, liensDe, photosDe, siteApi } from './donnees.js'
 import { BandeauPublication } from './SiteTuile.jsx'
 
-const vers = (c) => { const [t, s] = c.split('/'); return t === 'pages' ? '/site/page/' + s : t === 'articles' ? '/site/article/' + s : t === 'blocs' ? '/site/bloc/' + s : t === 'site' ? '/site/menu' : t === 'accueil' ? '/site/accueil' : t === 'phototheque' || t === 'images' ? '/site/photos' : '/site' }
+const vers = (c) => { const [t, s] = c.split('/'); return t === 'pages' ? '/site/page/' + s : t === 'articles' ? '/site/article/' + s : t === 'blocs' ? '/site/bloc/' + s : t === 'site' ? '/site/menu' : t === 'accueil' ? '/site/accueil' : t === 'sons' ? '/site/sons' : t === 'phototheque' || t === 'images' ? '/site/photos' : '/site' }
 const genreDe = (c) => ({ pages: 'Page', articles: 'Article', blocs: 'Bloc réutilisable', corbeille: 'Corbeille' }[c.split('/')[0]] || '')
 
 export default function SitePublier() {

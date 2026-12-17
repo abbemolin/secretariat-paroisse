@@ -614,7 +614,10 @@ export async function demoApi(action, p) {
     case 'site.suivi': return { etat: 'completed', resultat: 'success' }
     case 'site.drive': return []
     case 'site.liens': return Object.fromEntries((p.urls || []).map((u) => [u, /introuvable/.test(u) ? 404 : 200]))
-    case 'site.reglages': case 'site.reglagesEcrire': return { cle_ok: true, cle_propre: false, depot: 'abbemolin/site-croix-glorieuse', url: 'https://nouveau.croix-glorieuse.org' }
+    case 'site.reglages': case 'site.reglagesEcrire': return { cle_ok: true, cle_propre: false, depot: 'abbemolin/site-croix-glorieuse', url: 'https://nouveau.croix-glorieuse.org', sons_depot: 'abbemolin/sons-croix-glorieuse', sons_url: 'https://abbemolin.github.io/sons-croix-glorieuse' }
+    case 'site.sonEnvoyer': { const c = String(p.serie) + '/' + String(p.nom).toLowerCase().replace(/\.[a-z0-9]+$/, '').replace(/[^a-z0-9]+/g, '-') + '.mp3'; (etat.sons = etat.sons || []).push({ chemin: c, taille: Math.floor(String(p.base64).length * 3 / 4) }); return { src: 'https://abbemolin.github.io/sons-croix-glorieuse/' + c, chemin: c } }
+    case 'site.sonsFichiers': return { url: 'https://abbemolin.github.io/sons-croix-glorieuse', fichiers: (etat.sons || []).map((f) => ({ ...f, src: 'https://abbemolin.github.io/sons-croix-glorieuse/' + f.chemin })) }
+    case 'site.sonSupprimer': etat.sons = (etat.sons || []).filter((f) => f.chemin !== p.chemin); return { supprime: p.chemin }
     case 'site.tester': return { message: '✓ Dépôt abbemolin/site-croix-glorieuse : lecture et écriture.' }
     case 'site.evenements': return etat.evenements || []
     case 'annonces.liste': return etat.annoncesNl.slice().sort((a, b) => (b.prioritaire ? 1 : 0) - (a.prioritaire ? 1 : 0) || (a.ordre ?? 1e9) - (b.ordre ?? 1e9))

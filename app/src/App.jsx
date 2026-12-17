@@ -1,12 +1,13 @@
 import { Suspense, createContext, lazy, useCallback, useContext, useEffect, useState } from 'react'
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { BoutonRecherche } from './pages/RechercheGlobale.jsx'
-import { CalendarClock, Hourglass, Globe, FileText, PanelTop, Images, Send, Recycle, Menu as IconeMenu } from 'lucide-react'
+import { CalendarClock, Hourglass, Globe, FileText, PanelTop, Images, Send, Recycle, Headphones, Menu as IconeMenu } from 'lucide-react'
 import { Home, Mail, CalendarDays, FolderHeart, FolderOpen, Users, Settings, UserCircle, LogOut, Bell, CloudOff, RefreshCw, ScrollText, GraduationCap, HeartHandshake, Mountain, Flame, BookOpen, BookMarked, BarChart3, LifeBuoy, MoreHorizontal, X, Megaphone, CalendarRange, Newspaper, ChevronDown, Church, BookOpenText, Sun, Cross, BookHeart, Smartphone, Sparkles, ClipboardList, Contact, Music } from 'lucide-react'
 import { api, ecrireToken, enCache, fournir, lireToken, quandSessionExpire, estDemo, suivreFile, suivreReseau, viderFile, fileAttente } from './api.js'
 import { demarrerActualisation } from './actualisation.js'
 import { derniereMiseAJour, preparerHorsLigne } from './horsligne.js'
 import { Chargement, FournisseurNotif, ROLES, dateRelative, useNotif } from './ui.jsx'
+import { FournisseurLecteur } from './lecteur.jsx'
 import Connexion from './pages/Connexion.jsx'
 import { peutVoir, peutModifier } from './acces.js'
 import { definirTuileLiturgie } from './affichage.js'
@@ -126,6 +127,7 @@ const MENU_SITE = [
   { to: '/site/accueil', label: 'Accueil du site', court: 'Accueil', icone: PanelTop, bas: true },
   { to: '/site/menu', label: 'Menu', icone: IconeMenu },
   { to: '/site/photos', label: 'Photos', icone: Images },
+  { to: '/site/sons', label: 'Sons (podcasts, contes)', court: 'Sons', icone: Headphones },
   { to: '/site/blocs', label: 'Blocs réutilisables', icone: Recycle },
   { to: '/site/publier', label: 'Publier', icone: Send, bas: true },
   { to: '/site/reglages', label: 'Réglages du site', icone: Settings }
@@ -449,6 +451,7 @@ function Cadre() {
   const pleinEcran = /^\/site\/(page|article|bloc)\/|^\/site\/accueil/.test(loc.pathname)   // éditeur du site : toute la largeur
   if (loc.pathname === '/tuiles') return <Navigate to="/" replace />   // ancien écran des tuiles : fusionné avec l'accueil
   return (
+    <FournisseurLecteur>
     <div className="flex h-full">
       <aside className="hidden w-60 shrink-0 flex-col bg-nuit text-white lg:flex">
         <div className="flex items-center gap-3 px-5 py-6">
@@ -543,5 +546,6 @@ function Cadre() {
         {plus && <MenuPlus menu={menu} onFermer={() => setPlus(false)} />}
       </div>
     </div>
+    </FournisseurLecteur>
   )
 }
