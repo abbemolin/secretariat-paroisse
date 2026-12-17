@@ -41,6 +41,10 @@ Les utilisateurs (curé, vicaire, secrétaire) ont leur **propre compte dans l'a
   dans le Drive (`Dossiers/<Type>/<Année>`), mails rattachés, historique.
   Génère l'**extrait de baptême B14** et le **B6 – entrée en catéchuménat** (formulaires reproduits, sur papier blanc),
   et l'extrait du registre des sépultures. Le n° d'acte est saisi à la main.
+- **Rendez-vous avec le curé** (première communion, `RendezVous.gs`) : plages ouvertes au coup par coup, réservation en ligne par un lien envoyé par mail
+  (`rendez-vous/`), agenda Google à part « Rendez-vous du curé », confirmation, rappel la veille, déplacement ou annulation par les parents jusqu'à la veille.
+- **40 Heures** (`QuaranteHeures.gs`, curé, vicaire, secrétaire) : inscriptions à l'adoration, 46 heures calculées chaque année, deux adorateurs par heure ; page du site `/40-heures/`
+  (dépôt `site-croix-glorieuse`, adresse stable `secretariat.croix-glorieuse.org/40-heures/`) ; confirmation, rappel, remerciement, planning, affiche.
 - **Documents** : Drive du secrétariat (Dossiers, Modèles, Partage) + vue **« À ranger »** pour reclasser le reste du Drive.
 - **Partitions** (tuile Liturgie, ouverte à toute l'équipe), onglet **Messe** : n'importe quelle messe du missel de 1962, cherchée par son nom ou par sa date ;
   livret composé selon les règles de la paroisse (Kyriale selon la classe et le temps, Credo III, *Ite missa est*, préface

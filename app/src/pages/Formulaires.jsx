@@ -154,7 +154,7 @@ function EnvoiModale({ f, onFermer, onEnvoye }) {
   const promos = useCharger(() => (f.ecole ? api('promotions.liste') : Promise.resolve(null)), [])
   const ecoles = (cate.data?.ecoles || []).filter((x) => x.nom)
   const choisie = ecoles.find((x) => x.nom === ecole)
-  const rdv = f.cle === 'premiere_communion' && reglages.url_rdv_cure
+  const rdv = f.cle === 'premiere_communion' && (reglages.url_rdv_paroisse || reglages.url_rdv_cure)
   const proposition = useMemo(() => {
     const t = texteParDefaut(f.cle, { paroisse: reglages.paroisse, vers, promo: promos.data?.[`${f.cle}|${anneeScolaireActuelle()}`], rdv })
     return d && vers === 'parent' ? t.replace(/^Bonjour,\n\n/, 'Bonjour,\n\nMerci pour votre demande faite sur le site de la paroisse. ') : t
@@ -167,7 +167,7 @@ function EnvoiModale({ f, onFermer, onEnvoye }) {
     setEnvoi(true)
     try {
       const base = location.href.split('#')[0].replace(/[?].*$/, '').replace(/[^/]*$/, '')
-      const boutons = rdv ? [{ texte: 'Prendre rendez-vous avec Monsieur le Curé', url: reglages.url_rdv_cure, image: `${base}mail/rdv-cure.png`, imageSeule: true }] : []
+      const boutons = rdv ? [{ texte: 'Prendre rendez-vous avec Monsieur le Curé', url: rdv, image: `${base}mail/rdv-cure.png`, imageSeule: true }] : []
       const r = await api('formulaires.envoyer', { formulaire: f.cle, email: dest, nom: vers === 'ecole' ? ecole : nom, ecole: vers === 'ecole' ? ecole : '', sujet, texte: texte ?? proposition, boutons, demande_id: d?.id || '' })
       notifier('Formulaire envoyé'); onEnvoye(r)
     } catch (e) { notifier(e.message, 'erreur'); setEnvoi(false) }

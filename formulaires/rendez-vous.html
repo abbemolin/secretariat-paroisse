@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<title>Rendez-vous avec Monsieur le Curé – Paroisse La Croix glorieuse</title>
+<link rel="icon" href="../logo-128.png"><link rel="apple-touch-icon" href="../logo-128.png">
+<meta name="theme-color" content="#521a22">
+<!-- Réservation d'un rendez-vous de première communion : ?d=…&k=… (lien personnel), ?c=… (lien commun), ?m=… (déplacer, annuler). -->
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#faf7f2;font-family:Arial,Helvetica,sans-serif;color:#2b2224;font-size:16px}
+.entete{background:#521a22;color:#fff;padding:14px 18px;display:flex;align-items:center;gap:12px}
+.entete img{width:44px;height:44px;border-radius:50%;background:#fff}
+.entete b{font-family:Georgia,serif;font-size:19px;display:block}.entete span{font-size:13px;color:#e8c9a8}
+main{max-width:600px;margin:0 auto;padding:16px}
+.carte{background:#fff;border-radius:12px;box-shadow:0 1px 8px rgba(82,26,34,.07);padding:18px 16px;margin-bottom:14px}
+h1{font-family:Georgia,serif;color:#521a22;font-size:24px;line-height:1.2;margin:0 0 8px}
+h2{font-family:Georgia,serif;color:#521a22;font-size:19px;margin:0 0 4px}
+p{line-height:1.5;margin:8px 0}
+.petit{font-size:14px;color:#6b5b55;line-height:1.45}
+.jour{border-top:1px solid #f0e6dc;padding:14px 0 10px}.jour:first-of-type{border-top:0}
+.jour h3{font-size:16px;margin:0 0 9px;color:#2b2224}.jour h3:first-letter{text-transform:uppercase}
+.heures{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px}
+.heures button{min-height:46px;border:1px solid #dcc9ba;background:#fff;color:#521a22;border-radius:9px;font:inherit;font-weight:bold;cursor:pointer}
+.heures button:hover{border-color:#521a22}
+.heures button[aria-pressed=true]{background:#521a22;color:#fff;border-color:#521a22}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid #d08c4c;outline-offset:2px}
+label{display:block;font-size:14px;color:#5b4a45;margin:12px 0 4px}
+input{width:100%;border:1px solid #d9c8bb;border-radius:8px;padding:12px;font:inherit;background:#fff}
+.grille{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}@media(max-width:460px){.grille{grid-template-columns:1fr}}
+.choisi{font-family:Georgia,serif;font-size:21px;line-height:1.3;color:#521a22;margin:4px 0}.choisi:first-letter{text-transform:uppercase}
+.bouton{display:block;width:100%;min-height:48px;border:1px solid #dcc9ba;background:#fff;color:#521a22;border-radius:10px;padding:11px 16px;font:inherit;cursor:pointer;margin-top:10px}
+.principal{background:#521a22;border-color:#521a22;color:#fff;font-weight:bold}
+.bouton:disabled{opacity:.6;cursor:wait}
+.info{background:#faf3ea;border-radius:8px;padding:11px 13px;line-height:1.45;margin:10px 0}
+.erreur{background:#fdeceb;color:#8a1f17;border-radius:8px;padding:11px 13px;margin:12px 0;line-height:1.45}
+.ok{background:#e8f5ec;color:#1d5e33;border-radius:8px;padding:11px 13px;margin:0 0 12px;line-height:1.45}
+.piege{position:absolute;left:-9999px;height:0;overflow:hidden}
+</style></head>
+<body>
+<div class="entete"><img src="../logo-128.png" alt=""><div><b>Paroisse La Croix glorieuse</b><span>Rendez-vous avec Monsieur le Curé</span></div></div>
+<main id="page" aria-live="polite"><div class="info">Chargement des créneaux…</div></main>
+<script>
+(function () {
+  var URL_SCRIPT = __URL_SCRIPT__;
+  var q = new URLSearchParams(location.search), cle = {};
+  ['d', 'k', 'c', 'm'].forEach(function (k) { if (q.get(k)) cle[k] = q.get(k); });
+  var page = document.getElementById('page');
+  var e = null, f = {}, choix = null, vue = '', message = '', bonne = '', occupe = false;
+  var P = { timeZone: 'Europe/Paris' };
+  function o(x) { return Object.assign({}, P, x); }
+  function h(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function jour(iso) { return new Date(iso).toLocaleDateString('fr-FR', o({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })); }
+  function heure(iso) { return new Date(iso).toLocaleTimeString('fr-FR', o({ hour: '2-digit', minute: '2-digit' })).replace(/^0/, '').replace(':', ' h ').replace(/ 00$/, ''); }
+  function appel(action, p) {
+    return fetch(URL_SCRIPT, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: action, payload: Object.assign({}, cle, p || {}) }) })
+      .then(function (r) { return r.json(); }, function () { throw new Error('La connexion n\'a pas fonctionné. Vérifiez votre réseau, puis réessayez.'); })
+      .then(function (r) { if (!r.ok) { var x = new Error(r.message || 'Erreur'); x.code = r.code; throw x; } return r.data; });
+  }
+  function recevoir(d) {
+    e = d; choix = null; vue = '';
+    var pre = d.prerempli || {};
+    ['enfant_prenoms', 'enfant_nom', 'contact_nom', 'email', 'telephone'].forEach(function (k) { if (!f[k]) f[k] = pre[k] || ''; });
+  }
+  function bandeau() { return (bonne ? '<div class="ok" role="status">' + h(bonne) + '</div>' : '') + (message ? '<div class="erreur" role="alert">' + h(message) + '</div>' : ''); }
+  function champ(k, libelle, type, auto) { return '<div><label for="f-' + k + '">' + libelle + '</label><input id="f-' + k + '" data-k="' + k + '" type="' + (type || 'text') + '"' + (auto ? ' autocomplete="' + auto + '"' : '') + ' value="' + h(f[k]) + '"></div>'; }
+
+  function listeCreneaux() {
+    if (!e.creneaux.length) return '<div class="info">Aucun créneau n\'est disponible pour le moment. De nouvelles dates seront ouvertes : revenez sur cette page avec le même lien, ou appelez le secrétariat au <a href="tel:0388360842">03 88 36 08 42</a>.</div>';
+    var jours = [], m = {};
+    e.creneaux.forEach(function (c) { var j = jour(c.debut); if (!m[j]) { m[j] = []; jours.push(j); } m[j].push(c); });
+    return jours.map(function (j) {
+      return '<section class="jour"><h3>' + h(j) + '</h3><div class="heures">' + m[j].map(function (c) {
+        return '<button type="button" data-creneau="' + c.debut + '" aria-pressed="' + (choix === c.debut) + '">' + h(heure(c.debut)) + '</button>'; }).join('') + '</div></section>';
+    }).join('');
+  }
+  function coordonnees() {
+    var connu = e.prerempli && e.prerempli.enfant_prenoms && e.prerempli.enfant_nom;
+    return '<div class="carte" id="suite"><h2>Votre rendez-vous</h2><p class="choisi">' + h(jour(choix)) + ' à ' + h(heure(choix)) + '</p><p class="petit">' + h(e.lieu) + '</p>' +
+      (connu ? '<p>Première communion de <strong>' + h(f.enfant_prenoms) + '</strong></p>' : '<div class="grille">' + champ('enfant_prenoms', 'Prénom de l\'enfant') + champ('enfant_nom', 'Nom de l\'enfant') + '</div>') +
+      champ('contact_nom', 'Votre prénom et votre nom', 'text', 'name') +
+      '<div class="grille">' + champ('email', 'E-mail', 'email', 'email') + champ('telephone', 'Téléphone', 'tel', 'tel') + '</div>' +
+      '<div class="piege" aria-hidden="true"><label>Site web<input id="site_web" tabindex="-1" autocomplete="off"></label></div>' + bandeau() +
+      '<button type="button" class="bouton principal" data-act="reserver"' + (occupe ? ' disabled' : '') + '>' + (occupe ? 'Réservation…' : 'Réserver ce rendez-vous') + '</button>' +
+      '<p class="petit">Ces informations servent seulement à ce rendez-vous. Elles sont effacées un an après.</p></div>';
+  }
+  function rendre() {
+    var r = e.rdv, t = '';
+    if (r && vue !== 'deplacer') {
+      t = '<div class="carte">' + bandeau() + '<h1>' + (r.passe ? 'Votre rendez-vous a eu lieu' : 'Votre rendez-vous') + '</h1><p>Première communion de <strong>' + h(r.enfant) + '</strong></p>' +
+        '<p class="choisi">' + h(jour(r.debut)) + ' à ' + h(heure(r.debut)) + '</p><p>' + h(r.lieu) + '</p>';
+      if (vue === 'annuler') t += '<div class="info">Annuler ce rendez-vous ? Le créneau sera proposé à une autre famille.</div><button type="button" class="bouton principal" data-act="annuler-oui"' + (occupe ? ' disabled' : '') + '>' + (occupe ? 'Annulation…' : 'Annuler le rendez-vous') + '</button><button type="button" class="bouton" data-act="retour">Garder le rendez-vous</button>';
+      else if (r.modifiable) t += '<p class="petit">Vous pouvez le déplacer ou l\'annuler jusqu\'à la veille.</p><button type="button" class="bouton" data-act="deplacer">Choisir un autre créneau</button><button type="button" class="bouton" data-act="annuler">Annuler le rendez-vous</button>';
+      else if (!r.passe) t += '<div class="info">C\'est aujourd\'hui : en cas d\'empêchement, appelez le secrétariat au <a href="tel:0388360842">03 88 36 08 42</a>.</div>';
+      page.innerHTML = t + '</div>';
+      return;
+    }
+    t = '<div class="carte">' + (choix && !r ? '' : bandeau()) + '<h1>' + (r ? 'Choisir un autre créneau' : 'Choisissez votre créneau') + '</h1>' +
+      (r ? '<p>Votre rendez-vous actuel : ' + h(jour(r.debut)) + ' à ' + h(heure(r.debut)) + '. Il reste réservé tant que vous n\'avez pas confirmé le nouveau.</p>'
+        : '<p>Rendez-vous avec Monsieur le Curé pour préparer la première communion' + (e.prerempli && f.enfant_prenoms ? ' de <strong>' + h(f.enfant_prenoms) + '</strong>' : '') + '.</p><p class="petit">' + h(e.lieu) + '</p>') + listeCreneaux() +
+      (r ? (choix ? '<p class="choisi" id="suite">' + h(jour(choix)) + ' à ' + h(heure(choix)) + '</p><button type="button" class="bouton principal" data-act="reserver"' + (occupe ? ' disabled' : '') + '>' + (occupe ? 'Enregistrement…' : 'Confirmer ce créneau') + '</button>' : '') + '<button type="button" class="bouton" data-act="retour">Garder mon rendez-vous actuel</button>' : '') + '</div>';
+    page.innerHTML = t + (choix && !r ? coordonnees() : '');
+  }
+  function lancer(promesse) {
+    occupe = true; message = ''; bonne = ''; rendre();
+    return promesse.catch(function (x) {
+      occupe = false; message = x.message;
+      if (x.code !== 'PRIS') { rendre(); return; }
+      // créneau pris entre-temps : la liste est relue, la saisie est gardée
+      var v = vue;
+      return appel('rdv.public').then(function (d) { recevoir(d); vue = d.rdv ? v : ''; rendre(); scrollTo(0, 0); }, rendre);
+    });
+  }
+  function reserver() {
+    if (!e.rdv) {
+      var manque = ['enfant_prenoms', 'enfant_nom', 'contact_nom', 'email', 'telephone'].filter(function (k) { return !String(f[k]).trim(); })[0];
+      if (!manque && !/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(f.email.trim())) manque = 'email';
+      if (manque) { message = manque === 'email' && f.email.trim() ? 'Cette adresse e-mail n\'est pas valable.' : 'Merci de remplir tous les champs.'; rendre(); var z = document.getElementById('f-' + manque); if (z) z.focus(); return; }
+    }
+    var deplace = !!e.rdv, piege = document.getElementById('site_web');
+    lancer(appel('rdv.reserver', { debut: choix, infos: f, site_web: piege ? piege.value : '' }).then(function (d) {
+      occupe = false;
+      if (!d.rdv) { message = 'La réservation n\'a pas fonctionné.'; rendre(); return; }
+      e.rdv = d.rdv; cle = { m: d.jeton }; choix = null; vue = '';
+      bonne = (deplace ? 'Votre rendez-vous est déplacé. ' : 'Votre rendez-vous est confirmé. ') + (d.mail ? 'Un mail de confirmation vient de vous être envoyé.' : 'Le mail de confirmation n\'a pas pu partir : notez bien la date et l\'heure.');
+      rendre(); scrollTo(0, 0);
+    }));
+  }
+  page.addEventListener('input', function (ev) { var k = ev.target.getAttribute('data-k'); if (k) f[k] = ev.target.value; });
+  page.addEventListener('click', function (ev) {
+    var b = ev.target.closest('button'); if (!b || occupe) return;
+    var c = b.getAttribute('data-creneau'), a = b.getAttribute('data-act');
+    if (c) { choix = c; message = ''; bonne = ''; rendre(); var s = document.getElementById('suite'); if (s) s.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'nearest' }); return; }
+    if (a === 'reserver') return reserver();
+    message = ''; bonne = '';
+    if (a === 'retour') { vue = ''; choix = null; rendre(); }
+    if (a === 'annuler') { vue = 'annuler'; rendre(); }
+    if (a === 'deplacer') { occupe = true; b.textContent = 'Chargement…'; appel('rdv.public').then(function (d) { occupe = false; recevoir(d); vue = 'deplacer'; rendre(); scrollTo(0, 0); }, function (x) { occupe = false; message = x.message; rendre(); }); }
+    if (a === 'annuler-oui') lancer(appel('rdv.annuler').then(function (d) { occupe = false; recevoir(d); bonne = 'Votre rendez-vous est annulé. Vous pouvez en choisir un autre ci-dessous.'; rendre(); scrollTo(0, 0); }));
+  });
+  if (!cle.d && !cle.c && !cle.m) { page.innerHTML = '<div class="carte"><h1>Lien incomplet</h1><p>Ouvrez cette page avec le lien reçu par mail de la paroisse, ou appelez le secrétariat au <a href="tel:0388360842">03 88 36 08 42</a>.</p></div>'; return; }
+  appel('rdv.public').then(function (d) { recevoir(d); rendre(); }).catch(function (x) { page.innerHTML = '<div class="carte"><div class="erreur" role="alert">' + h(x.message) + '</div><p>Secrétariat de la paroisse : <a href="tel:0388360842">03 88 36 08 42</a></p></div>'; });
+})();
+</script>
+</body></html>

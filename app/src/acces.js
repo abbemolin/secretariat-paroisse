@@ -43,6 +43,7 @@ export function niveau(u, zone, sorte) {
 /** peut('mail'), peut('cor_unum'), peut('dossiers:confirmand')… */
 export function peutVoir(u, d) {
   if (!d) return true
+  if (d === 'quarante') return ['admin', 'cure', 'vicaire', 'secretaire'].includes(u.role)   // 40 Heures : curé, vicaire, secrétaire
   if (ANCIENS.includes(d)) return u.droits.includes(d)
   const [z, s] = d.split(':')
   return niveau(u, z, s) >= 1

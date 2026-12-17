@@ -120,10 +120,11 @@ function zoneAction_(action) {
   if (/^(mail\.|tri\.)/.test(action)) return 'courrier';
   if (action === 'agenda.rendezvous') return 'agenda';
   if (/^agenda\./.test(action)) return 'agenda';
-  if (/^(dossiers\.|promotions\.|conf\.)/.test(action)) return 'dossiers';
+  if (/^(dossiers\.|promotions\.|conf\.|rendezvous\.)/.test(action)) return 'dossiers';
   if (/^(cate\.|livres\.)/.test(action)) return 'catechisme';
   if (/^(espace\.|textes\.|calendrier\.|catechumenat\.|parrain\.)/.test(action)) return 'catechumenat';
   if (/^cor\./.test(action)) return 'cor_unum';
+  if (/^quarante\./.test(action)) return 'quarante';
   if (/^retraites\./.test(action)) return 'retraites';
   if (/^extraits\./.test(action)) return 'extraits';
   if (/^documents\./.test(action)) return 'documents';
@@ -155,6 +156,7 @@ function verifierAcces_(action, p, s, route) {
   if (/^(extraits\.signer|extraits\.signature|dossiers\.signerB6|dossiers\.courrier)$/.test(action) && !s.acces.signer) throw interdit_('Vous n\'êtes pas autorisé(e) à signer.');
   var zone = zoneAction_(action);
   if (!zone) { if (route.droit && s.droits.indexOf(route.droit) === -1) throw interdit_(); return; }
+  if (zone === 'quarante') { if (QH_ROLES.indexOf(s.role) === -1) throw interdit_(); return; }   // 40 Heures : curé, vicaire, secrétaire
   var ecrit = !LECTURE_.test(action);
   if (action === 'registres') ecrit = !!(p.inscrire || p.depart);
   if (action === 'statistiques') ecrit = false;
@@ -173,7 +175,8 @@ function verifierAcces_(action, p, s, route) {
 function verifierDossier_(action, p, s, ecrit) {
   var id = p.id || p.dossierId || p.dossier_id;
   var sorte = '';
-  if (action === 'dossiers.creer' || action === 'promotions.fixer' || action === 'promotions.liste') sorte = p.type || '';
+  if (/^rendezvous\./.test(action)) sorte = 'premiere_communion';   // rendez-vous avec le curé : mêmes droits que les premières communions
+  else if (action === 'dossiers.creer' || action === 'promotions.fixer' || action === 'promotions.liste') sorte = p.type || '';
   else if (/^conf\./.test(action)) sorte = 'confirmand';
   else if (action === 'dossiers.importerCatechumenes') sorte = 'catechumene';
   else if (id && action !== 'dossiers.liste') { var d = lignes_('Dossiers').filter(function (x) { return x.id === id; })[0]; if (d) sorte = d.type; }

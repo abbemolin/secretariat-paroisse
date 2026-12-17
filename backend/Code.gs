@@ -16,6 +16,8 @@
  *   Tri.gs        tri automatique des mails entrants (mots-clés, réponse auto horaires)
  *   Contacts.gs   contacts (Google Contacts) : fiches, foyers, groupes automatiques, import, doublons, envois groupés
  *   Newsletter.gs tuile « Annonces et newsletter » (annonces, feuille de semaine, newsletter Brevo)
+ *   RendezVous.gs rendez-vous avec le curé (plages, réservation en ligne par lien, rappels)
+ *   QuaranteHeures.gs inscriptions à l'adoration pendant les 40 Heures
  *   Livret.gs     livret de chant grégorien (livrets enregistrés, partitions validées, Drive, envoi)
  *   Installation.gs  installer() à lancer une fois
  */
@@ -87,6 +89,8 @@ function doPost(e) {
     if (/^par\./.test(action)) return json_({ ok: true, data: actionParrain_(action, p) });
     if (/^rej\./.test(action)) return json_({ ok: true, data: actionRejoindre_(action, p) });
     if (/^chef\./.test(action)) return json_({ ok: true, data: actionChef_(action, p) });
+    if (/^qh\./.test(action)) return json_({ ok: true, data: actionQhPublique_(action, p) });
+    if (/^rdv\./.test(action)) return json_({ ok: true, data: actionRdvPublique_(action, p) });
     if (/^ret\./.test(action)) return json_({ ok: true, data: actionRetraitePublique_(action, p) });
     if (/^esp\./.test(action)) return json_({ ok: true, data: actionEspace_(action, p) });
     if (/^cpt\./.test(action)) return json_({ ok: true, data: actionCompte_(action, p) });
@@ -328,6 +332,18 @@ var ROUTES = {
   'livres.liste':          { fn: function (p, s) { return listerLivres_(p, s); }, droit: 'dossiers' },
   'livres.catalogue':      { fn: function (p, s) { return ecrireCatalogue_(p, s); }, droit: 'dossiers' },
   'livres.commande':       { fn: function (p, s) { return modifierCommande_(p, s); }, droit: 'dossiers' },
+  'rendezvous.liste':      { fn: function (p, s) { return listerRdvRoute_(p, s); }, droit: 'dossiers' },
+  'rendezvous.ajouterPlage': { fn: function (p, s) { return ajouterPlageRdvRoute_(p, s); }, droit: 'dossiers' },
+  'rendezvous.retirerPlage': { fn: function (p, s) { return retirerPlageRdvRoute_(p, s); }, droit: 'dossiers' },
+  'rendezvous.annuler':    { fn: function (p, s) { return annulerRdvRoute_(p, s); }, droit: 'dossiers' },
+  'rendezvous.inviter':    { fn: function (p, s) { return inviterRdvRoute_(p, s); }, droit: 'dossiers' },
+  'rendezvous.regler':     { fn: function (p, s) { return ecrireRdvReglagesRoute_(p, s); }, droit: 'dossiers' },
+  'quarante.liste':        { fn: function (p, s) { return listerQhRoute_(p, s); } },
+  'quarante.ouvrir':       { fn: function (p, s) { return ouvrirQhRoute_(p, s); } },
+  'quarante.heure':        { fn: function (p, s) { return heureQhRoute_(p, s); } },
+  'quarante.ajouter':      { fn: function (p, s) { return ajouterQhRoute_(p, s); } },
+  'quarante.retirer':      { fn: function (p, s) { return retirerQhRoute_(p, s); } },
+  'quarante.ecrire':       { fn: function (p, s) { return ecrireQhRoute_(p, s); } },
   'retraites.lire':        { fn: function (p, s) { return lireRetraite_(p, s); }, droit: 'dossiers' },
   'retraites.ecrire':      { fn: function (p, s) { return ecrireRetraite_(p, s); }, droit: 'dossiers' },
   'retraites.supprimer':   { fn: function (p, s) { return supprimerRetraite_(p, s); }, droit: 'dossiers' },
@@ -658,6 +674,7 @@ function reglages_() {
   Object.keys(REGLAGES_DEFAUT).forEach(function (k) { r[k] = REGLAGES_DEFAUT[k]; });
   var stock = json2_(props_().getProperty('REGLAGES'), {});
   Object.keys(stock).forEach(function (k) { r[k] = stock[k]; });
+  r.url_rdv_paroisse = lienRdvCommun_();   // réservation de la paroisse (RendezVous.gs), si elle est en service
   return r;
 }
 function ecrireReglages_(p, s) {

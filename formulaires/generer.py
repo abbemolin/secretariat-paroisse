@@ -264,7 +264,11 @@ MODELE = """<meta charset="utf-8">
         if (SUR_PLACE && ICI && r.data && r.data.dossier_id) {{ location.href = '../#/dossiers/' + r.data.dossier_id; return; }}
         form.querySelectorAll('fieldset,.cg-consent,button').forEach(function(x){{ x.style.display = 'none'; }});
         afficher('Merci ! Votre demande a bien été transmise au secrétariat de la paroisse. Nous vous recontacterons prochainement.', true);
-        if (infosRdv && infosRdv.integre) {{
+        if (r.data && r.data.rdv) {{   // réservation de la paroisse : lien personnel, déjà rempli
+          var rr = document.createElement('p');
+          rr.innerHTML = '<strong style="color:#521a22">Rendez-vous avec Monsieur le Curé :</strong> merci de choisir votre créneau dès maintenant.<br><a class="cg-rdv" href="' + echap(r.data.rdv) + '">Choisir un créneau</a>';
+          form.appendChild(rr);
+        }} else if (infosRdv && infosRdv.integre) {{
           var r2 = document.createElement('div');
           r2.innerHTML = '<p style="margin:1.4em 0 .6em;font-weight:bold;color:#521a22">Rendez-vous avec Monsieur le Curé : merci de vous inscrire rapidement.</p><iframe src="' + echap(infosRdv.integre) + '" style="border:0" width="100%" height="600" frameborder="0"></iframe>';
           form.appendChild(r2);
@@ -340,6 +344,8 @@ for nom in ('paiement', 'livres'):
 (SITE / 'depot' / 'index.html').write_text((sortie / 'depot.html').read_text(encoding='utf-8').replace('__URL_SCRIPT__', json.dumps(URL)), encoding='utf-8')
 (SITE / 'retraite').mkdir(exist_ok=True)
 (SITE / 'retraite' / 'index.html').write_text((sortie / 'retraite.html').read_text(encoding='utf-8').replace('__URL_SCRIPT__', json.dumps(URL)), encoding='utf-8')
+(SITE / 'rendez-vous').mkdir(exist_ok=True)
+(SITE / 'rendez-vous' / 'index.html').write_text((sortie / 'rendez-vous.html').read_text(encoding='utf-8').replace('__URL_SCRIPT__', json.dumps(URL)), encoding='utf-8')
 shutil.copy(sortie.parent / "app" / "public" / "logo-128.png", SITE / "logo-128.png")
 for type_, f in FORMULAIRES.items():
     groupes = "\n".join(
@@ -365,7 +371,7 @@ for type_, f in FORMULAIRES.items():
 
 # ─── Les pages publiques sont aussi servies par l'appli du secrétariat (secretariat.croix-glorieuse.org) ───
 APP_PUBLIC = sortie.parent / "app" / "public"
-for nom in ('premiere-communion', 'profession-de-foi', 'demande-bapteme', 'demande-mariage', 'bapteme-adulte', 'confirmation-adulte', 'certificat-parrain', 'lettre-recommandation', 'confirmation-jeunes', 'depot', 'fraternite', 'rejoindre', 'retraite', 'paiement', 'livres', 'accord-bapteme'):
+for nom in ('premiere-communion', 'profession-de-foi', 'demande-bapteme', 'demande-mariage', 'bapteme-adulte', 'confirmation-adulte', 'certificat-parrain', 'lettre-recommandation', 'confirmation-jeunes', 'depot', 'fraternite', 'rejoindre', 'retraite', 'paiement', 'livres', 'accord-bapteme', 'rendez-vous'):
     if (SITE / nom / 'index.html').exists():
         (APP_PUBLIC / nom).mkdir(exist_ok=True)
         shutil.copy(SITE / nom / 'index.html', APP_PUBLIC / nom / 'index.html')
