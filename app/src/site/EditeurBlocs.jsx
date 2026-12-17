@@ -201,10 +201,11 @@ function FormulaireBloc({ bloc: b, onChange, lectureSeule: ro }) {
       return <div className="space-y-2">
         <div className="grid gap-2 sm:grid-cols-2"><Champ etiquette="Mot devant le numéro" valeur={b.prefixe} onChange={(prefixe) => set({ prefixe })} lectureSeule={ro} placeholder="Rencontre, Séance…" />
           <Champ etiquette="Note sous la frise (facultatif)" valeur={b.note} onChange={(note) => set({ note })} lectureSeule={ro} /></div>
-        <p className="text-xs text-nuit-600/70">Classées par date sur le site ; la prochaine rencontre est mise en avant et les passées grisées automatiquement.</p>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={ro} checked={!!b.historique} onChange={(e) => set({ historique: e.target.checked || undefined })} /> Frise historique (l'année en grand, rien n'est grisé)</label>
+        <p className="text-xs text-nuit-600/70">{b.historique ? 'Date : « 1989 », « 2021-09 » ou « 1989-04-16 ». Laissez le mot devant le numéro vide pour ne pas numéroter.' : 'Classées par date sur le site ; la prochaine rencontre est mise en avant et les passées grisées automatiquement.'}</p>
         <Liste elements={b.items} onChange={(items) => set({ items })} nouveau={() => ({ date: '', titre: '', points: '' })} ajouter="Ajouter une rencontre" lectureSeule={ro}
           rendu={(x, m, i) => <div className="grid gap-2 sm:grid-cols-[11rem_1fr]">
-            <div><span className="text-xs font-semibold text-or-700">{(b.prefixe || 'Rencontre') + ' ' + (i + 1)}</span><ChampDate etiquette="Date" heure={false} valeur={x.date} onChange={(date) => m({ ...x, date: (date || '').slice(0, 10) })} lectureSeule={ro} /></div>
+            <div><span className="text-xs font-semibold text-or-700">{b.historique && !b.prefixe ? 'Étape ' + (i + 1) : (b.prefixe || 'Rencontre') + ' ' + (i + 1)}</span>{b.historique ? <Champ etiquette="Date" valeur={x.date} onChange={(date) => m({ ...x, date })} lectureSeule={ro} placeholder="1989-04-16" /> : <ChampDate etiquette="Date" heure={false} valeur={x.date} onChange={(date) => m({ ...x, date: (date || '').slice(0, 10) })} lectureSeule={ro} />}</div>
             <div className="space-y-1"><Champ etiquette="Thème" valeur={x.titre} onChange={(titre) => m({ ...x, titre })} lectureSeule={ro} />
               <Champ etiquette="Points abordés (un par ligne)" multiligne valeur={Array.isArray(x.points) ? x.points.join('\n') : (x.points || '')} onChange={(points) => m({ ...x, points })} lectureSeule={ro} /></div></div>} />
       </div>
