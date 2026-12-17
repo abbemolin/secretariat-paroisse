@@ -16,7 +16,8 @@ export function ChampLien({ valeur, onChange, autoFocus, lectureSeule, placehold
   const choix = useMemo(() => {
     const l = (listes?.pages || []).filter((p) => !p._etat).map((p) => ({ lien: '/' + p.slug + '/', titre: p.titre }))
     ;(publie?.site?.menu || []).forEach((r) => l.push({ lien: r.lien, titre: r.titre + ' (rubrique)' }))
-    ;[['/', 'Accueil'], ['/horaires/', 'Horaires et agenda'], ['/textes/', 'Textes de la messe du jour'], ['/actualites/', 'Actualités'], ['/annonces/', 'Annonces de la paroisse'], ['/lettre/', 'La lettre du dimanche'], ['/premiere-visite/', 'Première visite ?'], ['/recherche/', 'Rechercher']].forEach(([lien, titre]) => { if (!l.some((x) => x.lien === lien)) l.push({ lien, titre }) })
+    ;[['/', 'Accueil'], ['/horaires/', 'Horaires et agenda'], ['/textes/', 'Textes de la messe du jour'], ['/actualites/', 'Actualités'], ['/annonces/', 'Annonces de la paroisse'], ['/lettre/', 'La lettre du dimanche'], ['/premiere-visite/', 'Première visite ?'], ['/recherche/', 'Rechercher'], ['/audios/', 'Audios (podcasts, contes)']].forEach(([lien, titre]) => { if (!l.some((x) => x.lien === lien)) l.push({ lien, titre }) })
+    ;(publie?.sons?.series || []).forEach((s) => l.push({ lien: '/audios/' + s.id + '/', titre: 'Audios : ' + s.titre }))
     ;(listes?.articles || []).forEach((a) => l.push({ lien: '/actualites/' + a.slug + '/', titre: 'Article : ' + a.titre }))
     return l
   }, [listes, publie])
@@ -37,7 +38,7 @@ export function ChampLien({ valeur, onChange, autoFocus, lectureSeule, placehold
       <input className="champ" value={valeur || ''} placeholder={placeholder} autoFocus={autoFocus} disabled={lectureSeule}
         onChange={(e) => { onChange(e.target.value); setOuvert(true) }} onFocus={() => setOuvert(true)} onBlur={(e) => { onChange(corriger(e.target.value)); setTimeout(() => setOuvert(false), 150) }} />
       {nom && <div className="mt-0.5 text-xs text-nuit-600/80">→ {nom}</div>}
-      {valeur && /^\/[^/]/.test(valeur) && !nom && !ADRESSES_FIXES.includes(valeur) && !/^\/(images|fichiers)\//.test(valeur) && <div className="mt-0.5 text-xs text-red-700">Cette page n'existe pas sur le site.</div>}
+      {valeur && /^\/[^/]/.test(valeur) && !nom && !ADRESSES_FIXES.includes(valeur) && !/^\/(images|fichiers|audios)\//.test(valeur) && <div className="mt-0.5 text-xs text-red-700">Cette page n'existe pas sur le site.</div>}
       {ouvert && !lectureSeule && proposes.length > 0 && (
         <div className="absolute left-0 right-0 z-30 mt-1 max-h-64 overflow-auto rounded-lg border border-nuit-100 bg-white py-1 shadow-lg">
           {proposes.map((c) => <button key={c.lien} type="button" onMouseDown={(e) => { e.preventDefault(); onChange(c.lien); setOuvert(false) }} className="flex w-full items-baseline justify-between gap-3 px-3 py-1.5 text-left text-sm hover:bg-nuit-50"><span className="truncate">{c.titre}</span><span className="shrink-0 text-xs text-nuit-600/60">{c.lien}</span></button>)}

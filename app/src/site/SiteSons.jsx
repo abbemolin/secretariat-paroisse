@@ -7,7 +7,7 @@ import { Interrupteur, Modale, Vide, taille, useConfirmer, useNotif, dateCourte 
 import { BoutonEcouter, dureeCourte } from '../lecteur.jsx'
 import { useSite, useVerrou } from './contexte.jsx'
 import { Champ, ChampDate, ChampImage, urlImage } from './Champs.jsx'
-import { blobEnBase64, siteApi, slugifier, nomSansExtension, altSuggere } from './donnees.js'
+import { SITE_URL, blobEnBase64, siteApi, slugifier, nomSansExtension, altSuggere } from './donnees.js'
 import { SONS_MAX, SONS_VIDE, ORDRES, idCourt, aujourdhui, pistesDe, dureeFichier, allegerMp3 } from './sons.js'
 
 /** Sons envoyés pendant la session : écoutés depuis l'appareil (le dépôt met environ une minute à les mettre en ligne). */
@@ -135,7 +135,7 @@ function Serie({ serie, ro, changer, publie, onSupprimee }) {
           <ChampImage etiquette="Image (carrée de préférence)" src={serie.image} avecAlt={false} lectureSeule={ro} onChange={(v) => maj({ image: v.src })} />
           <label className="block"><span className="etiquette">Ordre des épisodes</span>
             <select className="champ" value={serie.ordre || 'numerote'} disabled={ro} onChange={(ev) => maj({ ordre: ev.target.value })}>{ORDRES.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
-          <p className="text-xs text-nuit-600/70">Pour la montrer sur le site : dans une page, ajoutez le bloc <strong>« Audio »</strong> et choisissez cette série (ou un seul épisode).</p>
+          <p className="text-xs text-nuit-600/70">Sur le site, la série a sa page : <a className="underline" href={SITE_URL + '/audios/' + serie.id + '/'} target="_blank" rel="noopener">/audios/{serie.id}/</a> (dès qu'un épisode est visible), et une carte sur la page <strong>Audios</strong>. Pour la montrer aussi ailleurs : bloc <strong>« Audio »</strong> dans une page.</p>
           {!ro && <button className="flex items-center gap-1 text-xs text-red-700 underline" onClick={supprimerSerie}><Trash2 className="h-3.5 w-3.5" />Supprimer la série</button>}
         </div>
       </aside>
