@@ -56,7 +56,7 @@ export function Champ({ etiquette, valeur, onChange, aide, multiligne, lectureSe
 }
 
 /** Liste d'éléments : ajouter, monter, descendre, supprimer. */
-export function Liste({ elements, onChange, nouveau, rendu, ajouter = 'Ajouter', lectureSeule, horizontal }) {
+export function Liste({ elements, onChange, nouveau, rendu, ajouter = 'Ajouter', lectureSeule, horizontal, max }) {
   const l = elements || []
   const maj = (i, v) => onChange(l.map((x, j) => (j === i ? v : x)))
   const bouger = (i, d) => { const n = l.slice(); const [x] = n.splice(i, 1); n.splice(i + d, 0, x); onChange(n) }
@@ -74,7 +74,7 @@ export function Liste({ elements, onChange, nouveau, rendu, ajouter = 'Ajouter',
           </div>
         ))}
       </div>
-      {!lectureSeule && <button type="button" className="btn-clair w-full border-dashed" onClick={() => onChange([...l, nouveau()])}><Plus className="h-4 w-4" />{ajouter}</button>}
+      {!lectureSeule && !(max && l.length >= max) && <button type="button" className="btn-clair w-full border-dashed" onClick={() => onChange([...l, nouveau()])}><Plus className="h-4 w-4" />{ajouter}</button>}
     </div>
   )
 }

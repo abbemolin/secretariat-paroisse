@@ -39,7 +39,15 @@ function Reglages({ x, m, ro, actions, setActions }) {
               <label className="block"><span className="etiquette">Icône</span><select className="champ" value={c.icone} disabled={ro} onChange={(e) => mm({ ...c, icone: e.target.value })}>{ICONES.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
               <Champ etiquette="Titre" valeur={c.titre} lectureSeule={ro} onChange={(t) => mm({ ...c, titre: t })} />
               <Champ etiquette="Petit texte" valeur={c.texte} lectureSeule={ro} onChange={(t) => mm({ ...c, texte: t })} />
-              <div><span className="etiquette">Lien</span><ChampLien valeur={c.lien} lectureSeule={ro} onChange={(l) => mm({ ...c, lien: l })} /></div></div>} />
+              <div><span className="etiquette">Lien</span><ChampLien valeur={c.lien} lectureSeule={ro} onChange={(l) => mm({ ...c, lien: l })} /></div>
+              <div className="sm:col-span-2"><span className="etiquette">Choix au survol (facultatif)</span>
+                <p className="mb-1.5 text-xs text-nuit-600/70">2 ou 3 choix : au survol (ordinateur) ou au toucher (téléphone), le petit texte laisse place à ces boutons, et la carte ne mène plus au lien ci-dessus. Ex. Baptême : « Enfant » et « Adulte ».</p>
+                <Liste elements={c.choix || []} lectureSeule={ro} max={3} ajouter="Ajouter un choix" nouveau={() => ({ texte: '', lien: '' })} onChange={(ch) => mm({ ...c, choix: ch.length ? ch : undefined })}
+                  rendu={(o, mo) => <div className="grid gap-2 sm:grid-cols-2">
+                    <Champ etiquette="Texte du bouton" valeur={o.texte} lectureSeule={ro} onChange={(t) => mo({ ...o, texte: t })} />
+                    <div><span className="etiquette">Lien</span><ChampLien valeur={o.lien} lectureSeule={ro} onChange={(l) => mo({ ...o, lien: l })} /></div></div>} />
+                {(c.choix || []).length === 1 && <p className="mt-1 text-xs text-amber-700">Un seul choix : il faut en ajouter un deuxième pour qu'ils s'affichent.</p>}
+              </div></div>} />
         </div></>
     case 'annonces':
       return <>{titre}{champ('lienTexte', 'Lien vers toutes les annonces', 'Vide : pas de lien')}<p className="text-xs text-nuit-600/70">Les annonces actives du secrétariat, triées par date. Section cachée s'il n'y en a aucune.</p></>
