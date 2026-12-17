@@ -219,7 +219,7 @@ const qhDemo = () => {
   q.gens.forEach((x) => x.heures.forEach((h) => { compte[h] = (compte[h] || 0) + 1 }))
   const heures = Array.from({ length: 46 }, (_, i) => { const k = qhH(i), m = q.regles[k], auto = QH_AUTO[i] || ''; return { debut: k, n: compte[k] || 0, ferme: m === 'ouverte' ? '' : m || auto, auto, passee: new Date(k) <= new Date() } })
   const o = heures.filter((h) => !h.ferme)
-  return { annee: '2027', debut: qhH(0), fin: qhH(46), ouvert: q.ouvert, lien: 'https://secretariat.croix-glorieuse.org/40-heures/', lieu: 'Église Saint-Louis, 11 rue Saint-Louis, Strasbourg', porte: 'La nuit, la porte de l\'église paraît fermée : il suffit de la pousser pour entrer.', par_heure: 2, quota: 100, heures,
+  return { annee: '2027', debut: qhH(0), fin: qhH(46), ouvert: q.ouvert, lien: 'https://secretariat.croix-glorieuse.org/40-heures/', lieu: 'Église Saint-Louis, 11 rue Saint-Louis, Strasbourg', par_heure: 2, quota: 100, heures,
     bilan: { heures: o.length, vides: o.filter((h) => !h.n).length, seules: o.filter((h) => h.n === 1).length, assurees: o.filter((h) => h.n > 1).length, personnes: q.gens.filter((x) => x.heures.length).length },
     adorateurs: q.gens.filter((x) => x.heures.length).map((x) => ({ ...x })).sort((a, b) => a.nom.localeCompare(b.nom, 'fr')) }
 }

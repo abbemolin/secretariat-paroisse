@@ -42,7 +42,7 @@ var FICHIERS_ATTENDUS = {
     'Profil.gs': ['contient_', 'mesInscriptions_', 173],
     'Propositions.gs': ['feuillesProps_', 'envoyerEtapesDuJour', 182],
     'Push.gs': ['b64url_', 'envoyerPushMasse_', 177],
-    'QuaranteHeures.gs': ['paquesQh_', 'entretienQh_', 291],
+    'QuaranteHeures.gs': ['paquesQh_', 'entretienQh_', 289],
     'Recherche.gs': ['rechercheGlobale_', 'ecrirePrefsAccueil_', 107],
     'Registres.gs': ['registreDuType_', 'registresRoute_', 108],
     'RendezVous.gs': ['feuillesRdv_', 'entretienRdv_', 437],

@@ -57,7 +57,7 @@ pub.createEvent('Pas de messe', new Date(H(8, 12)), new Date(H(8, 13)));
 sansCache();
 let P = post('qh.public', {}).data;
 verif(P.heures.length === 46 && !P.ouvert && P.heures.filter((h) => h.ferme).length === 4, '46 heures, 4 fermées (une messe, Laudes à cheval sur deux heures, obsèques) ' + JSON.stringify(P.heures.filter((h) => h.ferme)));
-verif(!JSON.stringify(P).includes('Muller') && /pousser/.test(P.porte), 'aucun nom propre ; consigne de la porte affichée');
+verif(!JSON.stringify(P).includes('Muller'), 'aucun nom propre');
 post('quarante.ouvrir', { ouvert: true }, C);
 verif(declencheurs.some((t) => t.getHandlerFunction() === 'quaranteHeuresMatin') && post('qh.public', {}).data.ouvert, 'inscriptions ouvertes, tâche du matin installée');
 post('quarante.heure', { heure: H(8, 18), etat: 'ouverte' }, S); post('quarante.heure', { heure: H(8, 12), etat: 'Angélus' }, S);
@@ -71,7 +71,7 @@ let r = post('qh.inscrire', { nom: 'Marie Klein', email: 'Marie@ex.fr', heures: 
 verif(r.ok && r.data.inscrit.mail && r.data.inscrit.heures.length === 2 && !r.data.moi, 'deux heures en une fois');
 verif(!JSON.stringify(r.data).match(/Marie|marie@|[a-f0-9]{32}/), 'ni nom ni lien personnel dans la réponse publique');
 let m = mails.at(-1);
-verif(m.to === 'marie@ex.fr' && /de 3 h à 4 h/.test(m.texte) && /pousser/.test(m.texte), 'confirmation avec les heures et la porte');
+verif(m.to === 'marie@ex.fr' && /de 3 h à 4 h/.test(m.texte), 'confirmation avec les heures');
 const jM = m.texte.match(/40-heures\/\?m=([a-f0-9]{32})/)[1];
 post('qh.inscrire', { nom: 'Luc Klein', email: 'marie@ex.fr', heures: [H(8, 3)] });
 P = post('qh.public', {}).data;

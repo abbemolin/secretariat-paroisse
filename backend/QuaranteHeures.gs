@@ -15,7 +15,6 @@ var QH_ROLES = ['admin', 'cure', 'vicaire', 'secretaire'];
 var QH_PAR_HEURE = 2;
 var QH_QUOTA_GARDE = 10;   // envois Gmail laissés au courrier de la paroisse
 var QH_LIEU = 'Église Saint-Louis, 11 rue Saint-Louis, Strasbourg';
-var QH_PORTE = 'La nuit, la porte de l\'église paraît fermée : il suffit de la pousser pour entrer.';
 var B_QH = 'Voir ou changer mes heures';
 
 // ─── Édition de l'année ───
@@ -91,20 +90,19 @@ function heureLongueQh_(iso) {   // « dimanche 7 février 2027, de 23 h à minu
   return quandRdv_(iso).split(' à ')[0] + ', de ' + nom(a) + ' à ' + nom(b);
 }
 function listeHeuresQh_(l) { return l.slice().sort().map(function (h) { return '- ' + heureLongueQh_(h); }).join('\n'); }
-function deNuitQh_(l) { return l.some(function (h) { var n = Number(heureRdv_(h).slice(0, 2)); return n >= 20 || n < 7; }); }
 function mailQh_(x, sujet, texte, boutons) { return mailRdv_(x, sujet, texte, boutons || []); }
 function boutonQh_(x) { return [{ texte: B_QH, url: urlQh_(x.jeton) }]; }
 function confirmerQh_(x) {
   var l = heuresDe_(x);
   return mailQh_(x, 'Votre inscription aux 40 Heures', 'Bonjour ' + x.nom + ',\n\nMerci ! Votre inscription à l\'adoration du Saint Sacrement, pendant les 40 Heures, est bien enregistrée :\n\n' + listeHeuresQh_(l) + '\n\n' + QH_LIEU +
-    (deNuitQh_(l) ? '\n' + QH_PORTE : '') + '\n\nSi vous avez un empêchement, vous pouvez changer d\'heure ou vous désinscrire jusqu\'à la veille :\n[Bouton : ' + B_QH + ']\n\n' + FORMULE_FIN, boutonQh_(x));
+    '\n\nSi vous avez un empêchement, vous pouvez changer d\'heure ou vous désinscrire jusqu\'à la veille :\n[Bouton : ' + B_QH + ']\n\n' + FORMULE_FIN, boutonQh_(x));
 }
 
 // ─── Page publique ───
 
 function etatPublicQh_(x) {
   var e = editionQh_(), auj = aujourdhui_();
-  return { annee: e.annee, debut: e.debut.toISOString(), fin: e.fin.toISOString(), ouvert: !!qhReglages_().ouvert, termine: Date.now() >= e.fin.getTime(), par_heure: QH_PAR_HEURE, lieu: QH_LIEU, porte: QH_PORTE,
+  return { annee: e.annee, debut: e.debut.toISOString(), fin: e.fin.toISOString(), ouvert: !!qhReglages_().ouvert, termine: Date.now() >= e.fin.getTime(), par_heure: QH_PAR_HEURE, lieu: QH_LIEU,
     heures: heuresQh_().map(function (h) { return { debut: h.debut, n: h.n, ferme: h.ferme }; }),
     moi: x ? { nom: x.nom, email: !!x.email, heures: heuresDe_(x).slice().sort().map(function (h) { return { debut: h, modifiable: jourRdv_(h) > auj }; }) } : null };
 }
@@ -187,7 +185,7 @@ function listerQhRoute_(p, s) {
   var e = editionQh_();
   CacheService.getScriptCache().remove('qh_offices_' + e.annee);   // l'appli relit toujours l'agenda
   var heures = heuresQh_(), gens = adorateursQh_();
-  return { annee: e.annee, debut: e.debut.toISOString(), fin: e.fin.toISOString(), samedi: e.samedi, cendres: e.cendres, ouvert: !!qhReglages_().ouvert, lien: urlQh_(), lieu: QH_LIEU, porte: QH_PORTE, par_heure: QH_PAR_HEURE,
+  return { annee: e.annee, debut: e.debut.toISOString(), fin: e.fin.toISOString(), samedi: e.samedi, cendres: e.cendres, ouvert: !!qhReglages_().ouvert, lien: urlQh_(), lieu: QH_LIEU, par_heure: QH_PAR_HEURE,
     bilan: bilanQh_(heures), heures: heures, quota: MailApp.getRemainingDailyQuota(),
     adorateurs: gens.filter(function (x) { return heuresDe_(x).length; }).map(function (x) { return { id: x.id, nom: x.nom, email: x.email, telephone: x.telephone, heures: heuresDe_(x), cree_le: x.cree_le, source: x.source }; })
       .sort(function (a, b) { return a.nom.localeCompare(b.nom, 'fr'); }) };
@@ -268,7 +266,7 @@ function quaranteHeuresMatin() {
   if (auj === e.samedi || auj === e.dimanche) envoyerTousQh_('rappel_le', avecMail.filter(function (x) { return !x.rappel_le && jourRdv_(x.maj_le) < auj; }), function (x) {
     var l = heuresDe_(x);
     return mailQh_(x, 'Rappel : vos heures d\'adoration pendant les 40 Heures', 'Bonjour ' + x.nom + ',\n\nLes 40 Heures commencent dimanche à 20 h. Nous vous rappelons votre adoration :\n\n' + listeHeuresQh_(l) + '\n\n' + QH_LIEU +
-      (deNuitQh_(l) ? '\n' + QH_PORTE : '') + '\n\nEn cas d\'empêchement, merci de le signaler dès maintenant, pour que le Saint Sacrement ne reste pas seul :\n[Bouton : ' + B_QH + ']\n\n' + FORMULE_FIN, boutonQh_(x));
+      '\n\nEn cas d\'empêchement, merci de le signaler dès maintenant, pour que le Saint Sacrement ne reste pas seul :\n[Bouton : ' + B_QH + ']\n\n' + FORMULE_FIN, boutonQh_(x));
   });
   if (auj === e.cendres || auj === e.lendemain) envoyerTousQh_('merci_le', avecMail.filter(function (x) { return !x.merci_le; }), function (x) {
     return mailQh_(x, 'Merci pour les 40 Heures', 'Bonjour ' + x.nom + ',\n\nMerci d\'avoir veillé auprès du Saint Sacrement pendant les 40 Heures. Grâce à vous et à tous les adorateurs, Notre Seigneur a été adoré de jour comme de nuit.\n\nNous vous souhaitons un saint Carême.\n\n' + FORMULE_FIN);

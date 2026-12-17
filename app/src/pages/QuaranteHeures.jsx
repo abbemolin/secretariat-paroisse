@@ -144,7 +144,7 @@ function texteAnnonce(d) {
   const tete = `Les 40 Heures\nDu ${jour(d.debut)} à ${nomH(num(d.debut))} au ${jour(d.fin)} à ${nomH(num(d.fin))}, le Saint Sacrement est exposé à l'église Saint-Louis, de jour comme de nuit.\n\n`
   const c = !vides.length && !seules.length ? 'Toutes les heures sont assurées, Deo gratias ! Vous pouvez encore venir adorer, et vous inscrire à l\'heure de votre choix :'
     : `Nous cherchons deux adorateurs pour chaque heure.\n\n${vides.length > 20 ? `${vides.length} heures attendent encore quelqu'un.` : [vides.length && `Personne encore :\n${listeParJour(vides)}`, seules.length && `Il manque un adorateur :\n${listeParJour(seules)}`].filter(Boolean).join('\n\n')}\n\nChoisissez votre heure :`
-  return `${tete}${c}\n${d.lien}\n\n${d.porte}`
+  return `${tete}${c}\n${d.lien}`
 }
 function TexteAnnonce({ d, onFermer, copier }) {
   const [t, setT] = useState(() => texteAnnonce(d))
@@ -187,5 +187,5 @@ h1{font-size:67pt;line-height:1;margin:2mm 0 4mm;font-weight:700}.d{font-size:20
 <p class="d">du ${e(jour(d.debut))} à ${nomH(num(d.debut))}<br>au ${e(jour(d.fin))} à ${nomH(num(d.fin))}</p>
 <p class="t">Le Saint Sacrement est exposé à l'église Saint-Louis, de jour comme de nuit. Nous cherchons deux adorateurs pour chaque heure.</p>
 <div class="q">${q.createSvgTag({ cellSize: 4, margin: 0, scalable: true })}</div><p class="i">Choisissez votre heure</p><p class="u">${e(d.lien.replace(/^https:\/\//, '').replace(/\/$/, ''))}</p>
-<p class="p">${e(d.porte)}<br>Sans internet : secrétariat, 03 88 36 08 42</p></div></body></html>`
+<p class="p">Sans internet : secrétariat, 03 88 36 08 42</p></div></body></html>`
 }
