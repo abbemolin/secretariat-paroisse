@@ -60,10 +60,15 @@ const Etiquette = ({ p }) => <>
   {p.epingle && <Pin className="h-3.5 w-3.5 text-or-700" />}
 </>
 
-function LignePage({ p, verrou, vers }) {
+// Pages faites automatiquement par le site : modifiées ailleurs dans l'éditeur
+const AUTOMATIQUES = {
+  '/audios/': { vers: '/site/sons', texte: 'automatique · Sons' },
+  '/actualites/': { vers: '/site/articles', texte: 'automatique · Actualités' },
+}
+function LignePage({ p, verrou, vers, auto }) {
   return <Link to={vers} className="flex items-center gap-2 px-3 py-2 hover:bg-nuit-50/70">
     <span className="min-w-0 flex-1 truncate text-sm">{p.titre || p.slug}</span>
-    <span className="flex shrink-0 items-center gap-1"><Etiquette p={p} />{verrou && <span className="rounded bg-nuit-50 px-1.5 text-[11px] text-nuit-600">✎ {verrou.nom}</span>}</span>
+    <span className="flex shrink-0 items-center gap-1">{auto ? <span className="rounded bg-or-50 px-1.5 text-[11px] text-or-700">{auto}</span> : <Etiquette p={p} />}{verrou && <span className="rounded bg-nuit-50 px-1.5 text-[11px] text-nuit-600">✎ {verrou.nom}</span>}</span>
   </Link>
 }
 
@@ -88,11 +93,11 @@ function ListePages() {
       <div className="relative mb-4"><Search className="absolute left-3 top-2.5 h-4 w-4 text-nuit-600/50" /><input className="champ pl-9" placeholder="Chercher une page…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
       <div className="grid gap-4 lg:grid-cols-2">
         {site.menu.map((r) => {
-          const groupes = r.groupes.map((g) => ({ ...g, pages: g.liens.map((l) => parLien[l.lien] && { ...parLien[l.lien], titre: l.titre }).filter(Boolean).filter(garde) })).filter((g) => g.pages.length)
+          const groupes = r.groupes.map((g) => ({ ...g, pages: g.liens.map((l) => parLien[l.lien] ? { ...parLien[l.lien], titre: l.titre } : AUTOMATIQUES[l.lien] && { slug: l.lien, titre: l.titre, _auto: AUTOMATIQUES[l.lien] }).filter(Boolean).filter(garde) })).filter((g) => g.pages.length)
           if (!groupes.length) return null
           return <section key={r.id} className="carte overflow-hidden">
             <h2 className="border-b border-nuit-100/70 bg-nuit-50/50 px-3 py-2 font-titre text-lg font-semibold">{r.titre}</h2>
-            {groupes.map((g, i) => <div key={i}><div className="px-3 pt-2 text-[11px] font-semibold uppercase tracking-wider text-or-700">{g.titre}</div>{g.pages.map((p) => <LignePage key={p.slug} p={p} verrou={verrou(p)} vers={'/site/page/' + p.slug} />)}</div>)}
+            {groupes.map((g, i) => <div key={i}><div className="px-3 pt-2 text-[11px] font-semibold uppercase tracking-wider text-or-700">{g.titre}</div>{g.pages.map((p) => p._auto ? <LignePage key={p.slug} p={p} vers={p._auto.vers} auto={p._auto.texte} /> : <LignePage key={p.slug} p={p} verrou={verrou(p)} vers={'/site/page/' + p.slug} />)}</div>)}
           </section>
         })}
         {hors.length > 0 && <section className="carte overflow-hidden">
