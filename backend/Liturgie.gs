@@ -291,7 +291,7 @@ function correctionsOrdoValides_(liste) {
   return (Array.isArray(liste) ? liste : []).slice(0, 300).map(function (k) {
     k = k || {};
     var c = { date: String(k.date || '') };
-    if (!/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(c.date) || vus[c.date]) return null;
+    if (!/^(\d{4}-)?(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(c.date) || vus[c.date]) return null;   // AAAA-MM-JJ, ou MM-JJ : chaque année
     vus[c.date] = true;
     ['fete', 'preface', 'note'].forEach(function (f) { var t = textePropre_(k[f], 160); if (t) c[f] = t; });
     if (['1re classe', '2e classe', '3e classe', '4e classe'].indexOf(k.classe) >= 0) c.classe = k.classe;

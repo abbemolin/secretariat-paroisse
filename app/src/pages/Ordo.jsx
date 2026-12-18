@@ -130,7 +130,8 @@ export default function Ordo() {
               </div>
               <div className="ml-[5.25rem] mt-0.5 space-y-0.5 text-[13px] leading-snug text-nuit-600">
                 {x?.messe && <div>{ligneMesse(x.messe)}</div>}
-                {j.choix.length > 0 && <div className="text-or-600">Au choix : {j.choix.join(' · ')}</div>}
+                {x?.plusieurs && <div><button className="underline decoration-nuit-100 underline-offset-2 hover:text-nuit" onClick={(e) => { e.stopPropagation(); nav(`/messe?date=${j.iso}`) }}>{x.plusieurs}</button></div>}
+                {(c2 => c2.length > 0 && <div className="text-or-600">Au choix : {c2.map((c, i) => <span key={i}>{i > 0 && ' · '}<button className="underline decoration-or-300 underline-offset-2 hover:text-or-700" onClick={(e) => { e.stopPropagation(); nav(c.lien) }}>{c.texte}</button></span>)}</div>)([...j.choix, ...(x?.choixJour || [])])}
                 {j.corrige && <div className="text-xs text-nuit-600/80">✎ {j.corrige}</div>}
                 {f.comm && <div className="italic">{f.comm}</div>}
                 {f.vepres && <div>{f.vepres}</div>}

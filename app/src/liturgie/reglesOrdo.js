@@ -13,12 +13,20 @@ export const REGLES_DEFAUT = {
   solennites: ['fete-dieu', 'sacre-coeur', 'croix-glorieuse', 'pierre-paul'],
   autresSolennites: [],      // [{ nom, date: 'MM-JJ' }]
   penitence1962: true,       // afficher aussi la discipline de 1962
-  corrections: []            // corrections d'un jour précis : [{ date: 'AAAA-MM-JJ', fete, classe, couleur, gloria, credo, preface, note }]
+  // Corrections d'un jour : [{ date: 'AAAA-MM-JJ' (ce jour-là) ou 'MM-JJ' (chaque année), fete, classe, couleur, gloria, credo, preface, note }]
+  // Pré-remplies : erreurs du moteur relevées sur l'année 2026-2027 (missel de 1962)
+  corrections: [
+    { date: '12-28', fete: 'Ss. Innocents, Martyrs', classe: '2e classe', couleur: 'Rouge', gloria: true, note: 'Missel de 1962 (le moteur donne le 4e jour de l’octave)' },
+    { date: '01-01', fete: 'Octave de la Nativité du Seigneur', classe: '1re classe', couleur: 'Blanc', note: 'Rubriques de 1960 (le moteur donne la Circoncision, 2e classe)' },
+    { date: '2027-05-19', gloria: true, note: 'Gloria : octave de la Pentecôte' },
+    { date: '2027-05-22', gloria: true, note: 'Gloria : octave de la Pentecôte' },
+    { date: '2027-08-22', fete: '14e dimanche après la Pentecôte', classe: '2e classe', couleur: 'Vert', gloria: true, credo: true, preface: 'de la Sainte Trinité', note: 'Le dimanche l’emporte ; Cœur immaculé de Marie en commémoraison' }
+  ]
 }
 export const CLASSES = ['1re classe', '2e classe', '3e classe', '4e classe']
 export const COULEURS_NOMS = ['Blanc', 'Rouge', 'Vert', 'Violet', 'Rose', 'Noir']
 /** Correction saisie pour ce jour (ou null). */
-export const correctionDu = (iso, r = REGLES) => (r.corrections || []).find((c) => c.date === iso) || null
+export const correctionDu = (iso, r = REGLES) => (r.corrections || []).find((c) => c.date === iso) || (r.corrections || []).find((c) => c.date === iso.slice(5)) || null
 
 /** Solennités qu'on peut reporter au dimanche suivant. ecart : jours après Pâques ; date : MM-JJ. */
 export const SOLENNITES = [

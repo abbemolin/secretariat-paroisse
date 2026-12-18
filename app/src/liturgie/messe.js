@@ -73,6 +73,7 @@ export function decouperGraduel(html, latin) {
 const omise = (cellule) => /^\s*<span class="do-titre">[^]*?<\/span>\s*(?:<br>\s*)*(?:<[^>]+>\s*)*omit\.?\s*(?:<[^>]+>\s*)*$/i.test(cellule)
 
 export function nomMesse(messes, i) {
+  if (messes[i].votive) return { rorate: 'Rorate', 'sacre-coeur': 'Votive du Sacré-Cœur', 'coeur-immacule': 'Votive du Cœur immaculé' }[messes[i].votive] || 'Votive'
   if (messes[i].smmd) return 'Communauté'
   if (messes.some((m) => m.smmd) && messes.filter((m) => !m.smmd).length === 1) return 'Calendrier romain'
   const noms = messes.map((m) => titreFrancais(m.titre_fr || m.titre))
@@ -119,7 +120,7 @@ export function piecesMesse(messe, fr) {
 }
 
 /** { messes, active } pour une date « AAAA-MM-JJ » ; null si aucun propre ; lève HORS_LIGNE si rien n'est disponible. */
-export async function chargerMesse(date) {
+export async function chargerMesse(date, votive) {
   const [y, m, d] = date.split('-').map(Number)
   let messe = null, active = 0, hs = false
   try {
@@ -150,6 +151,18 @@ export async function chargerMesse(date) {
         active = smmdRemplace(f, c) ? 0 : (messe.principal || 0) + 1
       }
     } catch (e) { console.error(e); hs = hs && !messe }
+  }
+  // Messe votive proposée au choix par l'ordo (Rorate, 1er vendredi, 1er samedi) : ajoutée et ouverte
+  if (votive) {
+    try {
+      const v = await lireFichier(`data/messe/votives/${y}/${deux(m)}-${deux(d)}.json`)
+      const x = v?.messes?.find((z) => z.cle === votive)
+      if (x) {
+        messe = messe ? { ...messe, messes: [...messe.messes] } : { messes: [], principal: 0 }
+        messe.messes.push({ titre: x.titre, titre_fr: x.titre_fr, lignes: x.lignes, votive: x.cle })
+        active = messe.messes.length - 1
+      }
+    } catch (e) { console.error(e) }
   }
   if (!messe && hs) throw new Error('HORS_LIGNE')
   return messe ? { messes: messe.messes, active } : null

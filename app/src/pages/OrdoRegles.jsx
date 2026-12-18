@@ -12,7 +12,10 @@ import '../liturgie/liturgie.css'
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']
 const JOURS = ['dim.', 'lun.', 'mar.', 'mer.', 'jeu.', 'ven.', 'sam.']
 const deux = (n) => String(n).padStart(2, '0')
-const dateFr = (iso) => { const [y, m, d] = iso.split('-').map(Number); return `${JOURS[new Date(y, m - 1, d).getDay()]} ${d === 1 ? '1er' : d} ${MOIS[m - 1]} ${y}` }
+const dateFr = (iso) => {
+  if (/^\d\d-\d\d$/.test(iso)) { const [m, d] = iso.split('-').map(Number); return `${d === 1 ? '1er' : d} ${MOIS[m - 1]}, chaque année` }
+  const [y, m, d] = iso.split('-').map(Number); return `${JOURS[new Date(y, m - 1, d).getDay()]} ${d === 1 ? '1er' : d} ${MOIS[m - 1]} ${y}`
+}
 const quand = (iso) => new Date(iso).toLocaleString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 const pareil = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
@@ -69,7 +72,9 @@ function Jours({ jours, texte }) {
 
 /** Formulaire d'une correction : ce que le moteur calcule ce jour-là, et ce qu'on met à la place (vide = inchangé). */
 function FormCorrection({ k, onAnnuler, onValider }) {
-  const [c, setC] = useState(k)
+  const annuelle = /^\d\d-\d\d$/.test(k.date || '')
+  const [c, setC] = useState(annuelle ? { ...k, date: `${new Date().getFullYear()}-${k.date}` } : k)
+  const [chaqueAnnee, setChaqueAnnee] = useState(annuelle)
   const [calcul, setCalcul] = useState(null)
   const sansCorr = { ...REGLES_DEFAUT, corrections: [] }
   useEffect(() => {
@@ -86,7 +91,10 @@ function FormCorrection({ k, onAnnuler, onValider }) {
   const deOui = (v) => (v === '' ? null : v === 'oui')
   return (
     <div className="mt-3 space-y-2 rounded-xl border border-or-200 bg-or-50/40 p-3">
-      <div><label className="etiquette">Jour</label><input type="date" className="champ w-auto" value={c.date} onChange={(e) => maj('date', e.target.value)} /></div>
+      <div className="flex flex-wrap items-end gap-3">
+        <div><label className="etiquette">Jour</label><input type="date" className="champ w-auto" value={c.date} onChange={(e) => maj('date', e.target.value)} /></div>
+        <label className="flex items-center gap-2 pb-2 text-sm text-nuit"><input type="checkbox" checked={chaqueAnnee} onChange={(e) => setChaqueAnnee(e.target.checked)} />Chaque année à cette date</label>
+      </div>
       {calcul && <p className="text-xs text-nuit-600">Calcul du moteur : <b>{calcul.j.fete}</b> · {calcul.j.classe} · {calcul.j.couleur}{calcul.x?.messe ? ' — ' + ligneMesse(calcul.x.messe) : ''}</p>}
       <div><label className="etiquette">Fête (vide : inchangée)</label><input className="champ" value={c.fete || ''} onChange={(e) => maj('fete', e.target.value)} /></div>
       <div className="flex flex-wrap gap-2">
@@ -99,7 +107,7 @@ function FormCorrection({ k, onAnnuler, onValider }) {
       <div><label className="etiquette">Note (affichée dans l'ordo)</label><input className="champ" value={c.note || ''} placeholder="ex. Saints Innocents, missel de 1962" onChange={(e) => maj('note', e.target.value)} /></div>
       <div className="flex justify-end gap-2">
         <button className="btn-clair" onClick={onAnnuler}>Annuler</button>
-        <button className="btn-or" disabled={!/^\d{4}-\d{2}-\d{2}$/.test(c.date)} onClick={() => onValider(c)}>Valider</button>
+        <button className="btn-or" disabled={!/^\d{4}-\d{2}-\d{2}$/.test(c.date)} onClick={() => onValider(chaqueAnnee ? { ...c, date: c.date.slice(5) } : c)}>Valider</button>
       </div>
     </div>
   )
@@ -134,8 +142,8 @@ export default function OrdoRegles() {
   useEffect(() => {
     const d = params.get('corriger')
     if (!r || !d) return
-    const k = (r.corrections || []).find((x) => x.date === d)
-    setCorr({ k: k || { date: d }, avant: k ? d : null })
+    const k = (r.corrections || []).find((x) => x.date === d) || (r.corrections || []).find((x) => x.date === d.slice(5))
+    setCorr({ k: k || { date: d }, avant: k ? k.date : null })
     setParams({}, { replace: true })
     setTimeout(() => document.getElementById('corrections')?.scrollIntoView({ behavior: 'smooth' }), 100)
   }, [r, params])   // eslint-disable-line react-hooks/exhaustive-deps
@@ -147,7 +155,7 @@ export default function OrdoRegles() {
   const actif = peut('liturgie') && etat.enService
   const maj = (k, v) => setR((x) => ({ ...x, [k]: v }))
   const change = !pareil(r, etat.regles)
-  const avec = (re) => annee.flatMap((j) => j.choix.filter((c) => re.test(c)).map((c) => [j.iso, `${c} — ${j.fete}`]))
+  const avec = (re) => annee.flatMap((j) => j.choix.filter((c) => re.test(c.texte)).map((c) => [j.iso, `${c.texte} — ${j.fete}`]))
 
   async function enregistrer() {
     setOccupe(true)
@@ -262,9 +270,9 @@ export default function OrdoRegles() {
           <p className="mb-2 text-sm text-nuit-600">Pour corriger un jour précis que le moteur calcule mal (fête, classe, couleur, Gloria, Credo, préface), en attendant que le moteur soit corrigé. Depuis l'ordo : toucher le jour, puis « Corriger ce jour ».</p>
           <ul className="divide-y divide-nuit-50">
             {!(r.corrections || []).length && <li className="py-1 text-sm italic text-nuit-600">Aucune correction.</li>}
-            {[...(r.corrections || [])].sort((a, b) => a.date.localeCompare(b.date)).map((k) => (
+            {[...(r.corrections || [])].sort((a, b) => (a.date.length - b.date.length) || a.date.localeCompare(b.date)).map((k) => (
               <li key={k.date} className="flex items-start gap-2 py-1.5 text-sm">
-                <span className="w-36 shrink-0 tabular-nums text-nuit-700">{dateFr(k.date)}</span>
+                <span className="w-40 shrink-0 tabular-nums text-nuit-700">{dateFr(k.date)}</span>
                 <span className="min-w-0 flex-1 text-nuit">{[k.fete, k.classe, k.couleur, k.gloria != null && (k.gloria ? 'Gloria' : 'sans Gloria'), k.credo != null && (k.credo ? 'Credo' : 'sans Credo'), k.preface && 'préface ' + k.preface].filter(Boolean).join(' · ')}{k.note && <span className="block text-xs text-nuit-600">{k.note}</span>}</span>
                 {actif && <button className="btn-icone" aria-label="Modifier" onClick={() => setCorr({ k: { ...k }, avant: k.date })}><Pencil className="h-4 w-4" /></button>}
                 {actif && <button className="btn-icone" aria-label="Supprimer" onClick={() => maj('corrections', r.corrections.filter((x) => x.date !== k.date))}><X className="h-4 w-4" /></button>}

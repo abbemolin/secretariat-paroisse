@@ -184,18 +184,18 @@ export function messesAuChoix(iso, o, c, r = regles()) {
   const fete = !!c?.titre && !/^(Feria|Sabbato|Dominica|Vigilia)/i.test(c.titre)
   // Rorate : messe votive de la Sainte Vierge au temps de l'Avent
   if (r.rorate !== 'non' && enAvent(iso) && dow !== 0 && rang !== 1 && (r.rorate === 'feries' || dow === 6) && (r.rorateMemeFete || !fete)) {
-    res.push('Messe Rorate (votive de la Sainte Vierge en Avent)')
+    res.push({ texte: 'Messe Rorate (votive de la Sainte Vierge en Avent)', lien: `/messe?date=${iso}&votive=rorate` })
   }
   // Votives de dévotion : 1er vendredi, 1er samedi du mois (pas en Carême ni au temps de la Passion)
   const permise = rang >= r.votiveClasse && !enCareme(iso)
   if (j.getDate() <= 7 && permise) {
-    if (dow === 5 && r.votiveVendredi) res.push('Messe votive du Sacré-Cœur (1er vendredi)')
-    if (dow === 6 && r.votiveSamedi) res.push('Messe votive du Cœur immaculé de Marie (1er samedi)')
+    if (dow === 5 && r.votiveVendredi) res.push({ texte: 'Messe votive du Sacré-Cœur (1er vendredi)', lien: `/messe?date=${iso}&votive=sacre-coeur` })
+    if (dow === 6 && r.votiveSamedi) res.push({ texte: 'Messe votive du Cœur immaculé de Marie (1er samedi)', lien: `/messe?date=${iso}&votive=coeur-immacule` })
   }
   // Solennités extérieures, le dimanche qui suit la fête (si ce dimanche n'est pas de 1re classe)
   if (dow === 0 && rang >= 2) {
     for (const s of [...solennitesDe(j.getFullYear(), r), ...solennitesDe(j.getFullYear() - 1, r)]) {
-      if (midi(s.iso).getDay() !== 0 && dimancheApres(s.iso) === iso) res.push(`Solennité extérieure : ${s.nom}`)
+      if (midi(s.iso).getDay() !== 0 && dimancheApres(s.iso) === iso) res.push({ texte: `Solennité extérieure : ${s.nom}`, lien: `/messe?date=${s.iso}` })
     }
   }
   return res
@@ -239,7 +239,7 @@ export async function details(iso, r = regles()) {
     if (k.credo != null) dm.credo = k.credo
     if (k.preface) dm.preface = k.preface
   }
-  return { messe: dm, vepres: vepres ? detailsVepres(vepres, cd ? titreFrancais(cd.titre_fr || cd.titre) : '', iso, r) : '' }
+  return { messe: dm, ...plusieursMesses(messe, iso), vepres: vepres ? detailsVepres(vepres, cd ? titreFrancais(cd.titre_fr || cd.titre) : '', iso, r) : '' }
 }
 
 /** Une seule ligne quand la même commémoraison est à la messe et aux Vêpres : « Comm. (messe et Vêpres) : … ». */
@@ -248,6 +248,25 @@ export function fusionComm(comm, vepres) {
   const fin = ` · comm. ${nom}`
   if (!nom || !String(vepres || '').endsWith(fin)) return { comm, vepres }
   return { comm: `Comm. (messe et Vêpres) : ${nom}`, vepres: vepres.slice(0, -fin.length) }
+}
+
+/** « Au choix : … » en texte (PDF, listes). */
+export const texteChoix = (choix) => (choix || []).map((c) => c.texte).join(' · ')
+
+/** Jours à plusieurs messes : { plusieurs: 'Trois messes : …', choixJour: [{ texte, lien }] } (messe de la communauté en second choix). */
+export function plusieursMesses(fichier, iso) {
+  const ms = fichier?.messes || []
+  const res = { plusieurs: '', choixJour: [] }
+  if (ms.length < 2) return res
+  const romaines = ms.filter((m) => !m.smmd)
+  const t = romaines.map((m) => m.titre).join(' | ')
+  if (/in nocte/i.test(t)) res.plusieurs = 'Trois messes : la nuit, à l’aurore, le jour'
+  else if (/Defunctorum/i.test(t) && romaines.length > 1) res.plusieurs = 'Trois messes des défunts (chaque prêtre peut célébrer les trois)'
+  else if (/chrismatis/i.test(t)) res.plusieurs = 'Messe chrismale (le matin, à la cathédrale) et messe du soir de la Cène'
+  else if (/Quattuor Temporum/i.test(t) && romaines.length > 1) res.plusieurs = 'Forme longue (toutes les leçons) ou forme courte'
+  const c = ms.find((m) => m.smmd)
+  if (c && ms.indexOf(c) !== (fichier.principal || 0)) res.choixJour.push({ texte: `Messe de la communauté : ${titreFrancais(c.titre_fr || c.titre)}`, lien: `/messe?date=${iso}` })
+  return res
 }
 
 /** Ligne « Messe : Gloria · Credo · Préface … » */
