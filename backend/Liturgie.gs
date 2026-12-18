@@ -259,3 +259,89 @@ function ordoMesses_(p) {
     + '&statut=eq.valide&date_messe=gte.' + debut + '&date_messe=lte.' + fin);
   return { evenements: evenementsAgendaApi_(p.debutIso || debut + 'T00:00:00', p.finIso || fin + 'T23:59:59'), intentions: intentions || [] };
 }
+
+// ═══════════════════════════════ RÈGLES DE L'ORDO ═══════════════════════════════
+// Ce que la paroisse ajoute au calcul du moteur (préfaces de 2020, commémoraisons, Rorate, votives, solennités extérieures).
+// Les valeurs par défaut sont dans l'appli (liturgie/reglesOrdo.js) ; ici, seulement ce qui a été modifié.
+var ORDO_SOLENNITES_ = ['fete-dieu', 'sacre-coeur', 'croix-glorieuse', 'pierre-paul'];
+function reglesOrdoValides_(r) {
+  r = r || {};
+  var un = function (v, permis, defaut) { return permis.indexOf(v) >= 0 ? v : defaut; };
+  var autres = (Array.isArray(r.autresSolennites) ? r.autresSolennites : []).slice(0, 20).map(function (x) {
+    return { nom: textePropre_(x && x.nom, 80), date: String(x && x.date || '') };
+  }).filter(function (x) { return x.nom && /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(x.date); });
+  return {
+    prefaces2020: un(r.prefaces2020, ['choix', 'defaut', 'non'], 'choix'),
+    commemoraisons: un(r.commemoraisons, ['careme', 'toujours', 'jamais'], 'careme'),
+    rorate: un(r.rorate, ['samedis', 'feries', 'non'], 'samedis'),
+    rorateMemeFete: r.rorateMemeFete !== false,
+    votiveVendredi: r.votiveVendredi !== false,
+    votiveSamedi: r.votiveSamedi !== false,
+    votiveClasse: Number(r.votiveClasse) === 4 ? 4 : 3,
+    solennites: (Array.isArray(r.solennites) ? r.solennites : ORDO_SOLENNITES_).filter(function (c) { return ORDO_SOLENNITES_.indexOf(c) >= 0; }),
+    autresSolennites: autres,
+    penitence1962: r.penitence1962 !== false,
+    corrections: correctionsOrdoValides_(r.corrections)
+  };
+}
+/** Corrections d'un jour précis : seuls les champs remplis remplacent le calcul du moteur. */
+function correctionsOrdoValides_(liste) {
+  var vus = {};
+  var bool = function (v) { return v === true || v === false ? v : null; };
+  return (Array.isArray(liste) ? liste : []).slice(0, 300).map(function (k) {
+    k = k || {};
+    var c = { date: String(k.date || '') };
+    if (!/^(\d{4}-)?(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(c.date) || vus[c.date]) return null;   // AAAA-MM-JJ, ou MM-JJ : chaque année
+    vus[c.date] = true;
+    ['fete', 'preface', 'note'].forEach(function (f) { var t = textePropre_(k[f], 160); if (t) c[f] = t; });
+    if (['1re classe', '2e classe', '3e classe', '4e classe'].indexOf(k.classe) >= 0) c.classe = k.classe;
+    if (['Blanc', 'Rouge', 'Vert', 'Violet', 'Rose', 'Noir'].indexOf(k.couleur) >= 0) c.couleur = k.couleur;
+    if (bool(k.gloria) !== null) c.gloria = k.gloria;
+    if (bool(k.credo) !== null) c.credo = k.credo;
+    return c;
+  }).filter(function (c) { return c; });
+}
+function lireReglesOrdo_() {
+  var stock = json2_(props_().getProperty('ORDO_REGLES'), null);
+  return { regles: stock ? reglesOrdoValides_(stock) : null, historique: json2_(props_().getProperty('ORDO_REGLES_HISTORIQUE'), []) };
+}
+function ecrireReglesOrdo_(p, s) {
+  var r = reglesOrdoValides_(p.regles);
+  props_().setProperty('ORDO_REGLES', JSON.stringify(r));
+  var h = json2_(props_().getProperty('ORDO_REGLES_HISTORIQUE'), []);
+  h.unshift({ quand: new Date().toISOString(), nom: s.nom });
+  props_().setProperty('ORDO_REGLES_HISTORIQUE', JSON.stringify(h.slice(0, 50)));
+  journaliser_(s, 'Règles de l\'ordo modifiées', '');
+  var res = lireReglesOrdo_();
+  // Corrections de jours : aussi dans AppMesse (propre/ordo.json), pour qu'elles s'appliquent partout (site, apps, AppMesse)
+  try { res.depot = publierOrdoDepot_(r.corrections, s.nom); } catch (e) { res.depot = 'Non publié dans AppMesse : ' + (e.message || e); }
+  return res;
+}
+/** Écrit les corrections dans propre/ordo.json d'AppMesse (les titres corrigés restent ceux du fichier). Rien si inchangé. */
+function publierOrdoDepot_(corrections, nom) {
+  var chemin = '/repos/' + PROPRE_DEPOT + '/contents/propre/ordo.json';
+  var r = github_('get', chemin + '?ref=main');
+  var ordo = JSON.parse(Utilities.newBlob(Utilities.base64Decode(r.content.replace(/\s/g, ''))).getDataAsString('UTF-8'));
+  if (JSON.stringify(ordo.corrections || []) === JSON.stringify(corrections)) return 'À jour dans AppMesse';
+  ordo.corrections = corrections;
+  github_('put', chemin, { message: 'Ordo : corrections de jours (' + nom + ')', sha: r.sha, branch: 'main',
+    content: Utilities.base64Encode(Utilities.newBlob(JSON.stringify(ordo, null, 1) + '\n', 'application/json').getBytes()) });
+  return 'Publié dans AppMesse : appliqué partout dans quelques minutes';
+}
+
+/** Relevé automatique de l'ordo (data/messe/releve.json d'AppMesse) : les nouveaux jours douteux sont signalés aux prêtres. Chaque nuit (Entretien.gs). */
+function verifierReleveOrdo_() {
+  var rep = UrlFetchApp.fetch('https://abbemolin.github.io/appMesse/data/messe/releve.json?t=' + Date.now(), { muteHttpExceptions: true });
+  if (rep.getResponseCode() !== 200) return;
+  var jours = (JSON.parse(rep.getContentText()).jours || []);
+  var vus = json2_(props_().getProperty('ORDO_RELEVE_VUS'), []);
+  var cle = function (j) { return j.date + '|' + j.probleme; };
+  var nouveaux = jours.filter(function (j) { return vus.indexOf(cle(j)) < 0; });
+  props_().setProperty('ORDO_RELEVE_VUS', JSON.stringify(jours.map(cle).slice(0, 300)));
+  if (!nouveaux.length) return;
+  var texte = nouveaux.length === 1 ? nouveaux[0].date + ' — ' + nouveaux[0].fete + ' : ' + nouveaux[0].probleme
+    : nouveaux.length + ' jours à vérifier, dont le ' + nouveaux[0].date + ' (' + nouveaux[0].fete + ').';
+  listerUtilisateurs_().filter(function (u) { return u.actif && (u.droits || []).indexOf('liturgie') > -1; }).forEach(function (u) {
+    notifier_(u.id, 'Ordo : jour à vérifier', texte, '#/ordo/regles');
+  });
+}

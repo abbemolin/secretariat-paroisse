@@ -54,6 +54,7 @@ const MesseDuJour = page(() => import('./pages/MesseDuJour.jsx'), '/messe')
 const Bible = page(() => import('./pages/Bible.jsx'), '/bible')
 const CalendrierPropre = page(() => import('./pages/CalendrierPropre.jsx'), '/calendrier-propre')
 const Ordo = page(() => import('./pages/Ordo.jsx'), '/ordo')
+const OrdoRegles = page(() => import('./pages/OrdoRegles.jsx'), '/ordo/regles')
 const IntentionsCalendrier = page(() => import('./pages/IntentionsCalendrier.jsx'), '/intentions/calendrier')
 const IntentionsGerer = page(() => import('./pages/IntentionsGerer.jsx'), '/intentions/gerer')
 const Paroissiens = page(() => import('./pages/Paroissiens.jsx'), '/paroissiens')
@@ -520,6 +521,7 @@ function Cadre() {
               {peut('liturgie') && <Route path="/bible" element={<Bible />} />}
               {peut('liturgie') && <Route path="/calendrier-propre" element={<CalendrierPropre />} />}
               {peut('liturgie') && <Route path="/ordo" element={<Ordo />} />}
+              {peut('liturgie') && <Route path="/ordo/regles" element={<OrdoRegles />} />}
               {peut('intentions') && <Route path="/intentions" element={<IntentionsAujourdhui />} />}
               {peut('intentions') && <Route path="/intentions/calendrier" element={<IntentionsCalendrier />} />}
               {peut('intentions') && <Route path="/intentions/gerer" element={<IntentionsGerer />} />}

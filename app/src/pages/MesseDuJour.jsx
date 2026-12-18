@@ -13,6 +13,7 @@ const JOURS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'S
 export default function MesseDuJour() {
   const [params, setParams] = useSearchParams()
   const date = /^\d{4}-\d{2}-\d{2}$/.test(params.get('date') || '') ? params.get('date') : isoJour(new Date())
+  const votive = /^[a-z-]{2,30}$/.test(params.get('votive') || '') ? params.get('votive') : ''   // ouverte depuis l'ordo (« Au choix »)
   const [lang, setLang] = useState('la')
   const [etat, setEtat] = useState({ charge: true })
   const [active, setActive] = useState(0)
@@ -22,10 +23,10 @@ export default function MesseDuJour() {
   useEffect(() => {
     let annule = false
     setEtat({ charge: true })
-    chargerMesse(date).then((m) => { if (!annule) { setEtat({ messe: m }); setActive(m ? m.active : 0) } })
+    chargerMesse(date, votive).then((m) => { if (!annule) { setEtat({ messe: m }); setActive(m ? m.active : 0) } })
       .catch(() => !annule && setEtat({ horsLigne: true }))
     return () => { annule = true }
-  }, [date])
+  }, [date, votive])
 
   const [y, mo, d] = date.split('-').map(Number)
   const jour = new Date(y, mo - 1, d)
@@ -52,7 +53,7 @@ export default function MesseDuJour() {
         <button type="button" className="brev-nav-jour brev-nav-jour-right" onClick={() => changerJour(1)} aria-label="Jour suivant"><span className="brev-nav-arrow">›</span></button>
         <div className="brev-hero-body">
           <span className="brev-hero-fete">{m ? titreFrancais(m.titre_fr || m.titre) : (ordo && ordo.fete) || 'Messe du jour'}</span>
-          <span className="brev-hero-date">{JOURS[jour.getDay()]} {d} {MOIS[mo - 1]} {y}{ordo?.couleur ? ' · ' + ordo.couleur.toLowerCase() : ''}</span>
+          <span className="brev-hero-date">{JOURS[jour.getDay()]} {d} {MOIS[mo - 1]} {y}{m?.votive ? ' · blanc' : ordo?.couleur ? ' · ' + ordo.couleur.toLowerCase() : ''}</span>
         </div>
       </div>
       <div className="brev-toolbar" style={{ flexWrap: 'wrap' }}>

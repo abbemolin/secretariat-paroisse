@@ -38,6 +38,7 @@ function entretienNocturne() {
   try { entretienQh_(); } catch (e) { console.error('entretien 40 Heures', e); }
   try { entretienRdv_(); } catch (e) { console.error('entretien rendez-vous', e); }
   try { desactiverAnnoncesExpirees_(); } catch (e) { console.error('annonces expirées', e); }
+  try { verifierReleveOrdo_(); } catch (e) { console.error('relevé de l\'ordo', e); }
   var jour = Utilities.formatDate(new Date(), 'Europe/Paris', 'u');   // 7 = dimanche
   if (jour === '7') try { sauvegarder_('automatique'); } catch (e) { console.error('sauvegarde', e); }
   props_().setProperty('ENTRETIEN_DERNIER', maintenant_());
