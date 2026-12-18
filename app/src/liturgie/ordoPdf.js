@@ -38,6 +38,7 @@ export async function pdfOrdo(annee, mois, jours, details, messes) {
     if (f.comm) lignes.push([f.comm, 'italic'])
     const pen = [j.obligation, j.actuelle, j.ancienne ? '1962 : ' + j.ancienne : ''].filter(Boolean).join(' · ')
     if (pen) lignes.push([pen, 'bold'])
+    if (j.calendrierActuel) lignes.push([j.calendrierActuel, 'italic'])
     const h = (messes[j.iso] || []).map((m) => `${m.heure} ${m.label}`).join(' · ')
     if (h) lignes.push([h, 'normal'])
     // Hauteur du bloc

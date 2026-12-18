@@ -3,9 +3,10 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { ChevronDown, ChevronLeft, ChevronRight, Loader2, Pencil, Plus, RotateCcw, Save, X } from 'lucide-react'
 import { useApp } from '../App.jsx'
 import { Chargement, Erreur, useNotif } from '../ui.jsx'
-import { chargerCalendrier } from '../liturgie/calendrier.js'
+import { chargerCalendrier, jourCalendrier, titreFrancais } from '../liturgie/calendrier.js'
 import { chargerNomsFrancais, details, joursDuMois, ligneMesse } from '../liturgie/ordo.js'
 import { chargerRegles, CLASSES, COULEURS_NOMS, enregistrerRegles, REGLES_DEFAUT, SOLENNITES } from '../liturgie/reglesOrdo.js'
+import { lireFichier } from '../liturgie/source.js'
 import BoutonSombre from '../liturgie/BoutonSombre.jsx'
 import '../liturgie/liturgie.css'
 
@@ -95,7 +96,7 @@ function FormCorrection({ k, onAnnuler, onValider }) {
         <div><label className="etiquette">Jour</label><input type="date" className="champ w-auto" value={c.date} onChange={(e) => maj('date', e.target.value)} /></div>
         <label className="flex items-center gap-2 pb-2 text-sm text-nuit"><input type="checkbox" checked={chaqueAnnee} onChange={(e) => setChaqueAnnee(e.target.checked)} />Chaque année à cette date</label>
       </div>
-      {calcul && <p className="text-xs text-nuit-600">Calcul du moteur : <b>{calcul.j.fete}</b> · {calcul.j.classe} · {calcul.j.couleur}{calcul.x?.messe ? ' — ' + ligneMesse(calcul.x.messe) : ''}</p>}
+      {calcul && ((mo) => <p className="text-xs text-nuit-600">Calcul du moteur : <b>{mo?.titre_fr || calcul.j.fete}</b> · {mo?.classe || calcul.j.classe} · {mo?.couleur || calcul.j.couleur}{calcul.x?.messe ? ' — ' + ligneMesse(calcul.x.messe) : ''}</p>)(jourCalendrier(c.date)?._moteur)}
       <div><label className="etiquette">Fête (vide : inchangée)</label><input className="champ" value={c.fete || ''} onChange={(e) => maj('fete', e.target.value)} /></div>
       <div className="flex flex-wrap gap-2">
         <div><label className="etiquette">Classe</label><select className="champ" value={c.classe || ''} onChange={(e) => maj('classe', e.target.value)}><option value="">inchangée</option>{CLASSES.map((x) => <option key={x}>{x}</option>)}</select></div>
@@ -135,9 +136,13 @@ export default function OrdoRegles() {
   const [autre, setAutre] = useState({ nom: '', jour: 1, mois: 1 })
   const [params, setParams] = useSearchParams()
   const [corr, setCorr] = useState(null)   // { k, avant } : correction en cours de saisie
+  const [releve, setReleve] = useState(null)   // relevé automatique d'AppMesse (jours douteux)
 
   const charger = () => chargerRegles().then((x) => { setEtat(x); setR(x.regles); setErreur(null) }).catch(setErreur)
-  useEffect(() => { charger(); Promise.all([chargerCalendrier(), chargerNomsFrancais()]).then(() => setCal(true)) }, [])   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    charger(); Promise.all([chargerCalendrier(), chargerNomsFrancais()]).then(() => setCal(true))
+    lireFichier('data/messe/releve.json').then(setReleve).catch(() => setReleve(null))
+  }, [])   // eslint-disable-line react-hooks/exhaustive-deps
   // « Corriger ce jour » depuis l'ordo
   useEffect(() => {
     const d = params.get('corriger')
@@ -159,7 +164,7 @@ export default function OrdoRegles() {
 
   async function enregistrer() {
     setOccupe(true)
-    try { const x = await enregistrerRegles(r); setEtat((e) => ({ ...e, ...x })); setR(x.regles); notifier('Règles de l’ordo enregistrées') }
+    try { const x = await enregistrerRegles(r); setEtat((e) => ({ ...e, ...x })); setR(x.regles); notifier(x.depot ? `Règles enregistrées. ${x.depot}` : 'Règles de l’ordo enregistrées', /^Non publié/.test(x.depot) ? 'erreur' : undefined) }
     catch (e) { notifier(e.message, 'erreur') } finally { setOccupe(false) }
   }
   const ajouterAutre = () => {
@@ -262,17 +267,38 @@ export default function OrdoRegles() {
           <ul className="mb-2 list-disc space-y-0.5 pl-5 text-sm text-nuit-700">
             <li>Discipline actuelle en France : abstinence le vendredi, sauf les solennités du calendrier actuel (Noël, 1er janvier, octave de Pâques, S. Joseph, Annonciation, Sacré-Cœur, S. Jean-Baptiste, Ss. Pierre et Paul, Assomption, Toussaint, Immaculée Conception) ; jeûne et abstinence au mercredi des Cendres et au Vendredi saint.</li>
             <li>Fêtes d'obligation en France : Noël, Ascension, Assomption, Toussaint.</li>
+            <li>Calendrier actuel en France : l'Épiphanie (dimanche entre le 2 et le 8 janvier) et le Saint-Sacrement (dimanche après la Trinité) sont célébrés le dimanche ; l'ordo l'indique.</li>
           </ul>
           <Case actif={actif} valeur={r.penitence1962} onChange={(v) => maj('penitence1962', v)}>Afficher aussi la discipline de 1962 (Carême, Quatre-Temps, vigiles, abstinence du vendredi sauf fête d'obligation)</Case>
         </Regle>
 
+        {releve && (
+          <Regle titre="Relevé automatique">
+            <p className="mb-2 text-sm text-nuit-600">Chaque mois et après chaque calcul, AppMesse relit l'année à venir et signale les jours douteux ; les nouveaux sont notifiés aux prêtres. Les jours déjà corrigés ne sont plus signalés.</p>
+            <ul className="divide-y divide-nuit-50">
+              {!releve.jours?.length && <li className="py-1 text-sm italic text-nuit-600">Rien à signaler.</li>}
+              {(releve.jours || []).map((j) => {
+                const deja = (r.corrections || []).some((k) => k.date === j.date || k.date === j.date.slice(5))
+                return (
+                  <li key={j.date + j.probleme} className="flex flex-wrap items-start gap-x-2 py-1.5 text-sm">
+                    <span className="w-full shrink-0 tabular-nums text-nuit-700 sm:w-40">{dateFr(j.date)}</span>
+                    <span className="min-w-0 flex-1 text-nuit">{titreFrancais(j.fete)}<span className="block text-xs text-nuit-600">{j.probleme}{deja ? ' — correction saisie' : ''}</span></span>
+                    {actif && !deja && <button className="btn-clair shrink-0 px-2 py-1 text-xs" onClick={() => { setCorr({ k: { date: j.date, note: j.probleme }, avant: null }); setTimeout(() => document.getElementById('corrections')?.scrollIntoView({ behavior: 'smooth' }), 50) }}>Corriger</button>}
+                  </li>
+                )
+              })}
+            </ul>
+            <p className="mt-2 text-xs text-nuit-600/70">Relevé du {new Date(releve.calcule).toLocaleDateString('fr-FR')}, du {dateFr(releve.du)} au {dateFr(releve.au)}.</p>
+          </Regle>
+        )}
+
         <div id="corrections"><Regle titre="Corrections de jours">
-          <p className="mb-2 text-sm text-nuit-600">Pour corriger un jour précis que le moteur calcule mal (fête, classe, couleur, Gloria, Credo, préface), en attendant que le moteur soit corrigé. Depuis l'ordo : toucher le jour, puis « Corriger ce jour ».</p>
+          <p className="mb-2 text-sm text-nuit-600">Pour corriger un jour précis que le moteur calcule mal. Fête, classe et couleur corrigées s'appliquent partout (secrétariat, AppMesse, site, app des paroissiens) quelques minutes après l'enregistrement ; Gloria, Credo et préface, dans l'ordo. Les textes de la messe et de l'office restent ceux du moteur. Depuis l'ordo : toucher le jour, puis « Corriger ce jour ».</p>
           <ul className="divide-y divide-nuit-50">
             {!(r.corrections || []).length && <li className="py-1 text-sm italic text-nuit-600">Aucune correction.</li>}
             {[...(r.corrections || [])].sort((a, b) => (a.date.length - b.date.length) || a.date.localeCompare(b.date)).map((k) => (
-              <li key={k.date} className="flex items-start gap-2 py-1.5 text-sm">
-                <span className="w-40 shrink-0 tabular-nums text-nuit-700">{dateFr(k.date)}</span>
+              <li key={k.date} className="flex flex-wrap items-start gap-x-2 py-1.5 text-sm">
+                <span className="w-full shrink-0 tabular-nums text-nuit-700 sm:w-40">{dateFr(k.date)}</span>
                 <span className="min-w-0 flex-1 text-nuit">{[k.fete, k.classe, k.couleur, k.gloria != null && (k.gloria ? 'Gloria' : 'sans Gloria'), k.credo != null && (k.credo ? 'Credo' : 'sans Credo'), k.preface && 'préface ' + k.preface].filter(Boolean).join(' · ')}{k.note && <span className="block text-xs text-nuit-600">{k.note}</span>}</span>
                 {actif && <button className="btn-icone" aria-label="Modifier" onClick={() => setCorr({ k: { ...k }, avant: k.date })}><Pencil className="h-4 w-4" /></button>}
                 {actif && <button className="btn-icone" aria-label="Supprimer" onClick={() => maj('corrections', r.corrections.filter((x) => x.date !== k.date))}><X className="h-4 w-4" /></button>}
@@ -280,7 +306,7 @@ export default function OrdoRegles() {
             ))}
           </ul>
           {actif && !corr && <button className="btn-clair mt-2" onClick={() => setCorr({ k: { date: '' }, avant: null })}><Plus className="h-4 w-4" />Corriger un jour</button>}
-          {actif && corr && <FormCorrection key={corr.avant || 'nouveau'} k={corr.k} onAnnuler={() => setCorr(null)} onValider={(k) => {
+          {actif && corr && <FormCorrection key={(corr.avant || 'nouveau') + (corr.k.date || '')} k={corr.k} onAnnuler={() => setCorr(null)} onValider={(k) => {
             const net = Object.fromEntries(Object.entries(k).filter(([, v]) => v !== '' && v != null))
             maj('corrections', [...(r.corrections || []).filter((x) => x.date !== corr.avant && x.date !== k.date), net])
             setCorr(null)

@@ -312,5 +312,36 @@ function ecrireReglesOrdo_(p, s) {
   h.unshift({ quand: new Date().toISOString(), nom: s.nom });
   props_().setProperty('ORDO_REGLES_HISTORIQUE', JSON.stringify(h.slice(0, 50)));
   journaliser_(s, 'Règles de l\'ordo modifiées', '');
-  return lireReglesOrdo_();
+  var res = lireReglesOrdo_();
+  // Corrections de jours : aussi dans AppMesse (propre/ordo.json), pour qu'elles s'appliquent partout (site, apps, AppMesse)
+  try { res.depot = publierOrdoDepot_(r.corrections, s.nom); } catch (e) { res.depot = 'Non publié dans AppMesse : ' + (e.message || e); }
+  return res;
+}
+/** Écrit les corrections dans propre/ordo.json d'AppMesse (les titres corrigés restent ceux du fichier). Rien si inchangé. */
+function publierOrdoDepot_(corrections, nom) {
+  var chemin = '/repos/' + PROPRE_DEPOT + '/contents/propre/ordo.json';
+  var r = github_('get', chemin + '?ref=main');
+  var ordo = JSON.parse(Utilities.newBlob(Utilities.base64Decode(r.content.replace(/\s/g, ''))).getDataAsString('UTF-8'));
+  if (JSON.stringify(ordo.corrections || []) === JSON.stringify(corrections)) return 'À jour dans AppMesse';
+  ordo.corrections = corrections;
+  github_('put', chemin, { message: 'Ordo : corrections de jours (' + nom + ')', sha: r.sha, branch: 'main',
+    content: Utilities.base64Encode(Utilities.newBlob(JSON.stringify(ordo, null, 1) + '\n', 'application/json').getBytes()) });
+  return 'Publié dans AppMesse : appliqué partout dans quelques minutes';
+}
+
+/** Relevé automatique de l'ordo (data/messe/releve.json d'AppMesse) : les nouveaux jours douteux sont signalés aux prêtres. Chaque nuit (Entretien.gs). */
+function verifierReleveOrdo_() {
+  var rep = UrlFetchApp.fetch('https://abbemolin.github.io/appMesse/data/messe/releve.json?t=' + Date.now(), { muteHttpExceptions: true });
+  if (rep.getResponseCode() !== 200) return;
+  var jours = (JSON.parse(rep.getContentText()).jours || []);
+  var vus = json2_(props_().getProperty('ORDO_RELEVE_VUS'), []);
+  var cle = function (j) { return j.date + '|' + j.probleme; };
+  var nouveaux = jours.filter(function (j) { return vus.indexOf(cle(j)) < 0; });
+  props_().setProperty('ORDO_RELEVE_VUS', JSON.stringify(jours.map(cle).slice(0, 300)));
+  if (!nouveaux.length) return;
+  var texte = nouveaux.length === 1 ? nouveaux[0].date + ' — ' + nouveaux[0].fete + ' : ' + nouveaux[0].probleme
+    : nouveaux.length + ' jours à vérifier, dont le ' + nouveaux[0].date + ' (' + nouveaux[0].fete + ').';
+  listerUtilisateurs_().filter(function (u) { return u.actif && (u.droits || []).indexOf('liturgie') > -1; }).forEach(function (u) {
+    notifier_(u.id, 'Ordo : jour à vérifier', texte, '#/ordo/regles');
+  });
 }

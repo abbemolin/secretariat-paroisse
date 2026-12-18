@@ -60,5 +60,5 @@ export async function chargerRegles() {
 
 export async function enregistrerRegles(r) {
   const x = await api('ordo.reglesEcrire', { regles: r })
-  return { regles: garder(x?.regles), enService: true, historique: x?.historique || [] }
+  return { regles: garder(x?.regles), enService: true, historique: x?.historique || [], depot: x?.depot || '' }
 }

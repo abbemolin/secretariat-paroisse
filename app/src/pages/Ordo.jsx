@@ -136,6 +136,7 @@ export default function Ordo() {
                 {f.comm && <div className="italic">{f.comm}</div>}
                 {f.vepres && <div>{f.vepres}</div>}
                 {!x && <div className="text-nuit-600/40">…</div>}
+                {j.calendrierActuel && <div className="text-xs text-nuit-600/80">{j.calendrierActuel}</div>}
                 {(j.obligation || j.actuelle || j.ancienne) && (
                   <div>{j.obligation && <span className="mr-2 font-semibold text-nuit">{j.obligation}</span>}
                     {j.actuelle && <span className="mr-2 font-medium text-[color:var(--rubric)]">{j.actuelle}</span>}

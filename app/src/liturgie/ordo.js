@@ -143,6 +143,20 @@ function solenniteActuelle(iso, ecart) {
   return ecart >= 0 && ecart <= 7 || [39, 49, 56, 68].includes(ecart)     // octave de Pâques, Ascension, Pentecôte, Trinité, Sacré-Cœur
 }
 
+/** Calendrier actuel en France : Épiphanie et Saint-Sacrement célébrés le dimanche. */
+const JOURS_FR = ['dimanche', 'lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi']
+const MOIS_FR = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']
+function calendrierActuel(iso, ecart) {
+  const j = midi(iso), y = j.getFullYear()
+  const dimEpi = new Date(y, 0, 2 + ((7 - new Date(y, 0, 2, 12).getDay()) % 7), 12)    // dimanche entre le 2 et le 8 janvier
+  const dateCourte = (d) => `${JOURS_FR[d.getDay()]} ${d.getDate() === 1 ? '1er' : d.getDate()} ${MOIS_FR[d.getMonth()]}`
+  if (j.getMonth() === 0 && j.getDate() === 6 && dimEpi.getDate() !== 6) return `Calendrier actuel : Épiphanie célébrée le ${dateCourte(dimEpi)}`
+  if (j.getMonth() === 0 && j.getDate() === dimEpi.getDate() && j.getDate() !== 6) return 'Calendrier actuel : Épiphanie du Seigneur'
+  if (ecart === 60) { const d = new Date(j); d.setDate(d.getDate() + 3); return `Calendrier actuel : Saint-Sacrement célébré le ${dateCourte(d)}` }
+  if (ecart === 63) return 'Calendrier actuel : Saint-Sacrement du Corps et du Sang du Christ'
+  return ''
+}
+
 /** Pénitence et obligation. actuelle : discipline en vigueur en France ; ancienne : discipline de 1962 (dévotion). */
 export function penitence(date, c, o, r = regles()) {
   const j = midi(date)
@@ -162,7 +176,7 @@ export function penitence(date, c, o, r = regles()) {
   if (samediSaint) ancienne = 'Jeûne et abstinence jusqu’à midi'
   else if (careme || quatreTemps || vigile) ancienne = dow === 5 || cendres || vigile ? 'Jeûne et abstinence' : 'Jeûne (abstinence partielle)'
   else if (dow === 5 && !obligation) ancienne = 'Abstinence'
-  return { actuelle, ancienne: r.penitence1962 && ancienne && ancienne !== actuelle ? ancienne : '', obligation }
+  return { actuelle, ancienne: r.penitence1962 && ancienne && ancienne !== actuelle ? ancienne : '', obligation, calendrierActuel: calendrierActuel(date, ecart) }
 }
 
 // ─── Messes au choix : Rorate, votives du 1er vendredi et du 1er samedi, solennités extérieures ───
