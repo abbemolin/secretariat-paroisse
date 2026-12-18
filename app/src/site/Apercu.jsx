@@ -47,7 +47,7 @@ export default function Apercu({ genre, contenu, slug, className = '' }) {
         let h
         if (genre === 'accueil') { c.accueil = contenu; c.chemin = '/'; if (contenu.bandeau) c.site = { ...c.site, bandeau: contenu.bandeau }; h = R.pageAccueil(c) }
         else if (genre === 'article') { c.chemin = '/actualites/' + slug + '/'; h = R.pageArticle({ slug, date: new Date().toISOString().slice(0, 10), ...contenu }, c) }
-        else if (genre === 'audios') { c.chemin = '/audios/'; c.sons = contenu; h = R.pageAudios ? R.pageAudios(c) : '<p>Le site n\'a pas encore la page Audios.</p>' }
+        else if (genre === 'audios') { c.chemin = '/audios/'; c.sons = { ...contenu, amisCharges: (publie?.sons?.amisCharges || []).filter((x) => (contenu.amis || []).some((a) => a.id === x.id && !a.masque)) }; h = R.pageAudios ? R.pageAudios(c) : '<p>Le site n\'a pas encore la page Audios.</p>' }
         else if (genre === 'blocs') { c.chemin = '/apercu/'; h = R.pageSimple({ titre: contenu.titre || 'Bloc réutilisable', rubrique: '', corps: R.blocs(contenu.blocs, c) }, c) }
         else { c.chemin = '/' + slug + '/'; h = contenu.modele === 'suivre-la-messe' ? R.pageSuivreMesse(contenu, c) : R.pageStandard(contenu, c) }
         // Adresses : le site pour les styles et scripts, le dépôt pour les photos pas encore publiées ; liens inactifs

@@ -31,7 +31,7 @@ export default function SitePublier() {
 
   // Contrôles : liens internes vers des pages absentes, photos sans texte alternatif, liens externes injoignables
   const verifier = async () => {
-    const pagesOk = new Set([...listes.pages.filter((p) => !etatPublication(p)).map((p) => '/' + p.slug + '/'), ...listes.articles.map((a) => '/actualites/' + a.slug + '/'), ...ADRESSES_FIXES, ...((valeur('sons') || {}).series || []).map((s) => '/audios/' + s.id + '/')])
+    const pagesOk = new Set([...listes.pages.filter((p) => !etatPublication(p)).map((p) => '/' + p.slug + '/'), ...listes.articles.map((a) => '/actualites/' + a.slug + '/'), ...ADRESSES_FIXES, ...((valeur('sons') || {}).series || []).map((s) => '/audios/' + s.id + '/'), ...((valeur('sons') || {}).amis || []).map((s) => '/audios/' + s.id + '/')])
     const photos = valeur('phototheque') || {}
     const r = { internes: [], alt: [], externes: [] }, ext = new Map()
     ;[...coches].forEach((c) => {

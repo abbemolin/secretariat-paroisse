@@ -2,7 +2,7 @@
 // Le catalogue est l'élément « sons » (brouillon puis publication, comme les pages) ; les blocs « Audio » des pages s'y réfèrent.
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowDown, ArrowLeft, ArrowUp, ChevronDown, ChevronRight, EyeOff, FolderOpen, Headphones, Loader2, Lock, Plus, Send, Trash2, Upload, CheckCircle2, AlertTriangle, Clock, Globe, Eye, ExternalLink } from 'lucide-react'
+import { ArrowDown, ArrowLeft, ArrowUp, ChevronDown, ChevronRight, EyeOff, FolderOpen, Headphones, Loader2, Lock, Plus, Send, Trash2, Upload, CheckCircle2, AlertTriangle, Clock, Globe, Eye, ExternalLink, Users } from 'lucide-react'
 import { Interrupteur, Modale, Vide, taille, useConfirmer, useNotif, dateCourte } from '../ui.jsx'
 import { BoutonEcouter, dureeCourte } from '../lecteur.jsx'
 import { useSite, useVerrou } from './contexte.jsx'
@@ -52,6 +52,7 @@ export default function SiteSons() {
                 </button>
               })}
             </div>}
+          <Amis cat={cat} ro={ro} changer={changer} />
           <PageAudios cat={cat} ro={ro} changer={changer} />
           <FichiersDepot cat={cat} />
         </>}
@@ -64,7 +65,7 @@ function NouvelleSerie({ cat, onFermer, onCreer }) {
   const [titre, setTitre] = useState('')
   const [ordre, setOrdre] = useState('numerote')
   const base = slugifier(titre).slice(0, 50)
-  let id = base, k = 2; while (cat.series.some((s) => s.id === id)) id = base + '-' + k++
+  let id = base, k = 2; while ([...cat.series, ...(cat.amis || [])].some((s) => s.id === id)) id = base + '-' + k++
   return <Modale titre="Nouvelle série" onFermer={onFermer} pied={<><button className="btn-clair" onClick={onFermer}>Annuler</button><button className="btn-principal" disabled={!titre.trim()} onClick={() => onCreer({ id, titre: titre.trim(), description: '', image: '', ordre, episodes: [] })}>Créer la série</button></>}>
     <div className="space-y-3">
       <label className="block"><span className="etiquette">Titre</span><input className="champ" autoFocus value={titre} onChange={(e) => setTitre(e.target.value)} placeholder="Les saints d'Alsace" /></label>
@@ -261,6 +262,10 @@ function PageAudios({ cat, ro, changer }) {
         <p className="text-xs text-nuit-600/80">Cette page se remplit toute seule : derniers épisodes parus, puis une carte par série (dans l'ordre de la liste ci-dessus), chacune avec sa page. Elle est dans le menu : La paroisse → Nouvelles.</p>
         <Champ etiquette="Titre" valeur={P.titre} placeholder="Audios" lectureSeule={ro} onChange={(titre) => maj({ titre })} />
         <Champ etiquette="Phrase d'introduction" multiligne valeur={P.chapeau} placeholder="Podcasts, contes et enseignements de la paroisse, à écouter ici ou sur votre téléphone, même écran éteint." lectureSeule={ro} onChange={(chapeau) => maj({ chapeau })} />
+        <div className="grid gap-2 sm:grid-cols-2">
+          <Champ etiquette="Titre de la partie « podcasts amis »" valeur={P.titreAmis} placeholder="Podcasts amis" lectureSeule={ro} onChange={(titreAmis) => maj({ titreAmis })} />
+          <Champ etiquette="Phrase sous ce titre" valeur={P.introAmis} placeholder="Des podcasts que nous aimons et que nous vous recommandons, à écouter ici même." lectureSeule={ro} onChange={(introAmis) => maj({ introAmis })} />
+        </div>
         <div className="flex items-center gap-2"><Interrupteur actif={P.derniers !== false} disabled={ro} onChange={(v) => maj({ derniers: v })} /><span className="text-sm">Montrer « Derniers épisodes parus »</span></div>
         <div className="flex flex-wrap gap-2">
           <button className="btn-clair" onClick={() => setApercu(true)}><Eye className="h-4 w-4" />Aperçu</button>
@@ -268,6 +273,98 @@ function PageAudios({ cat, ro, changer }) {
         </div>
       </div>}
       {apercu && <Modale titre="Aperçu de la page Audios" large onFermer={() => setApercu(false)}><div className="h-[70vh]"><Apercu genre="audios" contenu={cat} /></div></Modale>}
+    </div>
+  )
+}
+
+const PLATEFORMES = [['spotify', 'Spotify'], ['apple', 'Apple Podcasts'], ['deezer', 'Deezer'], ['youtube', 'YouTube'], ['site', 'Site du podcast']]
+
+/** Lit un flux RSS depuis le navigateur (si l'hébergeur le permet) pour vérifier l'adresse. */
+async function verifierFlux(url) {
+  const r = await fetch(url)
+  if (!r.ok) throw new Error('le flux répond ' + r.status)
+  const d = new DOMParser().parseFromString(await r.text(), 'text/xml')
+  const c = d.querySelector('channel'); if (!c) throw new Error('ce n\'est pas un flux de podcast')
+  const items = [...c.querySelectorAll('item')].filter((i) => i.querySelector('enclosure'))
+  return { titre: c.querySelector(':scope > title')?.textContent?.trim() || '', n: items.length, image: c.getElementsByTagName('itunes:image')[0]?.getAttribute('href') || '' }
+}
+
+/** Podcasts amis : leurs épisodes sont repris de leur flux public à chaque construction du site (chaque heure). */
+function Amis({ cat, ro, changer }) {
+  const confirmer = useConfirmer()
+  const [ouvert, setOuvert] = useState(null)
+  const [verif, setVerif] = useState({})
+  const amis = cat.amis || []
+  const maj = (id, champs) => changer((x) => { Object.assign(x.amis.find((a) => a.id === id), champs) })
+  const ajouter = () => {
+    let id = 'ami', k = 2; const pris = new Set([...cat.series.map((s) => s.id), ...amis.map((a) => a.id)]); while (pris.has(id)) id = 'ami-' + k++
+    changer((x) => { x.amis = [...(x.amis || []), { id, titre: '', flux: '', liens: {}, nombre: 30 }] }); setOuvert(id)
+  }
+  const bouger = (i, d) => changer((x) => { const [a] = x.amis.splice(i, 1); x.amis.splice(i + d, 0, a) })
+  const retirer = async (a) => {
+    if (!(await confirmer({ titre: 'Retirer ce podcast ami ?', texte: `« ${a.titre || a.id} » disparaîtra de la page Audios à la prochaine publication.`, bouton: 'Retirer', danger: true }))) return
+    changer((x) => { x.amis = x.amis.filter((y) => y.id !== a.id) })
+  }
+  const tester = async (a) => {
+    setVerif((v) => ({ ...v, [a.id]: { en: true } }))
+    try {
+      const r = await verifierFlux(a.flux)
+      setVerif((v) => ({ ...v, [a.id]: { ok: `✓ « ${r.titre} » : ${r.n} épisode(s) à écouter.` } }))
+      if (!a.titre && r.titre) {   // adresse de la page tirée du titre, si elle est encore provisoire
+        const base = slugifier(r.titre).slice(0, 50) || a.id, pris = new Set([...cat.series.map((s) => s.id), ...amis.filter((y) => y.id !== a.id).map((y) => y.id)])
+        let id = base, k = 2; while (pris.has(id)) id = base + '-' + k++
+        if (/^ami(-\d+)?$/.test(a.id)) { changer((x) => { const y = x.amis.find((z) => z.id === a.id); y.id = id; y.titre = r.titre }); setOuvert(id); setVerif((v) => ({ ...v, [id]: v[a.id] })) }
+      }
+    } catch (e) {
+      setVerif((v) => ({ ...v, [a.id]: { ko: `Vérification impossible depuis l'appli (${e.message}). Le site essaiera quand même de le lire à la publication.` } }))
+    }
+  }
+  return (
+    <div className="carte mt-6">
+      <div className="flex flex-wrap items-center gap-2 px-3 py-2.5">
+        <Users className="h-4 w-4 text-or-700" /><span className="flex-1 font-medium">Podcasts amis</span>
+        {!ro && <button className="btn-clair py-1" onClick={ajouter}><Plus className="h-4 w-4" />Ajouter</button>}
+      </div>
+      <p className="border-t border-nuit-100/70 px-3 pt-2 text-xs text-nuit-600/80">Montrés sur la page Audios après vos séries, chacun avec sa page. Leurs épisodes sont repris de leur <strong>flux public (RSS)</strong> chaque heure et s'écoutent dans le lecteur du site ; les fichiers restent chez eux. Laissez vides le titre, la présentation et l'image pour reprendre ceux du flux.</p>
+      {!amis.length ? <p className="px-3 py-3 text-sm text-nuit-600">Aucun podcast ami.</p>
+        : <ul className="divide-y divide-nuit-100/60">{amis.map((a, i) => {
+          const o = ouvert === a.id, v = verif[a.id] || {}
+          return <li key={a.id}>
+            <div className="flex items-center gap-2 px-3 py-2">
+              <button className="flex min-w-0 flex-1 items-center gap-2 text-left" onClick={() => setOuvert(o ? null : a.id)}>
+                {o ? <ChevronDown className="h-4 w-4 shrink-0" /> : <ChevronRight className="h-4 w-4 shrink-0" />}
+                <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">{a.titre || 'Podcast ami (titre du flux)'}</span>
+                  <span className="block truncate text-xs text-nuit-600/70">{a.masque ? 'masqué · ' : ''}{a.flux ? a.flux : 'pas de flux : carte avec liens seulement'}</span></span>
+              </button>
+              {!ro && <span className="flex shrink-0">
+                <button className="btn-icone p-1" title="Monter" disabled={i === 0} onClick={() => bouger(i, -1)}><ArrowUp className="h-4 w-4" /></button>
+                <button className="btn-icone p-1" title="Descendre" disabled={i === amis.length - 1} onClick={() => bouger(i, 1)}><ArrowDown className="h-4 w-4" /></button>
+              </span>}
+            </div>
+            {o && <div className="space-y-2 border-t border-nuit-100/60 bg-white px-3 py-3">
+              <div className="flex flex-wrap items-end gap-2">
+                <div className="min-w-[16rem] flex-1"><Champ etiquette="Adresse du flux RSS" valeur={a.flux} placeholder="https://feed.ausha.co/… ou https://anchor.fm/s/…/podcast/rss" lectureSeule={ro} onChange={(flux) => maj(a.id, { flux: flux.trim() })} /></div>
+                <button className="btn-clair" disabled={!/^https:\/\//.test(a.flux || '') || v.en} onClick={() => tester(a)}>{v.en ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}Vérifier</button>
+              </div>
+              {(v.ok || v.ko) && <p className={`text-xs ${v.ok ? 'text-emerald-700' : 'text-or-700'}`}>{v.ok || v.ko}</p>}
+              <div className="grid gap-2 sm:grid-cols-2">
+                <Champ etiquette="Titre (vide : celui du flux)" valeur={a.titre} lectureSeule={ro} onChange={(titre) => maj(a.id, { titre })} />
+                <Champ etiquette="Auteurs (vide : ceux du flux)" valeur={a.auteurs} placeholder="Alfred, Clotilde et Emeline" lectureSeule={ro} onChange={(auteurs) => maj(a.id, { auteurs })} />
+              </div>
+              <Champ etiquette="Présentation (vide : celle du flux)" multiligne valeur={a.description} lectureSeule={ro} onChange={(description) => maj(a.id, { description })} />
+              <ChampImage etiquette="Image (vide : celle du flux)" src={a.image} avecAlt={false} lectureSeule={ro} onChange={(x) => maj(a.id, { image: x.src })} />
+              <div className="grid gap-2 sm:grid-cols-2">
+                {PLATEFORMES.map(([k, t]) => <Champ key={k} etiquette={t} valeur={(a.liens || {})[k]} placeholder="https://…" lectureSeule={ro} onChange={(u) => maj(a.id, { liens: { ...(a.liens || {}), [k]: u.trim() } })} />)}
+              </div>
+              <div className="flex flex-wrap items-center gap-4">
+                <label className="flex items-center gap-2 text-sm">Épisodes repris : <input type="number" min="1" max="200" className="champ w-20 py-1" value={a.nombre ?? 30} disabled={ro} onChange={(e) => maj(a.id, { nombre: Math.max(1, Math.min(200, +e.target.value || 30)) })} /> les plus récents</label>
+                <span className="flex items-center gap-2 text-sm"><Interrupteur actif={!a.masque} disabled={ro} onChange={(x) => maj(a.id, { masque: !x })} />Visible</span>
+                <span className="text-xs text-nuit-600/70">Page : /audios/{a.id}/</span>
+                {!ro && <button className="ml-auto flex items-center gap-1 text-xs text-red-700 underline" onClick={() => retirer(a)}><Trash2 className="h-3.5 w-3.5" />Retirer</button>}
+              </div>
+            </div>}
+          </li>
+        })}</ul>}
     </div>
   )
 }
