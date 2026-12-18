@@ -18,6 +18,7 @@ export function ChampLien({ valeur, onChange, autoFocus, lectureSeule, placehold
     ;(publie?.site?.menu || []).forEach((r) => l.push({ lien: r.lien, titre: r.titre + ' (rubrique)' }))
     ;[['/', 'Accueil'], ['/horaires/', 'Horaires et agenda'], ['/textes/', 'Textes de la messe du jour'], ['/actualites/', 'Actualités'], ['/annonces/', 'Annonces de la paroisse'], ['/lettre/', 'La lettre du dimanche'], ['/premiere-visite/', 'Première visite ?'], ['/recherche/', 'Rechercher'], ['/audios/', 'Audios (podcasts, contes)']].forEach(([lien, titre]) => { if (!l.some((x) => x.lien === lien)) l.push({ lien, titre }) })
     ;(publie?.sons?.series || []).forEach((s) => l.push({ lien: '/audios/' + s.id + '/', titre: 'Audios : ' + s.titre }))
+    ;(publie?.sons?.amis || []).forEach((s) => l.push({ lien: '/audios/' + s.id + '/', titre: 'Audios (podcast ami) : ' + (s.titre || s.id) }))
     ;(listes?.articles || []).forEach((a) => l.push({ lien: '/actualites/' + a.slug + '/', titre: 'Article : ' + a.titre }))
     return l
   }, [listes, publie])
