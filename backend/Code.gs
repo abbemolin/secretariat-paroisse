@@ -326,6 +326,8 @@ var ROUTES = {
   'intentions.annuler':    { fn: function (p, s) { return annulerIntention_(p, s); }, droit: 'intentions' },
   'intentions.celebrer':   { fn: function (p, s) { return celebrerIntention_(p, s); }, droit: 'intentions' },
   'liturgie.ordo':         { fn: function (p, s) { return ordoMesses_(p, s); }, droit: 'liturgie' },
+  'ordo.regles':           { fn: function () { return lireReglesOrdo_(); }, droit: 'liturgie' },
+  'ordo.reglesEcrire':     { fn: function (p, s) { return ecrireReglesOrdo_(p, s); }, droit: 'liturgie' },
   'propre.lire':           { fn: function (p, s) { return lirePropre_(p, s); }, droit: 'liturgie' },
   'propre.ecrire':         { fn: function (p, s) { return ecrirePropre_(p, s); }, droit: 'liturgie' },
   'propre.annuler':        { fn: function (p, s) { return annulerPropre_(p, s); }, droit: 'liturgie' },

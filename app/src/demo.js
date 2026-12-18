@@ -590,6 +590,8 @@ export async function demoApi(action, p) {
     case 'documents.chercher': return Object.values(dossiersDrive).flatMap((d) => d.fichiers).filter((f) => f.nom.toLowerCase().includes(String(p.texte).toLowerCase()))
     case 'documents.envoyer': case 'documents.dossier': case 'documents.renommer': case 'documents.deplacer': return true
     case 'propre.lire': return demoPropre()
+    case 'ordo.regles': return { regles: JSON.parse(sessionStorage.getItem('demo.reglesOrdo') || 'null'), historique: [] }
+    case 'ordo.reglesEcrire': sessionStorage.setItem('demo.reglesOrdo', JSON.stringify(p.regles)); return { regles: p.regles, historique: [{ quand: new Date().toISOString(), nom: 'Démo' }] }
     case 'propre.ecrire': {
       const c = demoPropreCal
       if (p.fete) { const f = { ...p.fete, id: p.fete.idAvant || p.fete.id || 'f' + Date.now() }; delete f.idAvant; const i = c.fetes.findIndex((x) => x.id === f.id); if (i > -1) c.fetes[i] = f; else c.fetes.push(f); c.fetes.sort((x, y) => x.date.localeCompare(y.date)); demoPropreHisto.unshift({ date: new Date().toISOString(), par: 'Aperçu', sorte: 'fete', action: i > -1 ? 'modifiée' : 'ajoutée', id: f.id, nom: f.nom_fr || f.nom_la, avant: null }) }

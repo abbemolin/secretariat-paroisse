@@ -259,3 +259,40 @@ function ordoMesses_(p) {
     + '&statut=eq.valide&date_messe=gte.' + debut + '&date_messe=lte.' + fin);
   return { evenements: evenementsAgendaApi_(p.debutIso || debut + 'T00:00:00', p.finIso || fin + 'T23:59:59'), intentions: intentions || [] };
 }
+
+// ═══════════════════════════════ RÈGLES DE L'ORDO ═══════════════════════════════
+// Ce que la paroisse ajoute au calcul du moteur (préfaces de 2020, commémoraisons, Rorate, votives, solennités extérieures).
+// Les valeurs par défaut sont dans l'appli (liturgie/reglesOrdo.js) ; ici, seulement ce qui a été modifié.
+var ORDO_SOLENNITES_ = ['fete-dieu', 'sacre-coeur', 'croix-glorieuse', 'pierre-paul'];
+function reglesOrdoValides_(r) {
+  r = r || {};
+  var un = function (v, permis, defaut) { return permis.indexOf(v) >= 0 ? v : defaut; };
+  var autres = (Array.isArray(r.autresSolennites) ? r.autresSolennites : []).slice(0, 20).map(function (x) {
+    return { nom: textePropre_(x && x.nom, 80), date: String(x && x.date || '') };
+  }).filter(function (x) { return x.nom && /^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(x.date); });
+  return {
+    prefaces2020: un(r.prefaces2020, ['choix', 'defaut', 'non'], 'choix'),
+    commemoraisons: un(r.commemoraisons, ['careme', 'toujours', 'jamais'], 'careme'),
+    rorate: un(r.rorate, ['samedis', 'feries', 'non'], 'samedis'),
+    rorateMemeFete: r.rorateMemeFete !== false,
+    votiveVendredi: r.votiveVendredi !== false,
+    votiveSamedi: r.votiveSamedi !== false,
+    votiveClasse: Number(r.votiveClasse) === 4 ? 4 : 3,
+    solennites: (Array.isArray(r.solennites) ? r.solennites : ORDO_SOLENNITES_).filter(function (c) { return ORDO_SOLENNITES_.indexOf(c) >= 0; }),
+    autresSolennites: autres,
+    penitence1962: r.penitence1962 !== false
+  };
+}
+function lireReglesOrdo_() {
+  var stock = json2_(props_().getProperty('ORDO_REGLES'), null);
+  return { regles: stock ? reglesOrdoValides_(stock) : null, historique: json2_(props_().getProperty('ORDO_REGLES_HISTORIQUE'), []) };
+}
+function ecrireReglesOrdo_(p, s) {
+  var r = reglesOrdoValides_(p.regles);
+  props_().setProperty('ORDO_REGLES', JSON.stringify(r));
+  var h = json2_(props_().getProperty('ORDO_REGLES_HISTORIQUE'), []);
+  h.unshift({ quand: new Date().toISOString(), nom: s.nom });
+  props_().setProperty('ORDO_REGLES_HISTORIQUE', JSON.stringify(h.slice(0, 50)));
+  journaliser_(s, 'Règles de l\'ordo modifiées', '');
+  return lireReglesOrdo_();
+}

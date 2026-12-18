@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { CalendarRange, ChevronLeft, ChevronRight, Download, Loader2 } from 'lucide-react'
+import { CalendarRange, ChevronLeft, ChevronRight, Download, ListChecks, Loader2 } from 'lucide-react'
 import { api } from '../api.js'
 import { useApp } from '../App.jsx'
 import { useNotif } from '../ui.jsx'
 import { chargerCalendrier } from '../liturgie/calendrier.js'
-import { CLASSE_COURTE, COULEURS, details, joursDuMois } from '../liturgie/ordo.js'
+import { CLASSE_COURTE, COULEURS, details, joursDuMois, ligneMesse } from '../liturgie/ordo.js'
+import { chargerRegles } from '../liturgie/reglesOrdo.js'
 import { construireSemaine, decalerSemaine, lundiDe } from '../annonces/semaine.js'
 import BoutonSombre from '../liturgie/BoutonSombre.jsx'
 import '../liturgie/liturgie.css'
 
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']
+const MOIS_COURT = ['janv.', 'févr.', 'mars', 'avril', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']
 const JOURS = ['Dim', 'Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam']
 const deux = (n) => String(n).padStart(2, '0')
 
@@ -43,7 +45,10 @@ export default function Ordo() {
   const isoAuj = `${auj.getFullYear()}-${deux(auj.getMonth() + 1)}-${deux(auj.getDate())}`
   const zone = useRef(null)
 
-  useEffect(() => { chargerCalendrier().then(() => setCal((n) => n + 1)) }, [])
+  useEffect(() => {
+    chargerCalendrier().then(() => setCal((n) => n + 1))
+    chargerRegles().then(() => setCal((n) => n + 1)).catch(() => {})   // règles de la paroisse (copie gardée sinon)
+  }, [])
   const jours = useMemo(() => joursDuMois(annee, mois), [annee, mois, cal])   // eslint-disable-line react-hooks/exhaustive-deps
 
   // Détails (messe, Vêpres) lus jour par jour, 4 à la fois
@@ -97,11 +102,13 @@ export default function Ordo() {
     <div className="liturgie">
       <div className="sticky top-0 z-20 -mx-4 mb-3 flex items-center gap-1 bg-parchemin px-4 py-2 sm:-mx-6 sm:px-6 lg:mx-0 lg:px-0">
         <button className="btn-icone" onClick={() => changerMois(-1)} aria-label="Mois précédent"><ChevronLeft className="h-5 w-5" /></button>
-        <h1 className="min-w-0 flex-1 truncate text-center text-2xl font-semibold capitalize text-nuit sm:flex-none sm:text-3xl"><span className="hidden sm:inline">Ordo · </span>{MOIS[mois - 1]} {annee}</h1>
+        <h1 className="min-w-0 flex-1 truncate text-center text-2xl font-semibold capitalize text-nuit sm:flex-none sm:text-3xl"><span className="hidden sm:inline">Ordo · {MOIS[mois - 1]}</span><span className="sm:hidden">{MOIS_COURT[mois - 1]}</span> {annee}</h1>
         <button className="btn-icone" onClick={() => changerMois(1)} aria-label="Mois suivant"><ChevronRight className="h-5 w-5" /></button>
         <div className="hidden flex-1 sm:block" />
         <BoutonSombre />
         <button className="btn-icone" onClick={telechargerPdf} disabled={pdf} title="Télécharger le mois (PDF)" aria-label="Télécharger le mois (PDF)">{pdf ? <Loader2 className="h-5 w-5 animate-spin" /> : <Download className="h-5 w-5" />}</button>
+        <button className="btn-clair hidden py-1.5 sm:inline-flex" onClick={() => nav('/ordo/regles')}><ListChecks className="h-4 w-4" />Règles</button>
+        <button className="btn-icone sm:hidden" onClick={() => nav('/ordo/regles')} title="Règles de l'ordo" aria-label="Règles de l'ordo"><ListChecks className="h-5 w-5" /></button>
         {peut('liturgie') && <button className="btn-clair hidden py-1.5 sm:inline-flex" onClick={() => nav('/calendrier-propre')}><CalendarRange className="h-4 w-4" />Calendrier propre</button>}
         {peut('liturgie') && <button className="btn-icone sm:hidden" onClick={() => nav('/calendrier-propre')} title="Calendrier propre" aria-label="Calendrier propre"><CalendarRange className="h-5 w-5" /></button>}
       </div>
@@ -120,7 +127,8 @@ export default function Ordo() {
                 <span className="shrink-0 text-xs text-nuit-600/80">{CLASSE_COURTE[j.classe] || j.classe}</span>
               </div>
               <div className="ml-[5.25rem] mt-0.5 space-y-0.5 text-[13px] leading-snug text-nuit-600">
-                {x?.messe && <div>Messe : {[x.messe.gloria ? 'Gloria' : 'sans Gloria', x.messe.credo ? 'Credo' : null, x.messe.preface ? 'Préface ' + x.messe.preface : null].filter(Boolean).join(' · ')}</div>}
+                {x?.messe && <div>{ligneMesse(x.messe)}</div>}
+                {j.choix.length > 0 && <div className="text-or-600">Au choix : {j.choix.join(' · ')}</div>}
                 {j.comm && <div className="italic">{j.comm}</div>}
                 {x?.vepres && <div>{x.vepres}</div>}
                 {!x && <div className="text-nuit-600/40">…</div>}
@@ -141,7 +149,7 @@ export default function Ordo() {
           )
         })}
       </div>
-      <p className="mt-3 text-center text-xs text-nuit-600/70">Couleur, rang, commémoraisons, messe et Vêpres : calculés par le moteur du bréviaire (rubriques 1960, calendrier propre). Pénitence : discipline actuelle en France ; « 1962 » : discipline de 1962, par dévotion.</p>
+      <p className="mt-3 text-center text-xs text-nuit-600/70">Couleur, rang, messe et Vêpres : calculés par le moteur du bréviaire (rubriques 1960, calendrier propre), puis les règles de la paroisse (préfaces, commémoraisons, messes au choix). Pénitence : discipline actuelle en France ; « 1962 » : discipline de 1962, par dévotion.</p>
     </div>
   )
 }
