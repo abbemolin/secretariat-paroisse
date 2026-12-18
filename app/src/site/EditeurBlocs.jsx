@@ -31,6 +31,7 @@ const resumeBloc = (b) => {
     case 'entete': return b.titre || 'Titre de la page'
     case 'chiffre': return [b.valeur, b.texte].filter(Boolean).join(' — ') || 'Chiffre'
     case 'chiffres': case 'etapes': case 'pictos': return (b.items || []).map((x) => x.valeur || x.titre).filter(Boolean).join(' · ') || (b.items || []).length + ' élément(s)'
+    case 'ouverture': return (b.mode === 'encart' ? 'Encart « ouverte maintenant »' : 'Semaine d’ouverture') + ((b.plages || []).length ? ' · ' + b.plages.length + ' plage(s) de bénévoles' : ' · horaires de la page Veille orante')
     case 'programme': return (b.items || []).length + ' rencontre(s)' + ((b.items || [])[0]?.titre ? ' — ' + b.items[0].titre : '')
     case 'citation': return b.texte || 'Citation'
     case 'bandeau': return b.titre || 'Bandeau'
@@ -197,6 +198,22 @@ function FormulaireBloc({ bloc: b, onChange, lectureSeule: ro }) {
         <Liste elements={b.items} onChange={(items) => set({ items })} nouveau={() => ({ titre: '', texte: '' })} ajouter="Ajouter une étape" lectureSeule={ro} horizontal
           rendu={(x, m, i) => <div className="space-y-1"><span className="text-xs font-semibold text-or-700">{(b.prefixe || 'Étape') + ' ' + (i + 1)}</span><Champ etiquette="Titre" valeur={x.titre} onChange={(titre) => m({ ...x, titre })} lectureSeule={ro} /><Champ etiquette="Texte" valeur={x.texte} onChange={(texte) => m({ ...x, texte })} lectureSeule={ro} /></div>} />
       </div>
+    case 'ouverture': {
+      const JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche']
+      return <div className="space-y-2">
+        <div className="grid gap-2 sm:grid-cols-2">
+          <label className="block"><span className="etiquette">Présentation</span><select className="champ" value={b.mode || 'grille'} disabled={ro} onChange={(e) => set({ mode: e.target.value })}><option value="grille">Semaine (grille, liste sur téléphone)</option><option value="encart">Encart « l’église est ouverte / fermée »</option></select></label>
+          {b.mode !== 'encart' && <Champ etiquette="Titre (facultatif)" valeur={b.titre} onChange={(titre) => set({ titre })} lectureSeule={ro} />}
+        </div>
+        {b.mode !== 'encart' && <Champ etiquette="Texte d’introduction (facultatif)" multiligne valeur={b.texte} onChange={(texte) => set({ texte })} lectureSeule={ro} />}
+        <p className="text-xs text-nuit-600/70">Les offices (messes, laudes, vêpres, adoration, chapelet, confessions) viennent de l’agenda Google. Ci-dessous, les plages d’ouverture assurées par les bénévoles. <strong>Laissez la liste vide</strong> pour reprendre celles de la page Veille orante (un seul endroit à tenir à jour).</p>
+        <Liste elements={b.plages || []} onChange={(plages) => set({ plages })} nouveau={() => ({ jour: 'lundi', debut: '', fin: '' })} ajouter="Ajouter une plage" lectureSeule={ro}
+          rendu={(x, m) => <div className="grid grid-cols-3 gap-2">
+            <label className="block"><span className="etiquette">Jour</span><select className="champ" value={x.jour} disabled={ro} onChange={(e) => m({ ...x, jour: e.target.value })}>{JOURS.map((j) => <option key={j} value={j}>{j[0].toUpperCase() + j.slice(1)}</option>)}</select></label>
+            <label className="block"><span className="etiquette">De</span><input type="time" className="champ" value={x.debut || ''} disabled={ro} onChange={(e) => m({ ...x, debut: e.target.value })} /></label>
+            <label className="block"><span className="etiquette">À</span><input type="time" className="champ" value={x.fin || ''} disabled={ro} onChange={(e) => m({ ...x, fin: e.target.value })} /></label></div>} />
+      </div>
+    }
     case 'programme':
       return <div className="space-y-2">
         <div className="grid gap-2 sm:grid-cols-2"><Champ etiquette="Mot devant le numéro" valeur={b.prefixe} onChange={(prefixe) => set({ prefixe })} lectureSeule={ro} placeholder="Rencontre, Séance…" />

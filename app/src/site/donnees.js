@@ -63,6 +63,7 @@ export const BLOCS = [
   { type: 'chiffre', titre: 'Chiffre mis en valeur', aide: 'Un grand chiffre sur fond bordeaux', neuf: () => ({ type: 'chiffre', valeur: '', texte: '' }) },
   { type: 'chiffres', titre: 'Chiffres clés', aide: '2 à 4 chiffres côte à côte', neuf: () => ({ type: 'chiffres', items: [{ valeur: '', texte: '' }, { valeur: '', texte: '' }, { valeur: '', texte: '' }] }) },
   { type: 'etapes', titre: 'Étapes', aide: 'Étapes numérotées (mois, semaines…)', neuf: () => ({ type: 'etapes', prefixe: 'Étape', items: [{ titre: '', texte: '' }, { titre: '', texte: '' }, { titre: '', texte: '' }] }) },
+  { type: 'ouverture', titre: 'Ouverture de l’église', aide: 'Semaine d’ouverture (bénévoles + offices de l’agenda), ou encart « ouverte maintenant »', neuf: () => ({ type: 'ouverture', mode: 'grille', plages: [] }) },
   { type: 'programme', titre: 'Programme daté (frise)', aide: 'Rencontres datées en frise ; la prochaine mise en avant', neuf: () => ({ type: 'programme', prefixe: 'Rencontre', items: [{ date: '', titre: '', points: '' }, { date: '', titre: '', points: '' }] }) },
   { type: 'pictos', titre: 'Cartes à pictogramme', aide: '2 à 4 idées avec un pictogramme', neuf: () => ({ type: 'pictos', items: [{ icone: 'croix', titre: '', texte: '' }, { icone: 'coeur', titre: '', texte: '' }, { icone: 'gens', titre: '', texte: '' }] }) },
   { type: 'citation', titre: 'Citation', aide: 'Une phrase mise en valeur', neuf: () => ({ type: 'citation', texte: '', auteur: '' }) },
