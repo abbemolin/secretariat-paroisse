@@ -5,7 +5,7 @@ import { api } from '../api.js'
 import { useApp } from '../App.jsx'
 import { useNotif } from '../ui.jsx'
 import { chargerCalendrier } from '../liturgie/calendrier.js'
-import { CLASSE_COURTE, COULEURS, details, joursDuMois, ligneMesse } from '../liturgie/ordo.js'
+import { chargerNomsFrancais, CLASSE_COURTE, COULEURS, details, fusionComm, joursDuMois, ligneMesse } from '../liturgie/ordo.js'
 import { chargerRegles } from '../liturgie/reglesOrdo.js'
 import { construireSemaine, decalerSemaine, lundiDe } from '../annonces/semaine.js'
 import BoutonSombre from '../liturgie/BoutonSombre.jsx'
@@ -48,6 +48,7 @@ export default function Ordo() {
   useEffect(() => {
     chargerCalendrier().then(() => setCal((n) => n + 1))
     chargerRegles().then(() => setCal((n) => n + 1)).catch(() => {})   // règles de la paroisse (copie gardée sinon)
+    chargerNomsFrancais().then(() => setCal((n) => n + 1)).catch(() => {})
   }, [])
   const jours = useMemo(() => joursDuMois(annee, mois), [annee, mois, cal])   // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -116,6 +117,7 @@ export default function Ordo() {
       <div ref={zone} className="carte divide-y divide-nuit-50 overflow-hidden">
         {jours.map((j) => {
           const x = det[j.iso]
+          const f = fusionComm(j.comm, x?.vepres)
           const m = messes?.[j.iso] || []
           const dimanche = j.dow === 0
           return (
@@ -129,8 +131,9 @@ export default function Ordo() {
               <div className="ml-[5.25rem] mt-0.5 space-y-0.5 text-[13px] leading-snug text-nuit-600">
                 {x?.messe && <div>{ligneMesse(x.messe)}</div>}
                 {j.choix.length > 0 && <div className="text-or-600">Au choix : {j.choix.join(' · ')}</div>}
-                {j.comm && <div className="italic">{j.comm}</div>}
-                {x?.vepres && <div>{x.vepres}</div>}
+                {j.corrige && <div className="text-xs text-nuit-600/80">✎ {j.corrige}</div>}
+                {f.comm && <div className="italic">{f.comm}</div>}
+                {f.vepres && <div>{f.vepres}</div>}
                 {!x && <div className="text-nuit-600/40">…</div>}
                 {(j.obligation || j.actuelle || j.ancienne) && (
                   <div>{j.obligation && <span className="mr-2 font-semibold text-nuit">{j.obligation}</span>}
@@ -140,9 +143,10 @@ export default function Ordo() {
                 {m.length > 0 && <div className="pt-0.5">{m.map((h, i) => <div key={i}><span className="tabular-nums text-nuit-700">{h.heure}</span> {h.label}</div>)}</div>}
               </div>
               {choix === j.iso && (
-                <div className="ml-[5.25rem] mt-2 flex gap-2" onClick={(e) => e.stopPropagation()}>
+                <div className="ml-[5.25rem] mt-2 flex flex-wrap gap-2" onClick={(e) => e.stopPropagation()}>
                   <button className="btn-principal py-1.5 text-xs" onClick={() => nav(`/breviaire?date=${j.iso}`)}>Bréviaire de ce jour</button>
                   <button className="btn-clair py-1.5 text-xs" onClick={() => nav(`/messe?date=${j.iso}`)}>Messe de ce jour</button>
+                  <button className="btn-clair py-1.5 text-xs" onClick={() => nav(`/ordo/regles?corriger=${j.iso}`)}>Corriger ce jour</button>
                 </div>
               )}
             </div>

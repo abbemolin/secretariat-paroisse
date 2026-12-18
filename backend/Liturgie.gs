@@ -280,8 +280,26 @@ function reglesOrdoValides_(r) {
     votiveClasse: Number(r.votiveClasse) === 4 ? 4 : 3,
     solennites: (Array.isArray(r.solennites) ? r.solennites : ORDO_SOLENNITES_).filter(function (c) { return ORDO_SOLENNITES_.indexOf(c) >= 0; }),
     autresSolennites: autres,
-    penitence1962: r.penitence1962 !== false
+    penitence1962: r.penitence1962 !== false,
+    corrections: correctionsOrdoValides_(r.corrections)
   };
+}
+/** Corrections d'un jour précis : seuls les champs remplis remplacent le calcul du moteur. */
+function correctionsOrdoValides_(liste) {
+  var vus = {};
+  var bool = function (v) { return v === true || v === false ? v : null; };
+  return (Array.isArray(liste) ? liste : []).slice(0, 300).map(function (k) {
+    k = k || {};
+    var c = { date: String(k.date || '') };
+    if (!/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(c.date) || vus[c.date]) return null;
+    vus[c.date] = true;
+    ['fete', 'preface', 'note'].forEach(function (f) { var t = textePropre_(k[f], 160); if (t) c[f] = t; });
+    if (['1re classe', '2e classe', '3e classe', '4e classe'].indexOf(k.classe) >= 0) c.classe = k.classe;
+    if (['Blanc', 'Rouge', 'Vert', 'Violet', 'Rose', 'Noir'].indexOf(k.couleur) >= 0) c.couleur = k.couleur;
+    if (bool(k.gloria) !== null) c.gloria = k.gloria;
+    if (bool(k.credo) !== null) c.credo = k.credo;
+    return c;
+  }).filter(function (c) { return c; });
 }
 function lireReglesOrdo_() {
   var stock = json2_(props_().getProperty('ORDO_REGLES'), null);

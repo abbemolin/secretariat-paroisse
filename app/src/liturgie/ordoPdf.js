@@ -1,6 +1,6 @@
 // Ordo du mois en PDF A4 (texte, plusieurs pages), pour l'afficher à la sacristie.
 import { jsPDF } from 'jspdf'
-import { CLASSE_COURTE, COULEURS, ligneMesse } from './ordo.js'
+import { CLASSE_COURTE, COULEURS, fusionComm, ligneMesse } from './ordo.js'
 
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']
 const JOURS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi']
@@ -28,10 +28,12 @@ export async function pdfOrdo(annee, mois, jours, details, messes) {
     const x = details[j.iso] || {}
     const lignes = []
     const messe = ligneMesse(x.messe)
-    const l1 = [messe, x.vepres].filter(Boolean).join(' — ')
+    const f = fusionComm(j.comm, x.vepres)
+    const l1 = [messe, f.vepres].filter(Boolean).join(' — ')
     if (l1) lignes.push([l1, 'normal'])
     if (j.choix?.length) lignes.push(['Au choix : ' + j.choix.join(' · '), 'normal'])
-    if (j.comm) lignes.push([j.comm, 'italic'])
+    if (j.corrige) lignes.push(['Corrigé : ' + j.corrige, 'italic'])
+    if (f.comm) lignes.push([f.comm, 'italic'])
     const pen = [j.obligation, j.actuelle, j.ancienne ? '1962 : ' + j.ancienne : ''].filter(Boolean).join(' · ')
     if (pen) lignes.push([pen, 'bold'])
     const h = (messes[j.iso] || []).map((m) => `${m.heure} ${m.label}`).join(' · ')

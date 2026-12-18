@@ -3,7 +3,7 @@
 // puis les règles de la paroisse (reglesOrdo.js) s'appliquent : préfaces de 2020, commémoraisons, Rorate, votives, solennités.
 import { deux, lireFichier } from './source.js'
 import { jourCalendrier, jourLiturgique, titreFrancais } from './calendrier.js'
-import { regles, SOLENNITES } from './reglesOrdo.js'
+import { correctionDu, regles, SOLENNITES } from './reglesOrdo.js'
 import Ordo1962 from '../annonces/ordo1962.js'
 
 // Préfaces, d'après leur nom chez Divinum Officium (minuscules, sans accents)
@@ -87,14 +87,32 @@ function premierAvent(annee) {
 export const enAvent = (iso) => { const j = midi(iso); return j >= premierAvent(j.getFullYear()) && iso.slice(5) <= '12-24' }
 export const enCareme = (iso) => { const e = ecartPaques(iso); return e >= -46 && e <= -1 }
 
+// Noms français des fêtes commémorées (tirés des fichiers français du moteur), chargés à la demande
+let NOMS_FR = null
+export async function chargerNomsFrancais() {
+  if (!NOMS_FR) NOMS_FR = (await import('./nomsFrancais.json')).default
+  return NOMS_FR
+}
+/** Nom français d'une commémoraison (« Feria Secunda infra Hebdomadam II in Quadragesima » → « Lundi de la deuxième semaine de Carême »). */
+export function nomFrancais(la) {
+  const t = String(la || '').replace(/\s*\.\s*$/, '').trim()
+  if (!NOMS_FR) return t
+  if (NOMS_FR[t]) return NOMS_FR[t]
+  const dim = t.replace(/\s+[IV]+\.\s+\w+$/, '')        // « Dominica XIII Post Pentecosten III. Augusti »
+  if (dim !== t && (NOMS_FR[dim] || titreFrancais(dim) !== dim)) return NOMS_FR[dim] || titreFrancais(dim)
+  const debut = Object.keys(NOMS_FR).filter((k) => t.startsWith(k + ' ')).sort((a, b) => b.length - a.length)[0]
+  return debut ? NOMS_FR[debut] : titreFrancais(t)
+}
+
 /** « Comm. (à Laudes seulement) : S. Chrysogone » d'après la ligne du calendrier, selon la règle des commémoraisons. */
 export function commemoraisons(c, iso, r = regles()) {
   const t = String(c?.comm || '').trim()
   // « Tempora » / « Scriptura » : simple indication des leçons de l'Écriture de la férie, sans commémoraison ; « Transfer » : fête transférée
   if (!t || /^(Tempora|Scriptura|Transfer)\b/i.test(t)) return ''
   if (!garderComm(iso, r)) return ''
-  return t.replace(/^Commemoratio ad Laudes tantum\s*:?\s*/i, 'Comm. à Laudes seulement : ')
-    .replace(/^Commemoratio\s*:?\s*/i, 'Comm. : ')
+  const m = t.match(/^Commemoratio( ad Laudes tantum)?\s*:?\s*(.*)$/i)
+  if (!m) return t
+  return `${m[1] ? 'Comm. à Laudes seulement' : 'Comm.'} : ${nomFrancais(m[2])}`
 }
 const garderComm = (iso, r) => r.commemoraisons === 'toujours' || (r.commemoraisons === 'careme' && !!iso && enCareme(iso))
 
@@ -107,7 +125,9 @@ export function detailsVepres(v, demain, iso, r = regles()) {
   if (/a capitulo de sequenti/i.test(sous)) t = 'Vêpres : à partir du capitule, du suivant'
   else if (/de sequenti/i.test(sous)) t = `Vêpres du suivant${demain ? ' (' + demain + ')' : ''}`
   else t = 'Vêpres du jour'
-  return comm && garderComm(iso, r) ? `${t} · comm. ${comm.split(/\s+·\s+/)[0].replace(/\s*\.\s*$/, '')}` : t
+  if (!comm || !garderComm(iso, r)) return t
+  const nom = nomFrancais(comm.split(/\s+·\s+/)[0])
+  return `${t} · comm. ${nom}`
 }
 
 const est = (c, re) => re.test(c?.titre || '')
@@ -187,10 +207,14 @@ export function joursDuMois(annee, mois, r = regles()) {
   return Array.from({ length: n }, (_, i) => {
     const d = i + 1
     const iso = `${annee}-${deux(mois)}-${deux(d)}`
-    const o = jourLiturgique(annee, mois, d) || {}
+    const o0 = jourLiturgique(annee, mois, d) || {}
+    const k = correctionDu(iso, r)
+    // Correction d'un jour : remplace ce que le moteur a calculé (fête, classe, couleur)
+    const o = k ? { ...o0, fete: k.fete || o0.fete, classe: k.classe || o0.classe, couleur: k.couleur || o0.couleur,
+      rang: k.classe ? Number(k.classe[0]) : o0.rang } : o0
     const c = jourCalendrier(iso)
     return { iso, d, dow: new Date(annee, mois - 1, d).getDay(), fete: o.fete || '', classe: o.classe || '', couleur: o.couleur || '', c, o,
-      comm: commemoraisons(c, iso, r), choix: messesAuChoix(iso, o, c, r), ...penitence(iso, c, o, r) }
+      corrige: k ? (k.note || 'Jour corrigé à la main') : '', comm: commemoraisons(c, iso, r), choix: messesAuChoix(iso, o, c, r), ...penitence(iso, c, o, r) }
   })
 }
 
@@ -203,13 +227,31 @@ export async function details(iso, r = regles()) {
   ])
   const demain = new Date(+y, +m - 1, +d + 1)
   const cd = jourCalendrier(`${demain.getFullYear()}-${deux(demain.getMonth() + 1)}-${deux(demain.getDate())}`)
-  const dm = detailsMesse(messe)
+  let dm = detailsMesse(messe)
   if (dm) dm.preface = prefaceSelonRegles(dm.preface, { dimanche: midi(iso).getDay() === 0, titre: messe?.titre || jourCalendrier(iso)?.titre }, r)
+  const e = ecartPaques(iso)
+  if (e === -2) dm = { texte: 'Pas de messe : office de la Passion' }
+  if (e === -1) dm = { texte: 'Vigile pascale (la nuit) : Gloria · Préface de Pâques' }
+  const k = correctionDu(iso, r)
+  if (k && (k.gloria != null || k.credo != null || k.preface)) {
+    dm = { ...(dm?.texte ? { gloria: false, credo: false, preface: '' } : dm || { gloria: false, credo: false, preface: '' }) }
+    if (k.gloria != null) dm.gloria = k.gloria
+    if (k.credo != null) dm.credo = k.credo
+    if (k.preface) dm.preface = k.preface
+  }
   return { messe: dm, vepres: vepres ? detailsVepres(vepres, cd ? titreFrancais(cd.titre_fr || cd.titre) : '', iso, r) : '' }
 }
 
+/** Une seule ligne quand la même commémoraison est à la messe et aux Vêpres : « Comm. (messe et Vêpres) : … ». */
+export function fusionComm(comm, vepres) {
+  const nom = (String(comm || '').match(/^Comm\.[^:]*:\s*(.*)$/) || [])[1]
+  const fin = ` · comm. ${nom}`
+  if (!nom || !String(vepres || '').endsWith(fin)) return { comm, vepres }
+  return { comm: `Comm. (messe et Vêpres) : ${nom}`, vepres: vepres.slice(0, -fin.length) }
+}
+
 /** Ligne « Messe : Gloria · Credo · Préface … » */
-export const ligneMesse = (m) => m ? 'Messe : ' + [m.gloria ? 'Gloria' : 'sans Gloria', m.credo ? 'Credo' : null, m.preface ? 'Préface ' + m.preface : null].filter(Boolean).join(' · ') : ''
+export const ligneMesse = (m) => m?.texte ? m.texte : m ? 'Messe : ' + [m.gloria ? 'Gloria' : 'sans Gloria', m.credo ? 'Credo' : null, m.preface ? 'Préface ' + m.preface : null].filter(Boolean).join(' · ') : ''
 
 export const CLASSE_COURTE = { '1re classe': 'I cl.', '2e classe': 'II cl.', '3e classe': 'III cl.', '4e classe': 'IV cl.' }
 export const COULEURS = { Blanc: '#d9cfae', Rouge: '#b3261e', Vert: '#2e7d4f', Violet: '#6c3483', Rose: '#e48aa8', Noir: '#222222' }

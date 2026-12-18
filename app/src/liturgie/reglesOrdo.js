@@ -12,8 +12,13 @@ export const REGLES_DEFAUT = {
   votiveClasse: 3,           // permise les jours de 3e et 4e classe (3), ou de 4e classe seulement (4)
   solennites: ['fete-dieu', 'sacre-coeur', 'croix-glorieuse', 'pierre-paul'],
   autresSolennites: [],      // [{ nom, date: 'MM-JJ' }]
-  penitence1962: true        // afficher aussi la discipline de 1962
+  penitence1962: true,       // afficher aussi la discipline de 1962
+  corrections: []            // corrections d'un jour précis : [{ date: 'AAAA-MM-JJ', fete, classe, couleur, gloria, credo, preface, note }]
 }
+export const CLASSES = ['1re classe', '2e classe', '3e classe', '4e classe']
+export const COULEURS_NOMS = ['Blanc', 'Rouge', 'Vert', 'Violet', 'Rose', 'Noir']
+/** Correction saisie pour ce jour (ou null). */
+export const correctionDu = (iso, r = REGLES) => (r.corrections || []).find((c) => c.date === iso) || null
 
 /** Solennités qu'on peut reporter au dimanche suivant. ecart : jours après Pâques ; date : MM-JJ. */
 export const SOLENNITES = [

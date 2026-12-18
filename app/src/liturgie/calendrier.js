@@ -44,6 +44,40 @@ const TITRES_FR = {
   'S. Stanislai Episcopi et Martyris': 'S. Stanislas, Évêque et Martyr',
   'S. Titi Episcopi et Confessoris': 'S. Tite, Évêque et Confesseur'
 }
+// Titres français du moteur à corriger (fautes, majuscules, abréviations)
+const TITRES_CORRIGES = {
+  'En la Commération du l\'apôtre St. Paul': 'Commémoraison de saint Paul, Apôtre',
+  'S. Atonin Evêque et Confesseur': 'S. Antonin, Évêque et Confesseur',
+  'Saints Soter et Caius, Souverains Pontifs et Martyrs': 'Ss. Soter et Caïus, Papes et Martyrs',
+  'Sts Clet et Marcellin Souverin Pontifes et Martyrs': 'Ss. Clet et Marcellin, Papes et Martyrs',
+  'Les saints Sept Frères Martys, et les saintes Rufine et Seconde, Vierges et Martyres': 'Les sept Frères, Martyrs, et Stes Rufine et Seconde, Vierges et Martyres',
+  'Ste Margarite Reine et Veuve': 'Ste Marguerite, Reine et Veuve',
+  'S. Pauli de Nole, Evêque et Confesseur': 'S. Paulin de Nole, Évêque et Confesseur',
+  'St Hyacinte, Confesseur': 'S. Hyacinthe, Confesseur',
+  'St Philippe Béniti Confesseur': 'S. Philippe Benizi, Confesseur',
+  'SS. NÉRÉE, ACHILLÉE, LA VIERGE DOMITILLE, ET PANCRACE, Martyrs': 'Ss. Nérée, Achillée, Domitille, Vierge, et Pancrace, Martyrs',
+  'SAINT ROBERT BELLARMIN, ÉVÊQUE, CONFESSEUR ET DOCTEUR DE L’ÉGLISE': 'S. Robert Bellarmin, Évêque, Confesseur et Docteur de l’Église',
+  'SAINT ÉPHREM LE SYRIEN Confesseur et Docteur de l\'Eglise': 'S. Éphrem le Syrien, Confesseur et Docteur de l’Église',
+  'S. Gregoire VII Pape et Confesseur': 'S. Grégoire VII, Pape et Confesseur',
+  'IVème jour de l\'octave de la Nativité': '4e jour dans l’octave de la Nativité',
+  'VIème jour de l\'octave de la Nativité': '6e jour dans l’octave de la Nativité',
+  'St Joachim, père de la B. M. V.': 'S. Joachim, Père de la Bienheureuse Vierge Marie',
+  'Ste Anne, mère de la T.S. Vierge Marie': 'Ste Anne, Mère de la Bienheureuse Vierge Marie',
+  'St Alphonse Marie, Evêque, Confesseur et Docteur.': 'S. Alphonse-Marie de Liguori, Évêque, Confesseur et Docteur de l’Église',
+  'Sts Nazaire & Celse, martyrs, Victor, pape et martyr et Innocent Ier, pape et Confesseur': 'Ss. Nazaire et Celse, Martyrs, Victor Ier, Pape et Martyr, et Innocent Ier, Pape et Confesseur',
+  'S. Monique Veuve': 'Ste Monique, Veuve',
+  'S. Angèle Mérici, Vierge': 'Ste Angèle Merici, Vierge',
+  'S. Julienne de Falconieri, Vierge': 'Ste Julienne Falconieri, Vierge',
+  'Le Très Précieux Sang de Notre Seigneur Jésus-Christ': 'Très Précieux Sang de Notre-Seigneur Jésus-Christ',
+  'Nativité de Saint Jean Baptiste': 'Nativité de saint Jean-Baptiste',
+  'Vigile de la Nativité de St Jean Baptiste': 'Vigile de la Nativité de saint Jean-Baptiste',
+  'St Jean de S. Facond Confesseur': 'S. Jean de Saint-Facond, Confesseur'
+}
+/** Accents et abréviations courantes des titres du moteur. */
+const retoucher = (t) => t.replace(/\bSt\. /g, 'St ').replace(/\bSte\. /g, 'Ste ').replace(/\bSts\. /g, 'Sts ').replace(/\bEvêque/g, 'Évêque')
+  .replace(/l['’]Eglise/g, 'l’Église').replace(/\bEvangéliste/g, 'Évangéliste').replace(/\bEtienne/g, 'Étienne').replace(/\bEdouard/g, 'Édouard')
+  .replace(/\bElisabeth/g, 'Élisabeth')
+
 const JOURS_FERIE = { secunda: 'Lundi', ii: 'Lundi', tertia: 'Mardi', iii: 'Mardi', quarta: 'Mercredi', iv: 'Mercredi',
   quinta: 'Jeudi', v: 'Jeudi', sexta: 'Vendredi', vi: 'Vendredi' }
 function romainVersEntier(r) {
@@ -55,6 +89,8 @@ const rangFr = (n) => (n === 1 ? '1re' : n + 'e')
 export function titreFrancais(t) {
   t = String(t || '').replace(/\s+\d+(?:er|e) d(?:e |’|')\S+$/, '').replace('dans l’Octave de la Pentecôte', 'après l’Octave de la Pentecôte').trim()
   if (TITRES_FR[t]) return TITRES_FR[t]
+  if (TITRES_CORRIGES[t]) return TITRES_CORRIGES[t]
+  t = retoucher(t)
   let m = t.match(/^Feria (\w+) infra Hebdomadam ([IVXL]+) post Octavam Pentecostes$/i)
   if (m && JOURS_FERIE[m[1].toLowerCase()]) {
     return `${JOURS_FERIE[m[1].toLowerCase()]} de la ${rangFr(romainVersEntier(m[2]))} semaine après l’Octave de la Pentecôte`
