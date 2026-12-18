@@ -97,6 +97,8 @@ function doPost(e) {
     if (/^pay\./.test(action)) return json_({ ok: true, data: actionPaiementPublique_(action, p) });
     if (/^boutique\./.test(action)) return json_({ ok: true, data: actionBoutique_(action, p) });
 
+    if (action === 'compteur.ecran') return json_({ ok: true, data: compteurEcran_(req.cle) });   // écran Macro Deck (clé CLE_ECRAN)
+
     var lecture = !!ROUTES[action] && estLecture_(action, p);
     CACHE_FEUILLES_ = lecture;   // lectures : feuilles servies par la copie (5 min, rendue caduque par tout enregistrement)
     var session = verifierSession_(req.token);
@@ -962,4 +964,26 @@ function marquerNotificationsLues_(p, s) {
     });
   });
   return true;
+}
+
+
+// ─── Écran Macro Deck (téléphone du bureau) ───
+// Ne renvoie QUE des nombres et la dernière demande (type, nom, date) : nouvelles demandes de baptême
+// du site (état « nouvelle ») et intentions de messe en attente. Protégé par la propriété du script CLE_ECRAN.
+function compteurEcran_(cle) {
+  var attendue = props_().getProperty('CLE_ECRAN');
+  if (!attendue || !cle || String(cle) !== attendue) { Utilities.sleep(1000); throw erreur_('INTERDIT', 'Clé invalide.'); }
+  var bap = lignesDemandesSite_().filter(function (x) { return x.formulaire === 'bapteme' && x.etat === 'nouvelle'; });
+  var ints = sb_('get', '/rest/v1/intentions?select=nom_intention,date_messe,created_at&statut=eq.en_attente&order=created_at.desc') || [];
+  var der = [];
+  bap.forEach(function (x) { der.push({ type: 'Baptême', nom: String(x.concerne || x.nom || ''), le: String(x.recu_le || '') }); });
+  ints.forEach(function (x) { der.push({ type: 'Intention', nom: String(x.nom_intention || ''), le: String(x.created_at || '') }); });
+  der.sort(function (a, b) { return b.le.localeCompare(a.le); });
+  var d = der[0];
+  return {
+    baptemes: bap.length,
+    intentions: ints.length,
+    total: bap.length + ints.length,
+    derniere: d ? d.type + ' : ' + d.nom.slice(0, 40) : ''
+  };
 }
