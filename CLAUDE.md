@@ -7,7 +7,7 @@
 - Après toute modification d'un `.gs` : `node outils/maj-verification.js` (met à jour `backend/Verification.gs`), puis `sh outils/tests.sh` (la mise en ligne échoue sinon). Donner aussi `Verification.gs` à coller.
 
 ## Fonctions ajoutées d'abord dans l'éditeur, maintenant dans le dépôt
-- **Compteur de l'écran Macro Deck** (téléphone du bureau) : action `compteur.ecran` dans `doPost` (`Code.gs`), fonction `compteurEcran_(cle)`. Protégée par la propriété du script `CLE_ECRAN`. Ne renvoie que des nombres et la dernière demande : demandes de baptême du site à l'état « nouvelle » et intentions de messe en attente (Supabase).
+- **Compteur de l'écran Macro Deck** (téléphone du bureau) : action `compteur.ecran` dans `doPost` (`Code.gs`), fonction `compteurEcran_(cle)`. Protégée par la propriété du script `CLE_ECRAN`. Ne renvoie que des nombres, la dernière demande et les intentions du jour : demandes de baptême du site à l'état « nouvelle », intentions de messe en attente (Supabase), et `messes_jour` (intentions validées des messes d'aujourd'hui : heure + texte, 80 caractères, † pour un défunt ; pour l'écran de veille).
 
 ## Habitudes
 - Florent écrit en français, préfère qu'on lui pose les questions avant de construire (« demande-moi »).

@@ -968,7 +968,7 @@ function marquerNotificationsLues_(p, s) {
 
 
 // ─── Écran Macro Deck (téléphone du bureau) ───
-// Ne renvoie QUE des nombres et la dernière demande (type, nom, date) : nouvelles demandes de baptême
+// Ne renvoie QUE des nombres, la dernière demande (type, nom, date) et les intentions du jour (heure + texte) : nouvelles demandes de baptême
 // du site (état « nouvelle ») et intentions de messe en attente. Protégé par la propriété du script CLE_ECRAN.
 function compteurEcran_(cle) {
   var attendue = props_().getProperty('CLE_ECRAN');
@@ -980,10 +980,20 @@ function compteurEcran_(cle) {
   ints.forEach(function (x) { der.push({ type: 'Intention', nom: String(x.nom_intention || ''), le: String(x.created_at || '') }); });
   der.sort(function (a, b) { return b.le.localeCompare(a.le); });
   var d = der[0];
+  // Intentions validées des messes d'aujourd'hui, pour l'écran de veille : heure + texte seulement.
+  var jour = [];
+  try {
+    jour = (sb_('get', '/rest/v1/intentions?select=type_intention,nom_intention,heure_messe&statut=eq.valide&date_messe=eq.' + aujourdhui_()
+      + '&order=heure_messe.asc') || []).map(function (x) {
+      var t = String(x.nom_intention || '').slice(0, 80);
+      return { heure: String(x.heure_messe || '').slice(0, 5), texte: t + (x.type_intention === 'Défunt' && t.indexOf('†') < 0 ? ' †' : '') };
+    });
+  } catch (e) { console.error('écran messes du jour', e); }
   return {
     baptemes: bap.length,
     intentions: ints.length,
     total: bap.length + ints.length,
-    derniere: d ? d.type + ' : ' + d.nom.slice(0, 40) : ''
+    derniere: d ? d.type + ' : ' + d.nom.slice(0, 40) : '',
+    messes_jour: jour
   };
 }
