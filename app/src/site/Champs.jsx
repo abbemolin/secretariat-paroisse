@@ -1,9 +1,9 @@
 // Tuile « Site » : champs communs (lien, photo, listes, dates) et photothèque.
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, Check, Crop, Crosshair, HardDrive, Image as ImageIcon, Loader2, Plus, Search, Trash2, Upload, X } from 'lucide-react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowDown, ArrowUp, Check, Crop, Crosshair, HardDrive, Image as ImageIcon, Loader2, Plus, Search, Tag, Trash2, Upload, X } from 'lucide-react'
 import { Modale, useNotif } from '../ui.jsx'
 import { useSite } from './contexte.jsx'
-import { DEPOT_BRUT, ADRESSES_FIXES, normaliser, altSuggere, blobEnBase64, base64EnBlob, nomSansExtension, siteApi, slugifier, versWebp } from './donnees.js'
+import { DEPOT_BRUT, ADRESSES_FIXES, normaliser, altSuggere, blobEnBase64, base64EnBlob, siteApi, slugifier, versWebp } from './donnees.js'
 
 // Photos envoyées pendant la session : aperçu immédiat (avant la reconstruction du site)
 export const imagesLocales = {}
@@ -120,51 +120,115 @@ export function ChampImage({ src, alt, onChange, avecAlt = true, lectureSeule, e
   )
 }
 
-/** Envoie une photo (fichier ou blob) dans le dépôt, allégée en WebP ; met à jour la photothèque et les dimensions. */
+// ─── Classement des photos ───
+// Étiquettes proposées (on peut en créer d'autres : elles s'ajoutent à la liste dès qu'une photo les porte)
+export const ETIQUETTES = [
+  ['Lieux', ['Église Saint-Louis', 'Colmar', 'Presbytère']],
+  ['Liturgie', ['Messes', 'Fêtes et processions', 'Adoration']],
+  ['Sacrements', ['Baptêmes', 'Communions', 'Confirmations', 'Mariages', 'Ordinations']],
+  ['Vie paroissiale', ['Patronage', 'Catéchisme', 'Jeunes', 'Écoles', 'Pèlerinages', 'Maraudes', 'Art sacré']],
+]
+const REGLES_ETIQUETTES = [[/^(bapteme|catechumen)/, 'Baptêmes'], [/^(mariage|cana)/, 'Mariages'], [/confirmation/, 'Confirmations'], [/communion/, 'Communions'], [/ordination/, 'Ordinations'],
+  [/^(adoration|quarante|40-heures)/, 'Adoration'], [/^(suivre-la-messe|messe|textes|laudes|musique-sacree|service-de-messe|horaires)/, 'Messes'], [/^(procession|fete|noel|paques|careme|avent|rorate)/, 'Fêtes et processions'],
+  [/^patronage/, 'Patronage'], [/^catechisme/, 'Catéchisme'], [/^(collegiens|lyceens|groupe-saint-louis|etudiants|scoutisme|misericordiae|cor-unum|camps)/, 'Jeunes'],
+  [/^(ecole|ganzau)/, 'Écoles'], [/^(pelerinage|himmelsweg)/, 'Pèlerinages'], [/^maraude/, 'Maraudes'], [/colmar/, 'Colmar'], [/^(notre-histoire|eglise|premiere-visite)/, 'Église Saint-Louis'], [/^(contact|presbytere)/, 'Presbytère'],
+  [/^(chapelet|rosaire|neuvaine|lettre|misericorde|un-mois-avec|chemin-de-|les-anges|saint-joseph|audios|fleurs|couture)/, 'Art sacré']]
+/** Étiquettes proposées pour une photo ajoutée depuis la page « base » (adresse de la page). */
+export const proposerEtiquettes = (base) => REGLES_ETIQUETTES.filter(([r]) => r.test(base || '')).map(([, t]) => t).slice(0, 2)
+
+/** Nom donné à une photo ajoutée depuis une page : on l'y retrouve facilement (« bapteme-3.webp »). */
+export const NomPhoto = createContext(null)   // { base: 'bapteme' } : fourni par l'éditeur de la page ou de l'article
+const ETIQ_SLUG = (t) => slugifier(t)
+function prochainNom(base, connus) {
+  const b = slugifier(base || 'photo') || 'photo'
+  const re = new RegExp('^/images/' + b.replace(/[-]/g, '\\-') + '-(\\d+)\\.[a-z]+$')
+  const max = Math.max(0, ...connus.map((s) => (s.match(re) || [])[1]).filter(Boolean).map(Number))
+  return `${b}-${max + 1}.webp`
+}
+
+/** Envoie une photo (fichier ou blob) dans le dépôt, allégée en WebP, renommée « page-numéro » ; met à jour la photothèque et les dimensions. */
 export function useEnvoiPhoto() {
-  const { enregistrer } = useSite()
-  return async (source, nomFichier, { recadrage, alt } = {}) => {
+  const { publie, valeur, enregistrer } = useSite()
+  const ctx = useContext(NomPhoto)
+  const connus = useRef([]); connus.current = [...Object.keys(publie?.images || {}), ...Object.keys(valeur('images') || {}), ...Object.keys(valeur('phototheque') || {})]
+  return async (source, nomFichier, { recadrage, alt, base, etiquettes } = {}) => {
     const { blob, largeur, hauteur } = await versWebp(source, { recadrage })
-    const nom = slugifier(nomSansExtension(nomFichier)) + '.webp'
+    const b = base || ctx?.base || 'photo'
+    const nom = prochainNom(b, connus.current)
     const r = await siteApi('envoyer', { nom, base64: await blobEnBase64(blob) })
+    connus.current.push(r.src)
     imagesLocales[r.src] = URL.createObjectURL(blob)
+    const etiq = etiquettes || ctx?.etiquettes || proposerEtiquettes(b)
     enregistrer('images', (d) => ({ ...(d || {}), [r.src]: [largeur, hauteur] }), { titre: 'Dimensions des photos' })
-    enregistrer('phototheque', (ph) => ({ ...(ph || {}), [r.src]: { alt: alt ?? altSuggere(nomFichier), le: new Date().toISOString().slice(0, 10) } }), { titre: 'Photothèque' })
-    return { src: r.src, largeur, hauteur }
+    enregistrer('phototheque', (ph) => ({ ...(ph || {}), [r.src]: { alt: alt ?? altSuggere(nomFichier), le: new Date().toISOString().slice(0, 10), ...(etiq.length ? { etiquettes: etiq } : {}) } }), { titre: 'Photothèque' })
+    return { src: r.src, alt: alt ?? altSuggere(nomFichier) }
   }
 }
+
+/** Où chaque photo est utilisée : { src: [{ chemin, titre }] } (pages, articles, blocs, accueil, audios, menu ; brouillons compris). */
+const RE_IMG = /\/images\/[A-Za-z0-9._/-]+\.(?:webp|jpe?g|png|gif|svg)/g
+export function useUsagesPhotos() {
+  const { listes, valeur } = useSite()
+  const accueil = valeur('accueil'), sons = valeur('sons'), site = valeur('site')
+  return useMemo(() => {
+    const u = {}
+    const noter = (x, chemin, titre) => { for (const m of new Set(JSON.stringify(x || '').match(RE_IMG) || [])) (u[m] = u[m] || []).push({ chemin, titre }) }
+    for (const p of listes?.pages || []) noter(p, p.chemin, p.titre || p.slug)
+    for (const a of listes?.articles || []) noter(a, a.chemin, a.titre || a.slug)
+    for (const b of listes?.blocs || []) noter(b, b.chemin, (b.titre || b.slug) + ' (bloc)')
+    noter(accueil, 'accueil', 'Accueil'); noter(sons, 'sons', 'Audios'); noter(site, 'site', 'Menu et réglages')
+    return u
+  }, [listes, accueil, sons, site])
+}
+const LIEN_USAGE = (c) => { const [t, s] = c.split('/'); return t === 'pages' ? '/site/page/' + s : t === 'articles' ? '/site/article/' + s : t === 'blocs' ? '/site/bloc/' + s : t === 'accueil' ? '/site/accueil' : t === 'sons' ? '/site/sons' : '/site/menu' }
 
 /** Photothèque : toutes les photos du site, recherche, envoi, Google Drive, recadrage, point d'intérêt. */
 export function Phototheque({ onFermer, onChoisir }) {
   const { publie, valeur, enregistrer } = useSite()
   const notifier = useNotif()
   const envoyerPhoto = useEnvoiPhoto()
+  const ctxNom = useContext(NomPhoto)
+  const usages = useUsagesPhotos()
   const [onglet, setOnglet] = useState('site')
   const [q, setQ] = useState('')
+  const [etiq, setEtiq] = useState('')          // étiquette choisie ('' : toutes ; '—' : sans étiquette)
+  const [libres, setLibres] = useState(false)   // seulement les photos utilisées nulle part
+  const [nb, setNb] = useState(80)
   const [envoi, setEnvoi] = useState(0)
   const [aRecadrer, setARecadrer] = useState(null)   // { fichier, url, nom }
   const [point, setPoint] = useState(null)           // src dont on choisit le point d'intérêt
+  const [classer, setClasser] = useState(null)       // src dont on modifie les étiquettes
   const entree = useRef(null)
   const photos = valeur('phototheque') || {}
   const dims = valeur('images') || {}
   const toutes = useMemo(() => {
     const s = new Set([...Object.keys(publie?.images || {}), ...Object.keys(dims), ...Object.keys(photos)])
     return [...s].filter((x) => /^\/images\//.test(x)).map((src) => ({ src, ...(photos[src] || {}), d: dims[src] }))
-      .sort((a, b) => (b.le || '').localeCompare(a.le || '') || a.src.localeCompare(b.src))
+      .sort((a, b) => (b.le || '').localeCompare(a.le || '') || a.src.localeCompare(b.src, 'fr', { numeric: true }))
   }, [publie, dims, photos])
+  const toutesEtiq = useMemo(() => {
+    const connues = new Set(ETIQUETTES.flatMap(([, l]) => l)), autres = new Set()
+    toutes.forEach((p) => (p.etiquettes || []).forEach((t) => { if (!connues.has(t)) autres.add(t) }))
+    return [...ETIQUETTES.flatMap(([, l]) => l), ...[...autres].sort()]
+  }, [toutes])
+  const compte = useMemo(() => { const c = {}; toutes.forEach((p) => (p.etiquettes || []).forEach((t) => { c[t] = (c[t] || 0) + 1 })); return c }, [toutes])
   const filtre = normaliser(q)
-  const visibles = toutes.filter((p) => !filtre || normaliser(p.src + ' ' + (p.alt || '')).includes(filtre))
+  const visibles = toutes.filter((p) => (!filtre || normaliser(p.src + ' ' + (p.alt || '') + ' ' + (p.etiquettes || []).join(' ') + ' ' + (usages[p.src] || []).map((x) => x.titre).join(' ')).includes(filtre))
+    && (!etiq || (etiq === '—' ? !(p.etiquettes || []).length : (p.etiquettes || []).includes(etiq)))
+    && (!libres || !usages[p.src]))
+  // Nom et étiquettes des photos ajoutées : la page en cours, sinon l'étiquette choisie dans la photothèque
+  const reglagesEnvoi = () => ctxNom?.base ? {} : etiq && etiq !== '—' ? { base: ETIQ_SLUG(etiq), etiquettes: [etiq] } : { base: 'photo' }
 
   const envoyer = async (fichiers) => {
     const l = [...fichiers].filter((f) => /^image\//.test(f.type))
     if (l.length === 1) { setARecadrer({ fichier: l[0], url: URL.createObjectURL(l[0]), nom: l[0].name }); return }
     setEnvoi(l.length)
-    try { for (const f of l) { await envoyerPhoto(f, f.name); setEnvoi((n) => n - 1) } notifier(l.length + ' photos ajoutées') }
+    try { for (const f of l) { await envoyerPhoto(f, f.name, reglagesEnvoi()); setEnvoi((n) => n - 1) } notifier(l.length + ' photos ajoutées') }
     catch (e) { notifier(e.message, 'erreur') } finally { setEnvoi(0) }
   }
   const finirRecadrage = async (recadrage) => {
     const a = aRecadrer; setARecadrer(null); setEnvoi(1)
-    try { const r = await envoyerPhoto(a.fichier, a.nom, { recadrage }); notifier('Photo ajoutée'); if (onChoisir) onChoisir(r) }
+    try { const r = await envoyerPhoto(a.fichier, a.nom, { recadrage, ...reglagesEnvoi() }); notifier('Photo ajoutée : ' + r.src.split('/').pop()); if (onChoisir) onChoisir(r) }
     catch (e) { notifier(e.message, 'erreur') } finally { setEnvoi(0) }
   }
   const majPhoto = (src, champs) => enregistrer('phototheque', (ph) => ({ ...(ph || {}), [src]: { ...((ph || {})[src] || {}), ...champs } }), { titre: 'Photothèque' })
@@ -179,10 +243,15 @@ export function Phototheque({ onFermer, onChoisir }) {
         <input ref={entree} type="file" accept="image/*" multiple hidden onChange={(e) => { envoyer(e.target.files); e.target.value = '' }} />
       </div>
       {onglet === 'site' ? <>
-        <div className="relative mb-3"><Search className="absolute left-3 top-2.5 h-4 w-4 text-nuit-600/50" /><input className="champ pl-9" placeholder="Chercher une photo (nom, description)…" value={q} onChange={(e) => setQ(e.target.value)} /></div>
+        <div className="relative mb-2"><Search className="absolute left-3 top-2.5 h-4 w-4 text-nuit-600/50" /><input className="champ pl-9" placeholder="Chercher une photo (nom, description, étiquette, page)…" value={q} onChange={(e) => { setQ(e.target.value); setNb(80) }} /></div>
+        <div className="mb-3 flex flex-wrap gap-1.5 text-xs">
+          {[['', 'Toutes', toutes.length], ...toutesEtiq.filter((t) => compte[t]).map((t) => [t, t, compte[t]]), ['—', 'Sans étiquette', toutes.filter((p) => !(p.etiquettes || []).length).length]].map(([k, t, n]) => (
+            <button key={k || 'tout'} type="button" onClick={() => { setEtiq(k); setNb(80) }} className={`rounded-full border px-2.5 py-1 ${etiq === k ? 'border-bordeaux bg-bordeaux text-white' : 'border-nuit-100 bg-white hover:border-nuit-300'}`}>{t} <span className="opacity-60">{n}</span></button>))}
+          <label className="ml-auto flex items-center gap-1.5 rounded-full border border-nuit-100 bg-white px-2.5 py-1"><input type="checkbox" checked={libres} onChange={(e) => setLibres(e.target.checked)} />Non utilisées</label>
+        </div>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4"
           onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); envoyer(e.dataTransfer.files) }}>
-          {visibles.slice(0, 160).map((p) => (
+          {visibles.slice(0, nb).map((p) => (
             <div key={p.src} className="group overflow-hidden rounded-lg border border-nuit-100 bg-white">
               <button type="button" className="block aspect-[4/3] w-full overflow-hidden bg-nuit-50" onClick={() => onChoisir && onChoisir(p)} title={onChoisir ? 'Choisir cette photo' : ''}>
                 <img src={urlImage(p.src, publie)} alt="" loading="lazy" className="h-full w-full object-cover" style={p.point ? { objectPosition: `${p.point[0]}% ${p.point[1]}%` } : undefined} />
@@ -192,20 +261,41 @@ export function Phototheque({ onFermer, onChoisir }) {
                 <div className="flex items-center justify-between text-[11px] text-nuit-600/60">
                   <span className="truncate">{p.src.split('/').pop()}</span>
                   <button type="button" className="flex items-center gap-0.5 rounded px-1 hover:bg-nuit-50" title="Point d'intérêt (ce qui reste visible quand la photo est coupée)" onClick={() => setPoint(p.src)}><Crosshair className="h-3 w-3" />Point</button>
+                  <button type="button" className="flex items-center gap-0.5 rounded px-1 hover:bg-nuit-50" title="Étiquettes (classement)" onClick={() => setClasser(p.src)}><Tag className="h-3 w-3" />{(p.etiquettes || []).length || ''}</button>
                 </div>
+                {(p.etiquettes || []).length > 0 && <div className="flex flex-wrap gap-1">{p.etiquettes.map((t) => <span key={t} className="rounded bg-or-50 px-1 text-[10px] text-or-800">{t}</span>)}</div>}
+                <div className="text-[10.5px] leading-tight text-nuit-600/70">{usages[p.src] ? <>Sur : {usages[p.src].slice(0, 3).map((x, i) => <span key={x.chemin}>{i ? ', ' : ''}<a href={'#' + LIEN_USAGE(x.chemin)} className="underline decoration-nuit-200 hover:text-bordeaux" onClick={(e) => { e.preventDefault(); onFermer?.(); window.location.hash = LIEN_USAGE(x.chemin) }}>{x.titre}</a></span>)}{usages[p.src].length > 3 ? ` +${usages[p.src].length - 3}` : ''}</> : <span className="italic">Utilisée nulle part</span>}</div>
               </div>
             </div>
           ))}
         </div>
+        {visibles.length > nb && <div className="mt-3 text-center"><button type="button" className="btn-clair" onClick={() => setNb(nb + 120)}>Afficher plus ({visibles.length - nb} autres)</button></div>}
         {!visibles.length && <p className="py-8 text-center text-sm text-nuit-600/70">Aucune photo ne correspond.</p>}
-        <p className="mt-3 text-xs text-nuit-600/70">Glissez des photos ici pour les ajouter. Elles sont allégées automatiquement (WebP, 1600 px au plus).</p>
+        <p className="mt-3 text-xs text-nuit-600/70">Glissez des photos ici pour les ajouter. Elles sont allégées (WebP, 1600 px au plus) et renommées d'après {ctxNom?.base ? <>la page (« {ctxNom.base}-1.webp », « {ctxNom.base}-2.webp »…)</> : etiq && etiq !== '—' ? <>l'étiquette choisie (« {ETIQ_SLUG(etiq)}-1.webp »…)</> : <>« photo-1.webp »… — choisissez d'abord une étiquette pour mieux les nommer</>}.</p>
       </> : <PhotosDrive onImporter={async (f) => {
         setEnvoi(1)
         try { const d = await siteApi('driveFichier', { id: f.id }); setARecadrer({ fichier: base64EnBlob(d.base64, d.type), url: URL.createObjectURL(base64EnBlob(d.base64, d.type)), nom: d.nom }) }
         catch (e) { notifier(e.message, 'erreur') } finally { setEnvoi(0) }
       }} />}
       {aRecadrer && <Recadrage image={aRecadrer} onAnnuler={() => setARecadrer(null)} onValider={finirRecadrage} />}
+      {classer && <ChoixEtiquettes src={classer} publie={publie} valeur={photos[classer]?.etiquettes || []} toutes={toutesEtiq} onFermer={() => setClasser(null)} onValider={(l) => { majPhoto(classer, { etiquettes: l }); setClasser(null) }} />}
       {point && <PointInteret src={point} publie={publie} valeurInit={photos[point]?.point} onFermer={() => setPoint(null)} onValider={(pt) => { majPhoto(point, { point: pt }); setPoint(null) }} />}
+    </Modale>
+  )
+}
+
+function ChoixEtiquettes({ src, publie, valeur, toutes, onFermer, onValider }) {
+  const [l, setL] = useState(valeur)
+  const [neuve, setNeuve] = useState('')
+  const basculer = (t) => setL((x) => (x.includes(t) ? x.filter((y) => y !== t) : [...x, t]))
+  const autres = toutes.filter((t) => !ETIQUETTES.some(([, g]) => g.includes(t)))
+  return (
+    <Modale titre="Étiquettes de la photo" onFermer={onFermer} pied={<><button className="btn-clair" onClick={onFermer}>Annuler</button><button className="btn-principal" onClick={() => onValider(l)}><Check className="h-4 w-4" />Enregistrer</button></>}>
+      <div className="flex gap-3"><img src={urlImage(src, publie)} alt="" className="h-20 w-28 shrink-0 rounded object-cover" /><p className="text-xs text-nuit-600/70">{src.split('/').pop()}<br />Une photo peut porter plusieurs étiquettes.</p></div>
+      {[...ETIQUETTES, ...(autres.length ? [['Autres', autres]] : [])].map(([g, ts]) => (
+        <div key={g} className="mt-3"><div className="etiquette">{g}</div><div className="flex flex-wrap gap-1.5">{ts.map((t) => (
+          <button key={t} type="button" onClick={() => basculer(t)} className={`rounded-full border px-2.5 py-1 text-sm ${l.includes(t) ? 'border-bordeaux bg-bordeaux text-white' : 'border-nuit-100 bg-white hover:border-nuit-300'}`}>{l.includes(t) && <Check className="mr-1 inline h-3 w-3" />}{t}</button>))}</div></div>))}
+      <div className="mt-4 flex gap-2"><input className="champ" placeholder="Nouvelle étiquette…" value={neuve} onChange={(e) => setNeuve(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && neuve.trim()) { basculer(neuve.trim()); setNeuve('') } }} /><button type="button" className="btn-clair" disabled={!neuve.trim()} onClick={() => { basculer(neuve.trim()); setNeuve('') }}><Plus className="h-4 w-4" />Ajouter</button></div>
     </Modale>
   )
 }

@@ -8,7 +8,7 @@ import { useSite, useVerrou } from './contexte.jsx'
 import { RUBRIQUES_ARTICLES, SITE_URL, etatPublication, slugifier, siteApi, texteDeHtml } from './donnees.js'
 import EditeurBlocs from './EditeurBlocs.jsx'
 import Apercu from './Apercu.jsx'
-import { Champ, ChampDate, ChampImage } from './Champs.jsx'
+import { Champ, ChampDate, ChampImage, NomPhoto } from './Champs.jsx'
 
 const copie = (x) => JSON.parse(JSON.stringify(x))
 
@@ -37,7 +37,8 @@ export default function EditeurContenu({ genre, slug }) {
   const { valeur, enregistrer, etat, estModifie, abandonner, publie, listes } = site
   const initial = valeur(chemin)
   if (initial === undefined || initial === null) return <div className="carte p-6 text-sm">Cet élément n'existe pas (ou a été supprimé). <Link className="underline" to="/site">Retour aux pages</Link></div>
-  return <Editeur key={chemin} {...{ genre, slug, type, chemin, initial, enregistrer, etat, estModifie, abandonner, publie, listes, valeur }} />
+  // Photos ajoutées depuis cette page : « <adresse>-1.webp », « <adresse>-2.webp »…
+  return <NomPhoto.Provider value={{ base: genre === 'bloc' ? 'bloc-' + slug : slug }}><Editeur key={chemin} {...{ genre, slug, type, chemin, initial, enregistrer, etat, estModifie, abandonner, publie, listes, valeur }} /></NomPhoto.Provider>
 }
 
 function Editeur({ genre, slug, type, chemin, initial, enregistrer, etat, estModifie, abandonner, publie, listes, valeur }) {

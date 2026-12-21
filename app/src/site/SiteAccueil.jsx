@@ -7,7 +7,7 @@ import { useSite, useVerrou } from './contexte.jsx'
 import Apercu from './Apercu.jsx'
 import TexteRiche from './TexteRiche.jsx'
 import SectionsAccueil, { sectionsDe } from './SectionsAccueil.jsx'
-import { Champ, ChampDate, ChampImage, ChampLien, Liste } from './Champs.jsx'
+import { Champ, ChampDate, ChampImage, ChampLien, Liste, NomPhoto } from './Champs.jsx'
 
 
 function Section({ titre, sous, children, ouvert, basculer }) {
@@ -18,6 +18,9 @@ function Section({ titre, sous, children, ouvert, basculer }) {
 }
 
 export default function SiteAccueil() {
+  return <NomPhoto.Provider value={{ base: 'accueil' }}><SiteAccueilCorps /></NomPhoto.Provider>
+}
+function SiteAccueilCorps() {
   const { valeur, enregistrer, estModifie } = useSite()
   const verrou = useVerrou('accueil')
   const ro = verrou.lectureSeule

@@ -6,7 +6,7 @@ import { ArrowDown, ArrowLeft, ArrowUp, ChevronDown, ChevronRight, EyeOff, Folde
 import { Interrupteur, Modale, Vide, taille, useConfirmer, useNotif, dateCourte } from '../ui.jsx'
 import { BoutonEcouter, dureeCourte } from '../lecteur.jsx'
 import { useSite, useVerrou } from './contexte.jsx'
-import { Champ, ChampDate, ChampImage, urlImage } from './Champs.jsx'
+import { Champ, ChampDate, ChampImage, NomPhoto, urlImage } from './Champs.jsx'
 import Apercu from './Apercu.jsx'
 import { SITE_URL, blobEnBase64, siteApi, slugifier, nomSansExtension, altSuggere } from './donnees.js'
 import { SONS_MAX, SONS_VIDE, ORDRES, THEMES_AUDIO, idCourt, aujourdhui, pistesDe, dureeFichier, allegerMp3 } from './sons.js'
@@ -25,6 +25,7 @@ export default function SiteSons() {
   const serie = cat.series.find((s) => s.id === choisie)
 
   return (
+    <NomPhoto.Provider value={{ base: serie ? serie.id : 'audios', etiquettes: ['Art sacré'] }}>
     <div>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {serie ? <button className="btn-icone" onClick={() => setChoisie(null)} aria-label="Toutes les séries"><ArrowLeft className="h-5 w-5" /></button> : <Link to="/site" className="btn-icone" aria-label="Pages du site"><ArrowLeft className="h-5 w-5" /></Link>}
@@ -58,6 +59,7 @@ export default function SiteSons() {
         </>}
       {nouvelle && <NouvelleSerie cat={cat} onFermer={() => setNouvelle(false)} onCreer={(s) => { changer((x) => { x.series.push(s) }); setNouvelle(false); setChoisie(s.id) }} />}
     </div>
+    </NomPhoto.Provider>
   )
 }
 
