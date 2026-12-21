@@ -62,7 +62,36 @@ function recevoirDemandeSite_(p) {
     try { if (u.role !== 'admin' && !peutLireDemande_(s, cle)) return; } catch (e) { /* droits illisibles : on prévient */ }
     notifier_(u.id, 'Nouvelle demande du site : ' + nomF, qui, '#/formulaires');
   });
+  if (DEMANDES_SITE_MAIL.indexOf(cle) > -1) {
+    try { mailDemandeSite_(x, conf, nomF); } catch (e) { journaliser_(null, 'Demande reçue (site) : e-mail non envoyé', String(e && e.message || e)); }
+  }
   return { recu: true };
+}
+
+/**
+ * Baptême (enfant), baptême d'adulte et mariage : en plus de l'onglet « Demandes du site »,
+ * un e-mail détaillé au secrétariat (libellé « Site web », « Répondre » écrit au demandeur)
+ * et un accusé de réception au demandeur.
+ */
+var DEMANDES_SITE_MAIL = ['bapteme', 'catechumene', 'mariage'];
+function mailDemandeSite_(x, conf, nomF) {
+  var o = optionsEnvoi_();
+  var sujet = '[Site] ' + nomF + ' – ' + (x.concerne ? x.concerne + ' (' + x.nom + ')' : x.nom);
+  var lignes = [nomF + ' reçue sur le site', ''];
+  if (conf.concerne) lignes.push(conf.concerne + ' : ' + x.concerne);
+  lignes.push('Nom : ' + x.nom, 'Téléphone : ' + x.telephone, 'E-mail : ' + x.email);
+  if (conf.date) lignes.push('Date souhaitée : ' + (x.date_souhaitee || '—'));
+  if (x.message) lignes.push('', 'Message :', x.message);
+  lignes.push('', '——', 'La demande est aussi dans l\'appli, onglet Formulaires → « Demandes du site », d\'où l\'on envoie le formulaire complet.',
+    'Répondez simplement à ce mail : la réponse part à ' + x.email + '.');
+  GmailApp.sendEmail(CONFIG.ALIAS, sujet, lignes.join('\n'), { name: x.nom + ' (site)', from: o.from, replyTo: x.email });
+  rangerContact_(sujet, LIBELLE_CONTACT);
+  if (MailApp.getRemainingDailyQuota() < 1) return;
+  var quoi = { bapteme: 'de baptême' + (x.concerne ? ' pour ' + x.concerne : ''), catechumene: 'de baptême', mariage: 'de mariage' }[x.formulaire] || '';
+  var t = 'Bonjour,\n\nNous avons bien reçu votre demande ' + quoi + '. Le secrétariat vous enverra prochainement par e-mail le formulaire complet à remplir.\n\n' +
+    'Pour toute question, il vous suffit de répondre à ce message.';
+  GmailApp.sendEmail(x.email, 'Votre demande ' + quoi + ' – paroisse La Croix glorieuse', corpsTexte_(t, 'paroisse'),
+    { name: o.name, from: o.from, htmlBody: corpsHtml_(t, 'paroisse') });
 }
 
 function nomDemandeSite_(x) {

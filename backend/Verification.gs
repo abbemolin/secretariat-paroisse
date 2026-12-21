@@ -18,7 +18,7 @@ var FICHIERS_ATTENDUS = {
     'Contacts.gs': ['sansAccentsC_', 'contactsRoute_', 984],
     'CorUnum.gs': ['feuilleCor_', 'menageCorRoute_', 1263],
     'Courrier.gs': ['aliasDisponible_', 'commenterMail_', 273],
-    'DemandesSite.gs': ['feuilleDemandesSite_', 'entretienDemandesSite_', 152],
+    'DemandesSite.gs': ['feuilleDemandesSite_', 'entretienDemandesSite_', 181],
     'Diffusion.gs': ['notifsAnnonces_', 'changerAbonnementNewsletter_', 103],
     'Documents.gs': ['racine_', 'deplacerDocument_', 142],
     'Dossiers.gs': ['anneeScolaire_', 'photoDossier_', 638],
