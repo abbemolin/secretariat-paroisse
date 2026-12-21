@@ -3,6 +3,8 @@
 
 export const SONS_MAX = 15 * 1024 * 1024
 export const SONS_VIDE = { series: [] }
+// Thèmes de la page Audios du site (gabarit/rendu.mjs → THEMES_AUDIO) ; vide : deviné d'après l'identifiant de la série
+export const THEMES_AUDIO = [['', 'Automatique (d\'après le nom)'], ['contes', 'Contes'], ['chemins-de-croix', 'Chemins de croix'], ['neuvaines', 'Neuvaines'], ['chapelets-et-rosaires', 'Chapelets et rosaires'], ['avec-marie', 'Avec Marie'], ['autres', 'Autres séries']]
 export const ORDRES = [['numerote', 'Du premier au dernier épisode (série numérotée)'], ['recent', 'Le plus récent d\'abord (podcast)']]
 
 export const idCourt = (p = 'e') => p + Date.now().toString(36).slice(-5) + Math.random().toString(36).slice(2, 5)

@@ -9,7 +9,7 @@ import { useSite, useVerrou } from './contexte.jsx'
 import { Champ, ChampDate, ChampImage, urlImage } from './Champs.jsx'
 import Apercu from './Apercu.jsx'
 import { SITE_URL, blobEnBase64, siteApi, slugifier, nomSansExtension, altSuggere } from './donnees.js'
-import { SONS_MAX, SONS_VIDE, ORDRES, idCourt, aujourdhui, pistesDe, dureeFichier, allegerMp3 } from './sons.js'
+import { SONS_MAX, SONS_VIDE, ORDRES, THEMES_AUDIO, idCourt, aujourdhui, pistesDe, dureeFichier, allegerMp3 } from './sons.js'
 
 /** Sons envoyés pendant la session : écoutés depuis l'appareil (le dépôt met environ une minute à les mettre en ligne). */
 export const sonsLocaux = {}
@@ -136,6 +136,8 @@ function Serie({ serie, ro, changer, publie, onSupprimee }) {
           <Champ etiquette="Titre de la série" valeur={serie.titre} lectureSeule={ro} onChange={(titre) => maj({ titre })} />
           <Champ etiquette="Présentation" multiligne valeur={serie.description} lectureSeule={ro} onChange={(description) => maj({ description })} />
           <ChampImage etiquette="Image (carrée de préférence)" src={serie.image} avecAlt={false} lectureSeule={ro} onChange={(v) => maj({ image: v.src })} />
+          <label className="block"><span className="etiquette">Thème (rayon de la page Audios)</span>
+            <select className="champ" value={serie.theme || ''} disabled={ro} onChange={(ev) => maj({ theme: ev.target.value })}>{THEMES_AUDIO.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
           <label className="block"><span className="etiquette">Ordre des épisodes</span>
             <select className="champ" value={serie.ordre || 'numerote'} disabled={ro} onChange={(ev) => maj({ ordre: ev.target.value })}>{ORDRES.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select></label>
           <p className="text-xs text-nuit-600/70">Sur le site, la série a sa page : <a className="underline" href={SITE_URL + '/audios/' + serie.id + '/'} target="_blank" rel="noopener">/audios/{serie.id}/</a> (dès qu'un épisode est visible), et une carte sur la page <strong>Audios</strong>. Pour la montrer aussi ailleurs : bloc <strong>« Audio »</strong> dans une page.</p>
@@ -259,7 +261,7 @@ function PageAudios({ cat, ro, changer }) {
     <div className="carte mt-6">
       <button className="flex w-full items-center gap-2 px-3 py-2.5 text-left" onClick={() => setOuvert(!ouvert)}>{ouvert ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}<Globe className="h-4 w-4 text-or-700" /><span className="font-medium">Page « {P.titre || 'Audios'} » du site</span><span className="ml-auto text-xs text-nuit-600/80">/audios/</span></button>
       {ouvert && <div className="space-y-3 border-t border-nuit-100/70 p-3">
-        <p className="text-xs text-nuit-600/80">Cette page se remplit toute seule : derniers épisodes parus, puis une carte par série (dans l'ordre de la liste ci-dessus), chacune avec sa page. Elle est dans le menu : La paroisse → Nouvelles.</p>
+        <p className="text-xs text-nuit-600/80">Cette page se remplit toute seule : « À écouter en ce moment » (selon la date : Avent, Carême, neuvaines…), les dernières parutions (une par série), puis un rayon défilant par thème (Chemins de croix, Neuvaines, Chapelets et rosaires…), dans l'ordre de la liste ci-dessus. Chaque thème et chaque série a sa page. Le thème se choisit dans chaque série. Elle est dans le menu : La paroisse → Nouvelles.</p>
         <Champ etiquette="Titre" valeur={P.titre} placeholder="Audios" lectureSeule={ro} onChange={(titre) => maj({ titre })} />
         <Champ etiquette="Phrase d'introduction" multiligne valeur={P.chapeau} placeholder="Podcasts, contes et enseignements de la paroisse, à écouter ici ou sur votre téléphone, même écran éteint." lectureSeule={ro} onChange={(chapeau) => maj({ chapeau })} />
         <div className="grid gap-2 sm:grid-cols-2">
