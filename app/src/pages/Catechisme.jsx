@@ -46,6 +46,7 @@ function Liste() {
   const [nouveau, setNouveau] = useState(false)
   const [mail, setMail] = useState(null)
   const { data, chargement, erreur, recharger, setData } = useCharger(() => api('cate.liste', { annee }), [annee], ['cate.liste', { annee }])
+  const reglages = useCharger(() => api('cate.reglages'), [])
   const s = useSelection()
   const lancer = useActionGroupee()
   function actionLot(titre, op, extra, transformer, ids) {
@@ -98,6 +99,7 @@ function Liste() {
           <button className="btn-or" onClick={() => setNouveau(true)}><Plus className="h-4 w-4" />Inscrire</button>
         </div>
       </div>
+      <RappelAnneeSuivante feuilles={reglages.data?.feuilles} />
       {ongletsVue}
       <Erreur erreur={erreur} reessayer={recharger} />
       {chargement && !data ? <Chargement /> : data && (
@@ -459,5 +461,33 @@ function Commande({ c, onFermer, onMaj }) {
       </div>}
       {c.reste > 0 && c.statut !== 'annulee' && <p className="mt-3 text-xs text-nuit-600/70">Lien de paiement en ligne de cette commande : <span className="break-all">{c.lien_paiement}</span></p>}
     </Modale>
+  )
+}
+
+/**
+ * De juin à octobre : si la feuille de réponses de l'année qui commence (ou va commencer) n'est pas encore
+ * déclarée dans Réglages → Catéchisme, on rappelle les étapes pour ouvrir les inscriptions.
+ */
+export function anneeAPreparer(d = new Date()) {
+  const m = d.getMonth() + 1
+  if (m < 6 || m > 10) return ''
+  const y = d.getFullYear()
+  return `${y}-${y + 1}`
+}
+function RappelAnneeSuivante({ feuilles }) {
+  const a = anneeAPreparer()
+  if (!a || !feuilles || feuilles.some((f) => f.annee === a)) return null
+  return (
+    <div className="mb-4 flex gap-3 rounded-xl border border-or/40 bg-or-50 px-4 py-3 text-sm">
+      <BellRing className="mt-0.5 h-5 w-5 shrink-0 text-or-700" />
+      <div>
+        <p className="font-semibold">Préparer les inscriptions {a}</p>
+        <ol className="mt-1 list-decimal space-y-0.5 pl-5 text-nuit-700">
+          <li>Dans le formulaire Google, onglet Réponses : détacher l'ancienne feuille et en créer une nouvelle « {a} ». Mettre à jour les dates, les classes et les livres (avec leur prix en €).</li>
+          <li>Ajouter cette feuille ici, dans <Link className="underline" to="/reglages">Réglages → Catéchisme</Link>, avec l'année {a} ; vérifier la cotisation.</li>
+          <li>Sur le site : <Link className="underline" to="/site/menu">Site → Menu et réglages</Link>, « Inscriptions de l'année » : mettre {a} (et le lien du formulaire s'il a changé).</li>
+        </ol>
+      </div>
+    </div>
   )
 }
