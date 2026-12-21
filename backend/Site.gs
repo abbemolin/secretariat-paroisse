@@ -21,7 +21,7 @@
  */
 var SITE_DEPOT = 'abbemolin/site-croix-glorieuse';
 var SITE_BRANCHE = 'main';
-var SITE_URL = 'https://nouveau.croix-glorieuse.org';
+var SITE_URL = 'https://www.croix-glorieuse.org';
 var SITE_VERROU_MIN = 20;   // un verrou sans activité depuis 20 minutes est libre
 
 function siteChemin_(c) {

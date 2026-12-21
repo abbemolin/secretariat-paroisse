@@ -7,7 +7,7 @@ import { DEPOT_BRUT, ADRESSES_FIXES, normaliser, altSuggere, blobEnBase64, base6
 
 // Photos envoyées pendant la session : aperçu immédiat (avant la reconstruction du site)
 export const imagesLocales = {}
-export const urlImage = (src, publie) => !src ? '' : imagesLocales[src] || (publie?.images?.[src] ? src.replace(/^\//, 'https://nouveau.croix-glorieuse.org/') : /^\/(images|fichiers)\//.test(src) ? DEPOT_BRUT + src : src)
+export const urlImage = (src, publie) => !src ? '' : imagesLocales[src] || (publie?.images?.[src] ? src.replace(/^\//, 'https://www.croix-glorieuse.org/') : /^\/(images|fichiers)\//.test(src) ? DEPOT_BRUT + src : src)
 
 /** Lien : page du site (suggestions), adresse web, mail, téléphone. */
 export function ChampLien({ valeur, onChange, autoFocus, lectureSeule, placeholder = 'Page du site, adresse web, mail…' }) {
