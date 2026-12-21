@@ -87,6 +87,7 @@ export default function SiteMenu() {
             </div>
           })}
           <BoutonsEntete site={site} changer={changer} ro={ro} />
+          <InscriptionsAnnee site={site} changer={changer} ro={ro} />
         </div>
         <aside className="carte h-fit p-3 lg:sticky lg:top-4">
           <h2 className="mb-1 font-titre text-lg font-semibold">Pages hors du menu</h2>
@@ -118,5 +119,19 @@ function BoutonsEntete({ site, changer, ro }) {
       <input className="champ" value={b.titre} disabled={ro} onChange={(e) => changer((s) => { s.boutons[i].titre = e.target.value })} />
       <ChampLien valeur={b.lien} lectureSeule={ro} onChange={(lien) => changer((s) => { s.boutons[i].lien = lien })} />
     </div>)}
+  </div>
+}
+
+/** Année d'inscription et lien du formulaire, écrits une seule fois : les pages les reprennent avec {{annee_inscriptions}} et {{lien_inscription}}. */
+function InscriptionsAnnee({ site, changer, ro }) {
+  const ins = site.inscriptions || {}
+  const maj = (k, v) => changer((s) => { s.inscriptions = { ...(s.inscriptions || {}), [k]: v } })
+  return <div className="carte space-y-2 p-3">
+    <h2 className="font-titre text-lg font-semibold">Inscriptions de l'année (catéchisme, aumônerie)</h2>
+    <p className="text-xs text-nuit-600/70">À changer une fois par an, à l'ouverture des inscriptions : toutes les pages qui écrivent <code>{'{{annee_inscriptions}}'}</code> ou ont un bouton vers <code>{'{{lien_inscription}}'}</code> suivent.</p>
+    <div className="grid gap-2 sm:grid-cols-[10rem_1fr]">
+      <label className="block"><span className="etiquette">Année scolaire</span><input className="champ" placeholder="2027-2028" value={ins.annee || ''} disabled={ro} onChange={(e) => maj('annee', e.target.value)} /></label>
+      <label className="block"><span className="etiquette">Lien du formulaire d'inscription</span><input className="champ" placeholder="https://forms.gle/…" value={ins.lien || ''} disabled={ro} onChange={(e) => maj('lien', e.target.value.trim())} /></label>
+    </div>
   </div>
 }
