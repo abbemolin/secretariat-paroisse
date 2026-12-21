@@ -127,6 +127,7 @@ export const ETIQUETTES = [
   ['Liturgie', ['Messes', 'Fêtes et processions', 'Adoration']],
   ['Sacrements', ['Baptêmes', 'Communions', 'Confirmations', 'Mariages', 'Ordinations']],
   ['Vie paroissiale', ['Patronage', 'Catéchisme', 'Jeunes', 'Écoles', 'Pèlerinages', 'Maraudes', 'Art sacré']],
+  ['Origine', ['Web (libre de droits)']],
 ]
 const REGLES_ETIQUETTES = [[/^(bapteme|catechumen)/, 'Baptêmes'], [/^(mariage|cana)/, 'Mariages'], [/confirmation/, 'Confirmations'], [/communion/, 'Communions'], [/ordination/, 'Ordinations'],
   [/^(adoration|quarante|40-heures)/, 'Adoration'], [/^(suivre-la-messe|messe|textes|laudes|musique-sacree|service-de-messe|horaires)/, 'Messes'], [/^(procession|fete|noel|paques|careme|avent|rorate)/, 'Fêtes et processions'],
@@ -151,7 +152,7 @@ export function useEnvoiPhoto() {
   const { publie, valeur, enregistrer } = useSite()
   const ctx = useContext(NomPhoto)
   const connus = useRef([]); connus.current = [...Object.keys(publie?.images || {}), ...Object.keys(valeur('images') || {}), ...Object.keys(valeur('phototheque') || {})]
-  return async (source, nomFichier, { recadrage, alt, base, etiquettes } = {}) => {
+  return async (source, nomFichier, { recadrage, alt, base, etiquettes, credit } = {}) => {
     const { blob, largeur, hauteur } = await versWebp(source, { recadrage })
     const b = base || ctx?.base || 'photo'
     const nom = prochainNom(b, connus.current)
@@ -160,7 +161,7 @@ export function useEnvoiPhoto() {
     imagesLocales[r.src] = URL.createObjectURL(blob)
     const etiq = etiquettes || ctx?.etiquettes || proposerEtiquettes(b)
     enregistrer('images', (d) => ({ ...(d || {}), [r.src]: [largeur, hauteur] }), { titre: 'Dimensions des photos' })
-    enregistrer('phototheque', (ph) => ({ ...(ph || {}), [r.src]: { alt: alt ?? altSuggere(nomFichier), le: new Date().toISOString().slice(0, 10), ...(etiq.length ? { etiquettes: etiq } : {}) } }), { titre: 'Photothèque' })
+    enregistrer('phototheque', (ph) => ({ ...(ph || {}), [r.src]: { alt: alt ?? altSuggere(nomFichier), le: new Date().toISOString().slice(0, 10), ...(etiq.length ? { etiquettes: etiq } : {}), ...(credit ? { credit } : {}) } }), { titre: 'Photothèque' })
     return { src: r.src, alt: alt ?? altSuggere(nomFichier) }
   }
 }
@@ -234,7 +235,9 @@ export function Phototheque({ onFermer, onChoisir }) {
   }
   const finirRecadrage = async (recadrage) => {
     const a = aRecadrer; setARecadrer(null); setEnvoi(1)
-    try { const r = await envoyerPhoto(a.fichier, a.nom, { recadrage, ...reglagesEnvoi() }); notifier('Photo ajoutée : ' + r.src.split('/').pop()); if (onChoisir) onChoisir(r) }
+    const x = a.extra || {}, base = reglagesEnvoi()
+    const etiq = x.etiquettes ? [...new Set([...(base.etiquettes || ctxNom?.etiquettes || proposerEtiquettes(base.base || ctxNom?.base)), ...x.etiquettes])] : undefined
+    try { const r = await envoyerPhoto(a.fichier, a.nom, { recadrage, ...base, ...(x.alt ? { alt: x.alt } : {}), ...(etiq ? { etiquettes: etiq } : {}), ...(x.credit ? { credit: x.credit } : {}) }); notifier('Photo ajoutée : ' + r.src.split('/').pop()); if (onChoisir) onChoisir(r) }
     catch (e) { notifier(e.message, 'erreur') } finally { setEnvoi(0) }
   }
   const majPhoto = (src, champs) => enregistrer('phototheque', (ph) => ({ ...(ph || {}), [src]: { ...((ph || {})[src] || {}), ...champs } }), { titre: 'Photothèque' })
@@ -243,7 +246,7 @@ export function Phototheque({ onFermer, onChoisir }) {
     <Modale titre="Photothèque" large onFermer={onFermer}>
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <div className="flex rounded-lg bg-nuit-50 p-0.5 text-sm">
-          {[['site', 'Photos du site'], ['drive', 'Google Drive']].map(([k, t]) => <button key={k} type="button" onClick={() => setOnglet(k)} className={`rounded-md px-3 py-1.5 ${onglet === k ? 'bg-white font-medium shadow-sm' : 'text-nuit-600'}`}>{t}</button>)}
+          {[['site', 'Photos du site'], ['drive', 'Google Drive'], ['web', 'Sur le web (libres)']].map(([k, t]) => <button key={k} type="button" onClick={() => setOnglet(k)} className={`rounded-md px-3 py-1.5 ${onglet === k ? 'bg-white font-medium shadow-sm' : 'text-nuit-600'}`}>{t}</button>)}
         </div>
         <button type="button" className="btn-or ml-auto" onClick={() => entree.current.click()} disabled={!!envoi}>{envoi ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}Envoyer depuis l'appareil</button>
         <input ref={entree} type="file" accept="image/*,.tif,.tiff" multiple hidden onChange={(e) => { envoyer(e.target.files); e.target.value = '' }} />
@@ -269,6 +272,7 @@ export function Phototheque({ onFermer, onChoisir }) {
                   <button type="button" className="flex items-center gap-0.5 rounded px-1 hover:bg-nuit-50" title="Point d'intérêt (ce qui reste visible quand la photo est coupée)" onClick={() => setPoint(p.src)}><Crosshair className="h-3 w-3" />Point</button>
                   <button type="button" className="flex items-center gap-0.5 rounded px-1 hover:bg-nuit-50" title="Étiquettes (classement)" onClick={() => setClasser(p.src)}><Tag className="h-3 w-3" />{(p.etiquettes || []).length || ''}</button>
                 </div>
+                {p.credit && <div className="truncate text-[10px] text-nuit-600/60" title={p.credit.auteur + ' · ' + p.credit.licence}>© {p.credit.auteur} · {p.credit.licence}</div>}
                 {(p.etiquettes || []).length > 0 && <div className="flex flex-wrap gap-1">{p.etiquettes.map((t) => <span key={t} className="rounded bg-or-50 px-1 text-[10px] text-or-800">{t}</span>)}</div>}
                 <div className="text-[10.5px] leading-tight text-nuit-600/70">{usages[p.src] ? <>Sur : {usages[p.src].slice(0, 3).map((x, i) => <span key={x.chemin}>{i ? ', ' : ''}<a href={'#' + LIEN_USAGE(x.chemin)} className="underline decoration-nuit-200 hover:text-bordeaux" onClick={(e) => { e.preventDefault(); onFermer?.(); window.location.hash = LIEN_USAGE(x.chemin) }}>{x.titre}</a></span>)}{usages[p.src].length > 3 ? ` +${usages[p.src].length - 3}` : ''}</> : <span className="italic">Utilisée nulle part</span>}</div>
               </div>
@@ -278,7 +282,14 @@ export function Phototheque({ onFermer, onChoisir }) {
         {visibles.length > nb && <div className="mt-3 text-center"><button type="button" className="btn-clair" onClick={() => setNb(nb + 120)}>Afficher plus ({visibles.length - nb} autres)</button></div>}
         {!visibles.length && <p className="py-8 text-center text-sm text-nuit-600/70">Aucune photo ne correspond.</p>}
         <p className="mt-3 text-xs text-nuit-600/70">Glissez des photos ici pour les ajouter. Elles sont allégées (WebP, 1600 px au plus ; les TIF sont convertis) et renommées d'après {ctxNom?.base ? <>la page (« {ctxNom.base}-1.webp », « {ctxNom.base}-2.webp »…)</> : etiq && etiq !== '—' ? <>l'étiquette choisie (« {ETIQ_SLUG(etiq)}-1.webp »…)</> : <>« photo-1.webp »… — choisissez d'abord une étiquette pour mieux les nommer</>}.</p>
-      </> : <PhotosDrive onImporter={async (f) => {
+      </> : onglet === 'web' ? <PhotosWeb onImporter={async (w) => {
+        setEnvoi(1)
+        try {
+          const rep = await fetch(w.grande); if (!rep.ok) throw new Error('photo introuvable (' + rep.status + ')')
+          const b = await rep.blob(), nom = w.titre || 'photo'
+          setARecadrer({ fichier: b, url: URL.createObjectURL(b), nom, extra: { alt: w.titre, credit: w.credit, etiquettes: ['Web (libre de droits)'] } })
+        } catch (e) { notifier('Photo non importée : ' + e.message, 'erreur') } finally { setEnvoi(0) }
+      }} /> : <PhotosDrive onImporter={async (f) => {
         setEnvoi(1)
         try { const d = await siteApi('driveFichier', { id: f.id }); const x = await lisible(new File([base64EnBlob(d.base64, d.type)], d.nom, { type: d.type })); setARecadrer({ fichier: x, url: URL.createObjectURL(x), nom: d.nom }) }
         catch (e) { notifier(e.message, 'erreur') } finally { setEnvoi(0) }
@@ -303,6 +314,74 @@ function ChoixEtiquettes({ src, publie, valeur, toutes, onFermer, onValider }) {
           <button key={t} type="button" onClick={() => basculer(t)} className={`rounded-full border px-2.5 py-1 text-sm ${l.includes(t) ? 'border-bordeaux bg-bordeaux text-white' : 'border-nuit-100 bg-white hover:border-nuit-300'}`}>{l.includes(t) && <Check className="mr-1 inline h-3 w-3" />}{t}</button>))}</div></div>))}
       <div className="mt-4 flex gap-2"><input className="champ" placeholder="Nouvelle étiquette…" value={neuve} onChange={(e) => setNeuve(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && neuve.trim()) { basculer(neuve.trim()); setNeuve('') } }} /><button type="button" className="btn-clair" disabled={!neuve.trim()} onClick={() => { basculer(neuve.trim()); setNeuve('') }}><Plus className="h-4 w-4" />Ajouter</button></div>
     </Modale>
+  )
+}
+
+/** Recherche de photos libres sur Wikimedia Commons (domaine public, CC0, CC BY, CC BY-SA), en français et en anglais. */
+const COMMONS = 'https://commons.wikimedia.org/w/api.php'
+const texteSeul = (h) => { const d = document.createElement('div'); d.innerHTML = h || ''; return (d.textContent || '').replace(/\s+/g, ' ').trim() }
+const licenceOk = (m) => {
+  const l = String(m.License?.value || '').toLowerCase().trim(), n = String(m.LicenseShortName?.value || '').toLowerCase().trim()
+  if (l) return /^(pd|cc0)/.test(l) || /^cc-by(-sa)?(-\d[\d.]*)?$/.test(l)
+  return /^(public domain|cc0( 1\.0)?|cc by(-sa)? [\d.]+)$/.test(n)
+}
+async function chercherCommons(q, offset = 0) {
+  const u = COMMONS + '?' + new URLSearchParams({ action: 'query', format: 'json', origin: '*', generator: 'search', gsrnamespace: '6', gsrsearch: q + ' filetype:bitmap', gsrlimit: '40', gsroffset: String(offset),
+    prop: 'imageinfo', iiprop: 'url|size|mime|extmetadata', iiurlwidth: '400', iiextmetadatafilter: 'License|LicenseShortName|LicenseUrl|Artist|ObjectName|ImageDescription|Credit' })
+  const rep = await fetch(u)
+  if (!rep.ok) throw new Error(rep.status === 429 ? 'trop de recherches d\'affilée, réessayez dans une minute' : 'Wikimedia ne répond pas (' + rep.status + ')')
+  const d = await rep.json()
+  if (d.error) throw new Error(/busy/.test(d.error.code) ? 'Wikimedia est très sollicité, réessayez dans un instant' : d.error.info)
+  return Object.values(d.query?.pages || {}).sort((a, b) => a.index - b.index).map((p) => {
+    const i = (p.imageinfo || [])[0]; if (!i || !/jpe?g|png|webp|tiff/.test(i.mime || '')) return null
+    const m = i.extmetadata || {}; if (!licenceOk(m)) return null
+    const titre = texteSeul(m.ObjectName?.value) || p.title.replace(/^File:|\.[a-z]+$/gi, '').replace(/_/g, ' ')
+    const auteur = texteSeul(m.Artist?.value).slice(0, 80) || 'Auteur inconnu'
+    const licence = (m.LicenseShortName?.value || '').replace(/^Public domain$/i, 'Domaine public')
+    return { id: p.pageid, titre: titre.slice(0, 120), miniature: i.thumburl, largeur: i.width, hauteur: i.height, page: i.descriptionurl,
+      grande: i.width > 2000 ? i.thumburl.replace(/\/\d+px-/, '/2000px-') : i.url,
+      credit: { auteur, licence, lien: i.descriptionurl, source: 'Wikimedia Commons' } }
+  }).filter(Boolean)
+}
+function PhotosWeb({ onImporter }) {
+  const [q, setQ] = useState('')
+  const [l, setL] = useState(null)
+  const [charge, setCharge] = useState(false)
+  const [info, setInfo] = useState('')
+  const [suite, setSuite] = useState(null)   // { fr, en, offset }
+  const notifier = useNotif()
+  const chercher = async (plus) => {
+    const fr = plus ? suite.fr : q.trim(); if (!fr) return
+    setCharge(true)
+    try {
+      let en = plus ? suite.en : ''
+      if (!plus) { try { en = (await siteApi('traduire', { texte: fr })).texte || '' } catch { en = '' } }
+      const off = plus ? suite.offset : 0
+      const [a, b] = await Promise.all([chercherCommons(fr, off), en && en.toLowerCase() !== fr.toLowerCase() ? chercherCommons(en, off) : Promise.resolve([])])
+      const vus = new Set(plus ? (l || []).map((x) => x.id) : []), res = []
+      for (let k = 0; k < Math.max(a.length, b.length); k++) [a[k], b[k]].forEach((x) => { if (x && !vus.has(x.id)) { vus.add(x.id); res.push(x) } })
+      setL(plus ? [...(l || []), ...res] : res); setSuite({ fr, en, offset: off + 40 })
+      setInfo(en && en.toLowerCase() !== fr.toLowerCase() ? `Recherché aussi en anglais : « ${en} »` : '')
+    } catch (e) { notifier('Recherche impossible : ' + e.message, 'erreur') } finally { setCharge(false) }
+  }
+  return (
+    <div>
+      <form className="mb-2 flex gap-2" onSubmit={(e) => { e.preventDefault(); chercher(false) }}>
+        <div className="relative flex-1"><Search className="absolute left-3 top-2.5 h-4 w-4 text-nuit-600/50" /><input className="champ pl-9" placeholder="Ex. vitrail Vierge Marie, cathédrale de Strasbourg, cierge…" value={q} onChange={(e) => setQ(e.target.value)} autoFocus /></div>
+        <button className="btn-principal" disabled={charge || !q.trim()}>{charge ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}Chercher</button>
+      </form>
+      <p className="mb-3 text-xs text-nuit-600/70">Photos libres de Wikimedia Commons : domaine public, CC0, CC BY et CC BY-SA. L'auteur et la licence sont enregistrés et affichés en petit sous la photo sur le site. {info}</p>
+      {l && !l.length && <p className="py-8 text-center text-sm text-nuit-600/70">Aucune photo libre trouvée. Essayez d'autres mots.</p>}
+      {l && l.length > 0 && <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {l.map((x) => (
+          <button key={x.id} type="button" className="overflow-hidden rounded-lg border border-nuit-100 bg-white text-left hover:border-or" onClick={() => onImporter(x)} title={x.titre + '\n© ' + x.credit.auteur + ' · ' + x.credit.licence}>
+            <span className="block aspect-[4/3] w-full overflow-hidden bg-nuit-50"><img src={x.miniature} alt="" loading="lazy" className="h-full w-full object-cover" /></span>
+            <span className="block px-1.5 pt-1 text-[11px] font-medium leading-tight line-clamp-2">{x.titre}</span>
+            <span className="block truncate px-1.5 pb-1 text-[10px] text-nuit-600/60">{x.credit.licence} · {x.largeur}×{x.hauteur}</span>
+          </button>))}
+      </div>}
+      {l && l.length > 0 && <div className="mt-3 text-center"><button type="button" className="btn-clair" disabled={charge} onClick={() => chercher(true)}>{charge && <Loader2 className="h-4 w-4 animate-spin" />}Plus de résultats</button></div>}
+    </div>
   )
 }
 

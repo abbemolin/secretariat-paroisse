@@ -248,6 +248,14 @@ function siteDrive_(p) {
   });
   return l;
 }
+/** Traduit quelques mots (recherche de photos sur Wikimedia Commons) : français → anglais par défaut. */
+function siteTraduire_(p) {
+  var t = String(p.texte || '').trim().slice(0, 200);
+  if (!t) return { texte: '' };
+  try { return { texte: LanguageApp.translate(t, p.de || 'fr', p.vers || 'en') }; }
+  catch (e) { return { texte: '' }; }
+}
+
 function siteDriveFichier_(p) {
   var f = DriveApp.getFileById(String(p.id || ''));
   if (f.getSize() > 15 * 1024 * 1024) throw erreur_('VALIDATION', 'Photo trop lourde (15 Mo au plus).');

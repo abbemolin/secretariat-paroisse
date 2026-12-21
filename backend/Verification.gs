@@ -11,7 +11,7 @@ var FICHIERS_ATTENDUS = {
     'Agenda.gs': ['calendrier_', 'chercherRendezVous_', 126],
     'Catechisme.gs': ['feuilleCate_', 'mailPaiementCate_', 474],
     'Catechumenes.gs': ['prenomNom_', 'exportCatechumenes_', 130],
-    'Code.gs': ['doGet', 'compteurEcran_', 999],
+    'Code.gs': ['doGet', 'compteurEcran_', 1000],
     'Comptes.gs': ['feuilleComptes_', 'entretienComptes_', 790],
     'Confirmands.gs': ['confessionDe_', 'changerTypeConf_', 244],
     'Contact.gs': ['recevoirContactPublic_', 'rangerContact_', 53],
@@ -49,7 +49,7 @@ var FICHIERS_ATTENDUS = {
     'Retraites.gs': ['feuilleRet_', 'mailConfirmationRetraite_', 400],
     'Rgpd.gs': ['rgpdListe_', 'rgpdRoute_', 160],
     'Sacrements.gs': ['demanderSacrementApp_', 'ecrireCausesDons_', 137],
-    'Site.gs': ['siteChemin_', 'siteTester_', 300],
+    'Site.gs': ['siteChemin_', 'siteTester_', 308],
     'Statistiques.gs': ['statSacrements_', 'statistiquesRoute_', 77],
     'Stockage.gs': ['proprietesReelles_', 'ecrireStock_', 74],
     'Tri.gs': ['triReglages_', 'triDuFil_', 274]
