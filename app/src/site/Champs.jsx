@@ -3,7 +3,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import { ArrowDown, ArrowUp, Check, Crop, Crosshair, HardDrive, Image as ImageIcon, Loader2, Plus, Search, Tag, Trash2, Upload, X } from 'lucide-react'
 import { Modale, useNotif } from '../ui.jsx'
 import { useSite } from './contexte.jsx'
-import { DEPOT_BRUT, ADRESSES_FIXES, normaliser, altSuggere, blobEnBase64, base64EnBlob, siteApi, slugifier, versWebp } from './donnees.js'
+import { DEPOT_BRUT, ADRESSES_FIXES, normaliser, altSuggere, blobEnBase64, base64EnBlob, lisible, siteApi, slugifier, versWebp } from './donnees.js'
 
 // Photos envoyées pendant la session : aperçu immédiat (avant la reconstruction du site)
 export const imagesLocales = {}
@@ -220,10 +220,16 @@ export function Phototheque({ onFermer, onChoisir }) {
   const reglagesEnvoi = () => ctxNom?.base ? {} : etiq && etiq !== '—' ? { base: ETIQ_SLUG(etiq), etiquettes: [etiq] } : { base: 'photo' }
 
   const envoyer = async (fichiers) => {
-    const l = [...fichiers].filter((f) => /^image\//.test(f.type))
-    if (l.length === 1) { setARecadrer({ fichier: l[0], url: URL.createObjectURL(l[0]), nom: l[0].name }); return }
+    const l = [...fichiers].filter((f) => /^image\//.test(f.type) || /\.tiff?$/i.test(f.name))
+    if (!l.length) return
+    if (l.length === 1) {
+      setEnvoi(1)
+      try { const f = await lisible(l[0]); setARecadrer({ fichier: f, url: URL.createObjectURL(f), nom: l[0].name }) }
+      catch (e) { notifier('Photo illisible : ' + e.message, 'erreur') } finally { setEnvoi(0) }
+      return
+    }
     setEnvoi(l.length)
-    try { for (const f of l) { await envoyerPhoto(f, f.name, reglagesEnvoi()); setEnvoi((n) => n - 1) } notifier(l.length + ' photos ajoutées') }
+    try { for (const f of l) { await envoyerPhoto(await lisible(f), f.name, reglagesEnvoi()); setEnvoi((n) => n - 1) } notifier(l.length + ' photos ajoutées') }
     catch (e) { notifier(e.message, 'erreur') } finally { setEnvoi(0) }
   }
   const finirRecadrage = async (recadrage) => {
@@ -240,7 +246,7 @@ export function Phototheque({ onFermer, onChoisir }) {
           {[['site', 'Photos du site'], ['drive', 'Google Drive']].map(([k, t]) => <button key={k} type="button" onClick={() => setOnglet(k)} className={`rounded-md px-3 py-1.5 ${onglet === k ? 'bg-white font-medium shadow-sm' : 'text-nuit-600'}`}>{t}</button>)}
         </div>
         <button type="button" className="btn-or ml-auto" onClick={() => entree.current.click()} disabled={!!envoi}>{envoi ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}Envoyer depuis l'appareil</button>
-        <input ref={entree} type="file" accept="image/*" multiple hidden onChange={(e) => { envoyer(e.target.files); e.target.value = '' }} />
+        <input ref={entree} type="file" accept="image/*,.tif,.tiff" multiple hidden onChange={(e) => { envoyer(e.target.files); e.target.value = '' }} />
       </div>
       {onglet === 'site' ? <>
         <div className="relative mb-2"><Search className="absolute left-3 top-2.5 h-4 w-4 text-nuit-600/50" /><input className="champ pl-9" placeholder="Chercher une photo (nom, description, étiquette, page)…" value={q} onChange={(e) => { setQ(e.target.value); setNb(80) }} /></div>
@@ -271,10 +277,10 @@ export function Phototheque({ onFermer, onChoisir }) {
         </div>
         {visibles.length > nb && <div className="mt-3 text-center"><button type="button" className="btn-clair" onClick={() => setNb(nb + 120)}>Afficher plus ({visibles.length - nb} autres)</button></div>}
         {!visibles.length && <p className="py-8 text-center text-sm text-nuit-600/70">Aucune photo ne correspond.</p>}
-        <p className="mt-3 text-xs text-nuit-600/70">Glissez des photos ici pour les ajouter. Elles sont allégées (WebP, 1600 px au plus) et renommées d'après {ctxNom?.base ? <>la page (« {ctxNom.base}-1.webp », « {ctxNom.base}-2.webp »…)</> : etiq && etiq !== '—' ? <>l'étiquette choisie (« {ETIQ_SLUG(etiq)}-1.webp »…)</> : <>« photo-1.webp »… — choisissez d'abord une étiquette pour mieux les nommer</>}.</p>
+        <p className="mt-3 text-xs text-nuit-600/70">Glissez des photos ici pour les ajouter. Elles sont allégées (WebP, 1600 px au plus ; les TIF sont convertis) et renommées d'après {ctxNom?.base ? <>la page (« {ctxNom.base}-1.webp », « {ctxNom.base}-2.webp »…)</> : etiq && etiq !== '—' ? <>l'étiquette choisie (« {ETIQ_SLUG(etiq)}-1.webp »…)</> : <>« photo-1.webp »… — choisissez d'abord une étiquette pour mieux les nommer</>}.</p>
       </> : <PhotosDrive onImporter={async (f) => {
         setEnvoi(1)
-        try { const d = await siteApi('driveFichier', { id: f.id }); setARecadrer({ fichier: base64EnBlob(d.base64, d.type), url: URL.createObjectURL(base64EnBlob(d.base64, d.type)), nom: d.nom }) }
+        try { const d = await siteApi('driveFichier', { id: f.id }); const x = await lisible(new File([base64EnBlob(d.base64, d.type)], d.nom, { type: d.type })); setARecadrer({ fichier: x, url: URL.createObjectURL(x), nom: d.nom }) }
         catch (e) { notifier(e.message, 'erreur') } finally { setEnvoi(0) }
       }} />}
       {aRecadrer && <Recadrage image={aRecadrer} onAnnuler={() => setARecadrer(null)} onValider={finirRecadrage} />}

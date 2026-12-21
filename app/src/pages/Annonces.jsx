@@ -7,6 +7,7 @@ import { Chargement, EnTete, Erreur, Interrupteur, Modale, Vide, useCharger, use
 import { isoLocal } from '../annonces/semaine.js'
 import { useApp } from '../App.jsx'
 import ChoixPhotoSite from '../site/ChoixPhotoSite.jsx'
+import { lisible } from '../site/donnees.js'
 
 const FILTRES = [['toutes', 'Toutes'], ['actives', 'Actives'], ['prioritaires', 'Prioritaires'], ['inactives', 'Inactives']]
 const fmtDate = (iso) => (iso ? new Date(iso + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : '')
@@ -28,6 +29,7 @@ const PHOTO_MAX = 1200   // côté le plus long, en pixels
 
 /** Photo allégée avant l'envoi : réduite à 1200 px et recompressée en JPEG (sauf GIF, SVG, ou image déjà petite). */
 async function reduireImage(fichier) {
+  fichier = await lisible(fichier)   // TIF → JPEG
   const brut = async () => ({ nom: fichier.name, type: fichier.type, base64: await fichierEnBase64(fichier) })
   if (!/^image\/(jpeg|png|webp|heic|heif)$/i.test(fichier.type)) return brut()
   try {
@@ -263,7 +265,7 @@ function Fiche({ annonce, onFermer, onEnregistre }) {
           <label className="etiquette" htmlFor="an-img">Image (facultatif)</label>
           <div className="flex gap-2">
             <button type="button" className="btn-clair shrink-0" disabled={image} onClick={() => fichier.current?.click()}>{image ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}Choisir…</button>
-            <input ref={fichier} type="file" accept="image/*" className="hidden" onChange={envoyerImage} />
+            <input ref={fichier} type="file" accept="image/*,.tif,.tiff" className="hidden" onChange={envoyerImage} />
             <button type="button" className="btn-clair shrink-0" disabled={image} onClick={() => setPhotosSite(true)} title="Choisir parmi les photos du site"><ImageIcon className="h-4 w-4" /><span className="hidden sm:inline">Photos du site</span></button>
             <input id="an-img" type="url" className="champ" placeholder="https://… (adresse directe)" value={f.image_url} onChange={(e) => { setF({ ...f, image_url: e.target.value }); setImageOk(true) }} />
           </div>
