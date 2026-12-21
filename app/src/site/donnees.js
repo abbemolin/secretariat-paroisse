@@ -1,7 +1,7 @@
 // Tuile « Site » : données du site croix-glorieuse.org, catalogue des blocs, outils de texte.
 import { api } from '../api.js'
 
-export const SITE_URL = 'https://nouveau.croix-glorieuse.org'
+export const SITE_URL = 'https://www.croix-glorieuse.org'
 export const DEPOT_BRUT = 'https://raw.githubusercontent.com/abbemolin/site-croix-glorieuse/main'
 
 // ─── Contenu publié (paquet produit par le site à chaque publication) et gabarit du site ───
