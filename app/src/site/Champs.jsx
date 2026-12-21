@@ -123,7 +123,7 @@ export function ChampImage({ src, alt, onChange, avecAlt = true, lectureSeule, e
 // ─── Classement des photos ───
 // Étiquettes proposées (on peut en créer d'autres : elles s'ajoutent à la liste dès qu'une photo les porte)
 export const ETIQUETTES = [
-  ['Lieux', ['Église Saint-Louis', 'Colmar', 'Presbytère']],
+  ['Lieux', ['Église Saint-Louis', 'Presbytère']],
   ['Liturgie', ['Messes', 'Fêtes et processions', 'Adoration']],
   ['Sacrements', ['Baptêmes', 'Communions', 'Confirmations', 'Mariages', 'Ordinations']],
   ['Vie paroissiale', ['Patronage', 'Catéchisme', 'Jeunes', 'Écoles', 'Pèlerinages', 'Maraudes', 'Art sacré']],
@@ -131,7 +131,7 @@ export const ETIQUETTES = [
 const REGLES_ETIQUETTES = [[/^(bapteme|catechumen)/, 'Baptêmes'], [/^(mariage|cana)/, 'Mariages'], [/confirmation/, 'Confirmations'], [/communion/, 'Communions'], [/ordination/, 'Ordinations'],
   [/^(adoration|quarante|40-heures)/, 'Adoration'], [/^(suivre-la-messe|messe|textes|laudes|musique-sacree|service-de-messe|horaires)/, 'Messes'], [/^(procession|fete|noel|paques|careme|avent|rorate)/, 'Fêtes et processions'],
   [/^patronage/, 'Patronage'], [/^catechisme/, 'Catéchisme'], [/^(collegiens|lyceens|groupe-saint-louis|etudiants|scoutisme|misericordiae|cor-unum|camps)/, 'Jeunes'],
-  [/^(ecole|ganzau)/, 'Écoles'], [/^(pelerinage|himmelsweg)/, 'Pèlerinages'], [/^maraude/, 'Maraudes'], [/colmar/, 'Colmar'], [/^(notre-histoire|eglise|premiere-visite)/, 'Église Saint-Louis'], [/^(contact|presbytere)/, 'Presbytère'],
+  [/^(ecole|ganzau)/, 'Écoles'], [/^(pelerinage|himmelsweg)/, 'Pèlerinages'], [/^maraude/, 'Maraudes'], [/^(notre-histoire|eglise|premiere-visite)/, 'Église Saint-Louis'], [/^(contact|presbytere)/, 'Presbytère'],
   [/^(chapelet|rosaire|neuvaine|lettre|misericorde|un-mois-avec|chemin-de-|les-anges|saint-joseph|audios|fleurs|couture)/, 'Art sacré']]
 /** Étiquettes proposées pour une photo ajoutée depuis la page « base » (adresse de la page). */
 export const proposerEtiquettes = (base) => REGLES_ETIQUETTES.filter(([r]) => r.test(base || '')).map(([, t]) => t).slice(0, 2)
