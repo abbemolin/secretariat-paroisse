@@ -19,7 +19,8 @@ const bon = { formulaire: 'bapteme', nom: 'Claire Roth', email: 'Claire@Ex.fr', 
 let r = post('public.demandeSite', bon);
 verif(r.ok, 'demande reçue ' + (r.message || ''));
 verif(T.lignes_('Dossiers').length === 0, 'aucun dossier créé');
-verif(envois.length === 0, 'aucun mail envoyé à la personne');
+verif(envois.length === 2 && envois[0].to === 'secretariat@croix-glorieuse.org' && /Prénom de l'enfant : Paul/.test(envois[0].texte) && /Téléphone : 06 11 22 33 44/.test(envois[0].texte) && /Date souhaitée : Printemps 2027/.test(envois[0].texte), 'e-mail détaillé au secrétariat');
+verif(envois.length === 2 && envois[1].to === 'claire@ex.fr' && /bien reçu votre demande de baptême pour Paul/.test(envois[1].texte), 'accusé de réception au demandeur');
 verif(T.lignes_('Notifications').some(n => n.uid === 'cure' && /Nouvelle demande du site : Demande de baptême/.test(n.titre) && n.lien === '#/formulaires'), 'le curé est prévenu');
 verif(!T.lignes_('Notifications').some(n => n.uid === 'cat'), 'pas de notification sans accès aux baptêmes');
 verif(!post('public.demandeSite', { ...bon, concerne: '' }).ok, 'prénom de l\'enfant obligatoire');
@@ -35,6 +36,7 @@ verif(L.demandes.length === 2 && d.etat === 'nouvelle' && d.email === 'claire@ex
 verif(L.demandes.find(x => x.formulaire === 'catechumene').concerne === '' && L.demandes.find(x => x.formulaire === 'catechumene').date_souhaitee === '', 'champs inutiles non gardés');
 verif(post('formulaires.liste', {}, tokC).data.demandes.every(x => x.formulaire === 'catechumene'), 'chacun voit les demandes de ses sortes de dossiers');
 
+envois.length = 0;
 L = post('formulaires.envoyer', { formulaire: 'bapteme', email: d.email, nom: d.nom, demande_id: d.id }, tok).data;
 const d2 = L.demandes.find(x => x.id === d.id);
 verif(envois.length === 1 && envois[0].to === 'claire@ex.fr' && /demande-bapteme\/\?e=/.test(envois[0].texte), 'formulaire complet envoyé');
