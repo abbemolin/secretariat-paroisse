@@ -31,6 +31,7 @@ const resumeBloc = (b) => {
     case 'entete': return b.titre || 'Titre de la page'
     case 'chiffre': return [b.valeur, b.texte].filter(Boolean).join(' — ') || 'Chiffre'
     case 'chiffres': case 'etapes': case 'pictos': return (b.items || []).map((x) => x.valeur || x.titre).filter(Boolean).join(' · ') || (b.items || []).length + ' élément(s)'
+    case 'evenement': return (b.titre || 'Prochaine date') + (b.agenda || b.motif ? ' · agenda : « ' + (b.agenda || b.motif) + ' »' : '')
     case 'ouverture': return (b.mode === 'encart' ? 'Encart « ouverte maintenant »' : 'Semaine d’ouverture') + ((b.plages || []).length ? ' · ' + b.plages.length + ' plage(s) de bénévoles' : ' · horaires de la page Veille orante')
     case 'programme': return (b.items || []).length + ' rencontre(s)' + ((b.items || [])[0]?.titre ? ' — ' + b.items[0].titre : '')
     case 'citation': return b.texte || 'Citation'
@@ -197,6 +198,17 @@ function FormulaireBloc({ bloc: b, onChange, lectureSeule: ro }) {
           <Champ etiquette="Note sous les étapes (facultatif)" valeur={b.note} onChange={(note) => set({ note })} lectureSeule={ro} /></div>
         <Liste elements={b.items} onChange={(items) => set({ items })} nouveau={() => ({ titre: '', texte: '' })} ajouter="Ajouter une étape" lectureSeule={ro} horizontal
           rendu={(x, m, i) => <div className="space-y-1"><span className="text-xs font-semibold text-or-700">{(b.prefixe || 'Étape') + ' ' + (i + 1)}</span><Champ etiquette="Titre" valeur={x.titre} onChange={(titre) => m({ ...x, titre })} lectureSeule={ro} /><Champ etiquette="Texte" valeur={x.texte} onChange={(texte) => m({ ...x, texte })} lectureSeule={ro} /></div>} />
+      </div>
+    case 'evenement':
+      return <div className="space-y-2">
+        <div className="grid gap-2 sm:grid-cols-2">
+          <Champ etiquette="Petit titre" valeur={b.surtitre} onChange={(surtitre) => set({ surtitre })} lectureSeule={ro} placeholder="Prochaine date" />
+          <Champ etiquette="Titre de l’encart" valeur={b.titre} onChange={(titre) => set({ titre })} lectureSeule={ro} placeholder="Profession de foi" />
+          <Champ etiquette="Titre de l’événement dans l’agenda" valeur={b.agenda} onChange={(agenda) => set({ agenda, motif: undefined })} lectureSeule={ro} placeholder="Profession de foi" />
+          <Champ etiquette="Événement des jours d’avant (facultatif)" valeur={b.veille} onChange={(veille) => set({ veille, annexe: undefined, annexe_titre: undefined })} lectureSeule={ro} placeholder="Retraite de profession de foi" />
+        </div>
+        <Champ etiquette="Texte quand l’agenda n’a pas encore de date" valeur={b.sinon} onChange={(sinon) => set({ sinon })} lectureSeule={ro} placeholder="Date annoncée prochainement" />
+        <p className="text-xs text-nuit-600/70">Le site prend le premier événement à venir (jusqu’à un an) dont le titre commence par ces mots, sans tenir compte des accents ni du pluriel, et affiche sa date, son heure et son lieu. L’événement des jours d’avant est cherché dans le mois qui précède.</p>
       </div>
     case 'ouverture': {
       const JOURS = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche']
