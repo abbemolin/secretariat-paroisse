@@ -272,6 +272,12 @@ function ReglagesPage({ doc, set, slug, ro, nouveau }) {
       </div>
       <label className="block"><span className="etiquette">Rubrique (fil d'Ariane, menu en surbrillance)</span>
         <select className="champ" value={doc.rubrique || ''} disabled={ro} onChange={(e) => set({ rubrique: e.target.value })}><option value="">—</option>{site.menu.map((r) => <option key={r.id} value={r.id}>{r.titre}</option>)}</select></label>
+      <div className="rounded-lg border border-nuit-100 p-2.5">
+        <div className="mb-1 text-sm font-medium">Carte de la page (pages « Voir la rubrique »)</div>
+        <ChampImage etiquette="Photo de la carte" src={doc.image} avecAlt={false} lectureSeule={ro} onChange={(v) => set({ image: v.src })} />
+        <p className="mt-1 text-xs text-nuit-600/70">Vide : la première photo de la page, sinon une croix.</p>
+        <div className="mt-2"><Champ etiquette="Texte de la carte" multiligne valeur={doc.description} lectureSeule={ro} onChange={(description) => set({ description })} aide="Une ou deux phrases sous le titre de la carte." /></div>
+      </div>
       <Visibilite doc={doc} set={set} ro={ro} />
       <Referencement doc={doc} set={set} ro={ro} />
     </div>
