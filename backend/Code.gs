@@ -284,6 +284,7 @@ var ROUTES = {
   'site.suivi':            { fn: function (p, s) { return siteSuivi_(p, s); }, droit: 'site' },
   'site.drive':            { fn: function (p, s) { return siteDrive_(p, s); }, droit: 'site' },
   'site.driveFichier':     { fn: function (p, s) { return siteDriveFichier_(p, s); }, droit: 'site' },
+  'site.traduire':         { fn: function (p, s) { return siteTraduire_(p, s); }, droit: 'site' },
   'site.liens':            { fn: function (p, s) { return siteLiens_(p, s); }, droit: 'site' },
   'site.reglages':         { fn: function (p, s) { return siteReglages_(p, s); }, droit: 'site' },
   'site.reglagesEcrire':   { fn: function (p, s) { return siteReglagesEcrire_(p, s); }, droit: 'site' },
