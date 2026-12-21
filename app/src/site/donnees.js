@@ -191,6 +191,25 @@ export function nettoyerHtml(html) {
 export const texteDeHtml = (h) => { const d = document.createElement('div'); d.innerHTML = h || ''; return d.textContent.replace(/\s+/g, ' ').trim() }
 
 // ─── Photos : allègement en WebP ───
+/** Photo lisible par le navigateur : les TIF (scans, originaux) sont décodés ici (première page) et rendus en JPEG de haute qualité. */
+export const estTif = (f) => /tiff?$/i.test(f?.type || '') || /\.tiff?$/i.test(f?.name || '')
+export async function lisible(fichier, nom) {
+  if (!estTif(fichier) && !/\.tiff?$/i.test(nom || '')) return fichier
+  const UTIF = (await import('utif')).default
+  const buf = await fichier.arrayBuffer()
+  const ifds = UTIF.decode(buf)
+  if (!ifds.length) throw new Error('TIF illisible')
+  const page = ifds.reduce((a, b) => ((b.width || 0) * (b.height || 0) > (a.width || 0) * (a.height || 0) ? b : a), ifds[0])   // la plus grande image (pas la vignette)
+  UTIF.decodeImage(buf, page, ifds)
+  const rgba = UTIF.toRGBA8(page)
+  const c = document.createElement('canvas'); c.width = page.width; c.height = page.height
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height)
+  const tmp = document.createElement('canvas'); tmp.width = page.width; tmp.height = page.height
+  tmp.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer), page.width, page.height), 0, 0)
+  g.drawImage(tmp, 0, 0)
+  const blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.95))
+  return new File([blob], String(nom || fichier.name || 'photo').replace(/\.tiff?$/i, '') + '.jpg', { type: 'image/jpeg' })
+}
 export async function versWebp(source, { max = 1600, qualite = 0.8, recadrage } = {}) {
   const bmp = source instanceof ImageBitmap ? source : await createImageBitmap(source)
   const r = recadrage || { x: 0, y: 0, l: bmp.width, h: bmp.height }
