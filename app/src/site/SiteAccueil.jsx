@@ -28,8 +28,8 @@ export default function SiteAccueil() {
   const H = a.hero || {}, P = a.popup || {}, B = a.bandeau || {}
   const majPopup = (champs) => changer((x) => {
     const n = { ...(x.popup || {}), ...champs }
-    // Nouvelle fenêtre (titre, texte ou dates changés) : les visiteurs qui avaient fermé la précédente la verront
-    n.id = 'p' + Math.abs([...(n.titre || '') + (n.texte || '') + (n.debut || '')].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7)).toString(36)
+    // Nouvelle fenêtre (titre, texte, HTML ou dates changés) : les visiteurs qui avaient fermé la précédente la verront
+    n.id = 'p' + Math.abs([...(n.mode === 'html' ? 'html' + (n.html || '') : (n.titre || '') + (n.texte || '')) + (n.debut || '')].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7)).toString(36)
     x.popup = n
   })
   const s = (k) => ({ ouvert: ouvert === k, basculer: () => setOuvert(ouvert === k ? null : k) })
@@ -82,6 +82,18 @@ export default function SiteAccueil() {
           </Section>
           <Section titre="Fenêtre d'accueil (pop-up)" sous={P.actif ? 'active' : 'inactive'} {...s('popup')}>
             <div className="flex items-center justify-between"><span className="text-sm">Afficher la fenêtre sur l'accueil</span><Interrupteur actif={!!P.actif} disabled={ro} onChange={(v) => majPopup({ actif: v })} /></div>
+            <div><span className="etiquette">Contenu</span>
+              <div className="flex rounded-lg bg-nuit-50 p-0.5 text-sm">{[['fiche', 'Fiche simple'], ['html', 'HTML collé']].map(([k, t]) => <button key={k} type="button" disabled={ro} aria-pressed={(P.mode || 'fiche') === k} onClick={() => majPopup({ mode: k })} className={`flex-1 rounded-md px-2 py-1.5 ${(P.mode || 'fiche') === k ? 'bg-white font-medium shadow-sm' : 'text-nuit-600'}`}>{t}</button>)}</div></div>
+            {P.mode === 'html' ? <>
+              <Champ etiquette="Code HTML" multiligne rows={12} spellCheck={false} lang="en" autoCapitalize="off" autoCorrect="off" className="champ font-mono text-xs" valeur={P.html} lectureSeule={ro} placeholder="Collez ici le code : page complète, affiche ou code d'un service (HelloAsso, Brevo, vidéo…)" onChange={(html) => majPopup({ html })}
+                aide="Il remplace la fiche simple, qui reste gardée. Pour un bouton qui ferme la fenêtre, donnez-lui le lien #fermer." />
+              {(P.html || '').length > 500000 && <p className="rounded-lg bg-or-50 p-2 text-xs">Ce code est lourd ({Math.round(P.html.length / 1000)} ko) et ralentit la page d'accueil pour tous. Mettez plutôt les photos dans la photothèque et utilisez leur adresse.</p>}
+              <div><span className="etiquette">Taille sur ordinateur</span>
+                <select className="champ" value={P.taille || 'moyenne'} disabled={ro} onChange={(e) => majPopup({ taille: e.target.value })}>
+                  <option value="petite">Petite (520 px)</option><option value="moyenne">Moyenne (720 px)</option><option value="grande">Grande (960 px)</option><option value="plein">Plein écran</option>
+                </select></div>
+              <p className="text-xs text-nuit-600/70">Par sécurité, l'aperçu isole ce code du secrétariat : un service extérieur peut ne pas y fonctionner tout à fait et marcher sur le site.</p>
+            </> : <>
             <Champ etiquette="Titre" valeur={P.titre} lectureSeule={ro} placeholder="Messes de Noël" onChange={(titre) => majPopup({ titre })} />
             <div><span className="etiquette">Texte</span><TexteRiche compact valeur={P.texte} lectureSeule={ro} onChange={(texte) => majPopup({ texte })} /></div>
             <ChampImage etiquette="Photo (facultatif)" src={P.image} avecAlt={false} lectureSeule={ro} onChange={(v) => majPopup({ image: v.src })} />
@@ -89,11 +101,12 @@ export default function SiteAccueil() {
               <Champ etiquette="Texte du bouton" valeur={P.bouton?.texte} lectureSeule={ro} placeholder="Voir les horaires" onChange={(texte) => majPopup({ bouton: { ...(P.bouton || {}), texte } })} />
               <div><span className="etiquette">Lien du bouton</span><ChampLien valeur={P.bouton?.lien} lectureSeule={ro} onChange={(lien) => majPopup({ bouton: { ...(P.bouton || {}), lien } })} /></div>
             </div>
+            </>}
             <div className="grid gap-2 sm:grid-cols-2">
               <ChampDate etiquette="Affichée à partir du" valeur={P.debut} lectureSeule={ro} onChange={(debut) => majPopup({ debut })} />
               <ChampDate etiquette="Jusqu'au" valeur={P.fin} lectureSeule={ro} onChange={(fin) => majPopup({ fin })} />
             </div>
-            <p className="text-xs text-nuit-600/70">Une fois par visiteur : fermée, elle ne revient plus — jusqu'à ce que vous changiez son titre, son texte ou ses dates.</p>
+            <p className="text-xs text-nuit-600/70">Une fois par visiteur : fermée, elle ne revient plus — jusqu'à ce que vous changiez son titre, son texte, son HTML ou sa date de début.</p>
           </Section>
           <div className="h-12" />
         </div>
