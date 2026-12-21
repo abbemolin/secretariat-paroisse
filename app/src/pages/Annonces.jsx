@@ -6,6 +6,7 @@ import { api, fichierEnBase64 } from '../api.js'
 import { Chargement, EnTete, Erreur, Interrupteur, Modale, Vide, useCharger, useConfirmer, useNotif } from '../ui.jsx'
 import { isoLocal } from '../annonces/semaine.js'
 import { useApp } from '../App.jsx'
+import ChoixPhotoSite from '../site/ChoixPhotoSite.jsx'
 
 const FILTRES = [['toutes', 'Toutes'], ['actives', 'Actives'], ['prioritaires', 'Prioritaires'], ['inactives', 'Inactives']]
 const fmtDate = (iso) => (iso ? new Date(iso + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) : '')
@@ -32,14 +33,15 @@ async function reduireImage(fichier) {
   try {
     const bmp = await createImageBitmap(fichier)
     const k = Math.min(1, PHOTO_MAX / Math.max(bmp.width, bmp.height))
-    if (k === 1 && fichier.size < 600 * 1024) return brut()
+    const webp = /webp/i.test(fichier.type)   // WebP (photos du site) : toujours en JPEG, mal lu par certaines messageries
+    if (k === 1 && fichier.size < 600 * 1024 && !webp) return brut()
     const c = document.createElement('canvas')
     c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k)
     const g = c.getContext('2d')
     g.fillStyle = '#ffffff'; g.fillRect(0, 0, c.width, c.height)   // fond blanc pour les PNG transparents
     g.drawImage(bmp, 0, 0, c.width, c.height)
     const blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.82))
-    if (!blob || blob.size >= fichier.size) return brut()
+    if (!blob || (blob.size >= fichier.size && !webp)) return brut()
     return { nom: fichier.name.replace(/\.[^.]+$/, '') + '.jpg', type: 'image/jpeg', base64: await fichierEnBase64(blob) }
   } catch { return brut() }
 }
@@ -217,6 +219,16 @@ function Fiche({ annonce, onFermer, onEnregistre }) {
   const [causes, setCauses] = useState(null)
   useEffect(() => { if (fonctions?.dons) api('paroissiens.dons').then(setCauses).catch(() => setCauses([])); else setCauses([]) }, [fonctions?.dons])
 
+  const [photosSite, setPhotosSite] = useState(false)
+  async function photoDuSite(p) {
+    setPhotosSite(false); setImage(true)
+    try {
+      const rep = await fetch(p.url); if (!rep.ok) throw new Error('photo introuvable (' + rep.status + ')')
+      const b = await rep.blob()
+      const r = await api('annonces.image', await reduireImage(new File([b], p.src.split('/').pop(), { type: b.type || 'image/webp' })))
+      setF((g) => ({ ...g, image_url: r.url })); setImageOk(true); notifier('Photo du site ajoutée')
+    } catch (er) { notifier('Photo non ajoutée : ' + er.message, 'erreur') } finally { setImage(false) }
+  }
   async function envoyerImage(e) {
     const x = e.target.files?.[0]
     e.target.value = ''
@@ -252,9 +264,11 @@ function Fiche({ annonce, onFermer, onEnregistre }) {
           <div className="flex gap-2">
             <button type="button" className="btn-clair shrink-0" disabled={image} onClick={() => fichier.current?.click()}>{image ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}Choisir…</button>
             <input ref={fichier} type="file" accept="image/*" className="hidden" onChange={envoyerImage} />
+            <button type="button" className="btn-clair shrink-0" disabled={image} onClick={() => setPhotosSite(true)} title="Choisir parmi les photos du site"><ImageIcon className="h-4 w-4" /><span className="hidden sm:inline">Photos du site</span></button>
             <input id="an-img" type="url" className="champ" placeholder="https://… (adresse directe)" value={f.image_url} onChange={(e) => { setF({ ...f, image_url: e.target.value }); setImageOk(true) }} />
           </div>
           {f.image_url && imageOk && <img src={f.image_url} alt="" className="mt-2 max-h-40 rounded-lg" onError={() => setImageOk(false)} />}
+          {photosSite && <ChoixPhotoSite onFermer={() => setPhotosSite(false)} onChoisir={photoDuSite} />}
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
           <div><label className="etiquette" htmlFor="an-lien">Lien (facultatif)</label><input id="an-lien" type="url" className="champ" placeholder="https://…" value={f.lien} onChange={ch('lien')} /></div>
