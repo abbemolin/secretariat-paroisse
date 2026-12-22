@@ -75,6 +75,15 @@ function Carte({ titre, children }) {
     </div>
   )
 }
+/** Flèche ‹ › pour changer de jour. */
+function FlecheJour({ sens, actif, onClick }) {
+  return (
+    <button onClick={actif ? onClick : undefined} aria-label={sens < 0 ? 'Jour précédent' : 'Jour suivant'}
+      style={{ width: 64, height: 64, flexShrink: 0, borderRadius: 32, border: '1px solid #3A352D', background: '#0B0B0A', color: actif ? '#EDE6D6' : '#3A352D',
+        fontSize: 40, lineHeight: '58px', padding: 0, cursor: actif ? 'pointer' : 'default', fontFamily: 'inherit' }}>{sens < 0 ? '‹' : '›'}</button>
+  )
+}
+
 function Bouton({ children, onClick, principal, style, disabled }) {
   return (
     <button type="button" disabled={disabled} onClick={onClick}
@@ -144,6 +153,7 @@ export default function Sacristie() {
   const [erreurCle, setErreurCle] = useState('')
   const [maintenant, setMaintenant] = useState(() => new Date())
   const [ordo, setOrdo] = useState(null)
+  const [vu, setVu] = useState(null)   // jour affiché (null = aujourd'hui)
   const [veille, setVeille] = useState(false)
   const [fenetre, setFenetre] = useState(null)
   const [annonce, setAnnonce] = useState(null)   // { texte, annuler?, erreur? }
@@ -156,6 +166,15 @@ export default function Sacristie() {
   const reg = useRef(reglages); reg.current = reglages
   const setReglages = (r) => { setReglagesBrut(r); ecrire(CLE_REGLAGES, r) }
   const aujourdhui = isoDe(maintenant)
+  const jourVu = vu || aujourdhui
+  const estAujourdhui = jourVu === aujourdhui
+  const JOUR_MIN = -7, JOUR_MAX = 14
+  const ecartVu = Math.round((new Date(jourVu + 'T12:00:00') - new Date(aujourdhui + 'T12:00:00')) / 86400000)
+  const changerJour = (n) => {
+    const e = Math.max(JOUR_MIN, Math.min(JOUR_MAX, ecartVu + n))
+    setVu(e === 0 ? null : decaler(aujourdhui, e))
+  }
+  const glisse = useRef(null)
 
   const reveiller = useCallback(() => { activite.current = Date.now(); setVeille(false) }, [])
 
@@ -198,14 +217,14 @@ export default function Sacristie() {
   // Horloge (et changement de jour à minuit)
   useEffect(() => { const t = setInterval(() => setMaintenant(new Date()), 5000); return () => clearInterval(t) }, [])
 
-  // Ordo du jour (recalculé à minuit, et quand les règles de l'ordo changent)
+  // Ordo du jour affiché (recalculé à minuit, en changeant de jour, et quand les règles de l'ordo changent)
   const reglesTexte = JSON.stringify(etat?.regles || null)
   useEffect(() => {
     let annule = false
     if (etat?.regles) definirRegles(etat.regles)
-    ordoDuJour(aujourdhui).then((o) => !annule && setOrdo(o)).catch(() => {})
+    ordoDuJour(jourVu).then((o) => !annule && setOrdo(o)).catch(() => {})
     return () => { annule = true }
-  }, [aujourdhui, reglesTexte])   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [jourVu, reglesTexte])   // eslint-disable-line react-hooks/exhaustive-deps
 
   // Mise à l'échelle : la page est dessinée en 1280 × 800 puis agrandie ou réduite à l'écran
   useEffect(() => {
@@ -273,20 +292,27 @@ export default function Sacristie() {
 
   // ─── Intentions et messes d'aujourd'hui ───
   const jour = useMemo(() => {
-    const ms = (etat?.messes || []).filter((m) => m.date === aujourdhui)
-    const ints = (etat?.intentions || []).filter((i) => i.date === aujourdhui)
+    const ms = (etat?.messes || []).filter((m) => m.date === jourVu)
+    const ints = (etat?.intentions || []).filter((i) => i.date === jourVu)
     const lignes = ms.map((m) => ({ heure: m.heure, titre: m.titre, intention: ints.find((i) => i.heure === m.heure) || null }))
     ints.forEach((i) => { if (!lignes.some((l) => l.intention?.id === i.id)) lignes.push({ heure: i.heure, titre: i.privee ? 'Messe privée' : '', intention: i }) })
     lignes.sort((a, b) => a.heure.localeCompare(b.heure))
     const mn = maintenant.getHours() * 60 + maintenant.getMinutes()
-    const prochaine = lignes.find((l) => !l.intention?.celebrant && minutes(l.heure) >= mn - 60)
+    const prochaine = estAujourdhui ? lignes.find((l) => !l.intention?.celebrant && minutes(l.heure) >= mn - 60) : null
     return { lignes, prochaine }
-  }, [etat, aujourdhui, maintenant])
+  }, [etat, jourVu, estAujourdhui, maintenant])
   const demain = useMemo(() => {
     const d = decaler(aujourdhui, 1)
     const ms = (etat?.messes || []).filter((m) => m.date === d)
     return ms.map((m) => `${heureFr(m.heure)} ${(etat?.intentions || []).some((i) => i.date === d && i.heure === m.heure) ? 'une intention' : 'libre'}`).join(' · ')
   }, [etat, aujourdhui])
+
+  // Retour seul à aujourd'hui après 2 minutes sans toucher
+  useEffect(() => {
+    if (!vu) return
+    const t = setInterval(() => { if (Date.now() - activite.current > 120000) setVu(null) }, 10000)
+    return () => clearInterval(t)
+  }, [vu])
 
   // ─── Veille : écran noir après quelques minutes sans activité, sauf autour des messes du jour ───
   useEffect(() => {
@@ -353,7 +379,8 @@ export default function Sacristie() {
     return <SansCle message={erreurCle} onCle={(c) => { try { localStorage.setItem(CLE_CLE, c) } catch { /* ignore */ } setErreurCle(''); setCle(c) }} />
   }
 
-  const o = ordo?.iso === aujourdhui ? ordo : null
+  const o = ordo?.iso === jourVu ? ordo : null
+  const penitence = [o?.j?.obligation, o?.j?.actuelle].filter(Boolean).join(' · ')
   const f = o ? fusionComm(o.j?.comm, o.det?.vepres) : {}
   const m = o?.det?.messe
   const horsLigne = etat?.recu && Date.now() - etat.recu > 25 * 60000
@@ -364,13 +391,25 @@ export default function Sacristie() {
         boxSizing: 'border-box', padding: '26px 32px 22px', color: TEXTE, fontFamily: 'Inter, system-ui, sans-serif', display: 'flex', gap: 28 }}>
 
         {/* ─── Ordo ─── */}
-        <div style={{ width: 600, flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 16, minHeight: 0 }}>
-          <Appui onLong={() => setFenetre({ type: 'reglages' })}>
-            <div style={{ fontSize: 26, fontWeight: 500, color: '#C2B9A7' }}>{dateLongue(aujourdhui)}</div>
-            <div style={{ fontSize: 40, fontWeight: 600, color: '#EDE6D6', lineHeight: 1.1, marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>
-              {maintenant.getHours()} h {String(maintenant.getMinutes()).padStart(2, '0')}
-            </div>
-          </Appui>
+        <div style={{ width: 600, flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 16, minHeight: 0 }}
+          onPointerDown={(e) => { glisse.current = { x: e.clientX, y: e.clientY } }}
+          onPointerUp={(e) => {
+            const g = glisse.current; glisse.current = null
+            if (!g || veille) return
+            const dx = (e.clientX - g.x) / echelle, dy = (e.clientY - g.y) / echelle
+            if (Math.abs(dx) > 90 && Math.abs(dx) > 2 * Math.abs(dy)) changerJour(dx < 0 ? 1 : -1)
+          }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <FlecheJour sens={-1} actif={ecartVu > JOUR_MIN} onClick={() => changerJour(-1)} />
+            <Appui onLong={() => setFenetre({ type: 'reglages' })}>
+              <div style={{ fontSize: 26, fontWeight: 500, color: estAujourdhui ? '#C2B9A7' : OR_CLAIR, whiteSpace: 'nowrap' }}>{dateLongue(jourVu)}</div>
+              <div style={{ fontSize: 40, fontWeight: 600, color: '#EDE6D6', lineHeight: 1.1, marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>
+                {maintenant.getHours()} h {String(maintenant.getMinutes()).padStart(2, '0')}
+              </div>
+            </Appui>
+            <FlecheJour sens={1} actif={ecartVu < JOUR_MAX} onClick={() => changerJour(1)} />
+            {!estAujourdhui && <Bouton onClick={() => setVu(null)} style={{ marginLeft: 'auto', borderColor: OR, color: OR_CLAIR }}>Aujourd’hui</Bouton>}
+          </div>
           <div style={{ display: 'flex', gap: 16, alignItems: 'stretch' }}>
             <div style={{ width: 16, borderRadius: 8, background: COULEURS[o?.j?.couleur] || '#333', flexShrink: 0 }} />
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
@@ -389,11 +428,12 @@ export default function Sacristie() {
             </Carte>
             <Carte titre="Vêpres">
               <div style={{ fontSize: 30, lineHeight: 1.25 }}>{f.vepres || '…'}</div>
+              {o?.det?.magnificat && <div style={{ fontSize: 26, lineHeight: 1.25, color: '#C2B9A7' }}>Ant. Magn. <span style={{ fontFamily: SERIF, fontStyle: 'italic', fontSize: 30, color: BLANC }}>{o.det.magnificat}</span></div>}
             </Carte>
-            <Carte titre="Pénitence">
-              <div style={{ fontSize: 30, lineHeight: 1.25 }}>{[o?.j?.obligation, o?.j?.actuelle].filter(Boolean).join(' · ') || 'Aucune'}</div>
-              {o?.j?.ancienne && <div style={{ fontSize: 21, color: GRIS }}>1962 : {o.j.ancienne}</div>}
-            </Carte>
+            {(penitence || o?.j?.ancienne) && <Carte titre="Pénitence">
+              {penitence && <div style={{ fontSize: 30, lineHeight: 1.25 }}>{penitence}</div>}
+              {o?.j?.ancienne && <div style={{ fontSize: penitence ? 21 : 30, color: penitence ? GRIS : TEXTE }}>1962 : {o.j.ancienne}</div>}
+            </Carte>}
           </div>
         </div>
 
@@ -401,13 +441,16 @@ export default function Sacristie() {
 
         {/* ─── Intentions du jour ─── */}
         <div style={{ flexGrow: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <div style={{ fontFamily: SERIF, fontWeight: 600, fontSize: 40, color: BLANC }}>Intentions du jour</div>
+          <div style={{ fontFamily: SERIF, fontWeight: 600, fontSize: 40, color: BLANC, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            {estAujourdhui ? 'Intentions du jour' : `Intentions · ${dateLongue(jourVu)}`}
+          </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12, flexGrow: 1, minHeight: 0, overflowY: 'auto' }}>
             {!etat && <div style={{ fontSize: 26, color: GRIS }}>Chargement…</div>}
-            {etat && jour.lignes.length === 0 && <div style={{ fontSize: 28, color: GRIS }}>Pas de messe à l’agenda aujourd’hui.</div>}
+            {etat && ecartVu < 0 && <div style={{ fontSize: 28, color: GRIS }}>Les intentions des jours passés ne sont pas affichées ici.</div>}
+            {etat && ecartVu >= 0 && jour.lignes.length === 0 && <div style={{ fontSize: 28, color: GRIS }}>{estAujourdhui ? 'Pas de messe à l’agenda aujourd’hui.' : 'Pas de messe à l’agenda ce jour-là.'}</div>}
             {jour.lignes.map((l, k) => {
               const it = l.intention, fait = !!it?.celebrant, proch = jour.prochaine === l
-              const passee = minutes(l.heure) < maintenant.getHours() * 60 + maintenant.getMinutes() - 60
+              const passee = estAujourdhui && minutes(l.heure) < maintenant.getHours() * 60 + maintenant.getMinutes() - 60
               return (
                 <div key={k} style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: proch ? 20 : '14px 20px', borderRadius: 18, flexShrink: 0,
                   background: proch ? '#17140F' : '#0B0B0A', border: `1px solid ${proch ? OR : '#1F1D1A'}` }}>
@@ -423,7 +466,7 @@ export default function Sacristie() {
                         {fait && <div style={{ fontSize: 22, color: '#7FB08A' }}>✓ Célébrée · {nomPretre(it.celebrant)}</div>}
                       </> : <div style={{ fontSize: 28, color: GRIS2, paddingTop: proch ? 22 : 4 }}>Pas d’intention</div>}
                     </div>
-                    {it && !fait && !proch && <Bouton onClick={() => setFenetre({ type: 'pretre', intention: it, heure: l.heure })} style={{ flexShrink: 0, alignSelf: 'center' }}>J’ai célébré</Bouton>}
+                    {it && !fait && !proch && estAujourdhui && <Bouton onClick={() => setFenetre({ type: 'pretre', intention: it, heure: l.heure })} style={{ flexShrink: 0, alignSelf: 'center' }}>J’ai célébré</Bouton>}
                   </div>
                   {it && !fait && proch && <Bouton principal onClick={() => setFenetre({ type: 'pretre', intention: it, heure: l.heure })} style={{ height: 64, fontSize: 26 }}>J’ai célébré</Bouton>}
                 </div>
@@ -435,8 +478,8 @@ export default function Sacristie() {
             <Bouton onClick={() => setFenetre({ type: 'ajout' })} style={{ flex: '1 1 0', borderColor: OR, color: OR_CLAIR }}>+ Intention</Bouton>
           </div>
           <div style={{ fontSize: 22, color: GRIS, minHeight: 27 }}>
-            {demain ? `Demain : ${demain}` : ''}
-            {horsLigne && <span style={{ color: '#C98A5C' }}>{demain ? ' · ' : ''}Hors connexion (données de {new Date(etat.recu).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })})</span>}
+            {demain && estAujourdhui ? `Demain : ${demain}` : ''}
+            {horsLigne && <span style={{ color: '#C98A5C' }}>{demain && estAujourdhui ? ' · ' : ''}Hors connexion (données de {new Date(etat.recu).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })})</span>}
           </div>
         </div>
 
