@@ -17,7 +17,7 @@ export function useSelection() {
 
 /** Bouton qui fait apparaître les cases. */
 export function BoutonSelection({ s, className = 'btn-clair' }) {
-  return <button className={s.actif ? 'btn-principal' : className} onClick={s.actif ? s.quitter : s.commencer}><CheckSquare className="h-4 w-4" /><span className="hidden sm:inline">{s.actif ? 'Terminer la sélection' : 'Sélectionner'}</span></button>
+  return <button className={s.actif ? 'btn-principal' : className} title={s.actif ? 'Terminer la sélection' : 'Sélectionner'} aria-label={s.actif ? 'Terminer la sélection' : 'Sélectionner'} onClick={s.actif ? s.quitter : s.commencer}><CheckSquare className="h-4 w-4" /><span className="hidden sm:inline">{s.actif ? 'Terminer la sélection' : 'Sélectionner'}</span></button>
 }
 
 /** Case à cocher d'une ligne (à mettre au début de la ligne quand la sélection est active). */

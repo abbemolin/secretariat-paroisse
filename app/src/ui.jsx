@@ -52,8 +52,20 @@ export const nb = (n, singulier, plurielle) => `${n} ${pluriel(n, singulier, plu
 export const dateCourte = (s) => (s ? new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(String(s).length === 10 ? s + 'T12:00:00' : s)) : '—')
 
 // ─── Composants ───
-export function Chargement({ texte = 'Chargement…' }) {
-  return <div className="flex items-center justify-center gap-2 py-12 text-nuit-600 text-sm"><Loader2 className="h-4 w-4 animate-spin" />{texte}</div>
+/** Attente : sans texte, la silhouette d'une liste (la page semble déjà là) ; avec un texte, le petit rond qui tourne. */
+export function Chargement({ texte, lignes = 4 }) {
+  if (texte) return <div className="flex items-center justify-center gap-2 py-12 text-nuit-600 text-sm"><Loader2 className="h-4 w-4 animate-spin" />{texte}</div>
+  return (
+    <div className="carte divide-y divide-nuit-50 overflow-hidden" role="status" aria-label="Chargement…">
+      {Array.from({ length: lignes }, (_, i) => (
+        <div key={i} className="flex items-center gap-3 px-4 py-3.5">
+          <span className="silhouette h-5 w-20 shrink-0 rounded-full" />
+          <span className="min-w-0 flex-1 space-y-2"><span className="silhouette block h-3.5" style={{ width: `${[58, 42, 66, 50, 36, 60][i % 6]}%` }} /><span className="silhouette block h-2.5" style={{ width: `${[34, 48, 28, 40, 52, 30][i % 6]}%` }} /></span>
+          <span className="silhouette hidden h-3 w-16 shrink-0 sm:block" />
+        </div>
+      ))}
+    </div>
+  )
 }
 
 export function Erreur({ erreur, reessayer }) {
@@ -224,8 +236,8 @@ export function Aide({ children, className = '' }) {
   const [ouvert, setOuvert] = useState(false)
   return (
     <span className={`relative inline-flex align-middle ${className}`}>
-      <button type="button" onClick={(e) => { e.stopPropagation(); setOuvert(!ouvert) }} aria-label="Aide"
-        className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-or/50 bg-or-50 text-xs font-bold text-or-600 hover:bg-or-100">?</button>
+      <button type="button" onClick={(e) => { e.stopPropagation(); setOuvert(!ouvert) }} aria-label="Aide" title="Aide"
+        className="bulle-aide inline-flex h-5 w-5 items-center justify-center rounded-full border border-or/50 bg-or-50 text-xs font-bold text-or-600 hover:bg-or-100">?</button>
       {ouvert && <>
         <span className="fixed inset-0 z-40" onClick={(e) => { e.stopPropagation(); setOuvert(false) }} />
         <span className="carte absolute left-1/2 top-6 z-50 w-72 -translate-x-1/2 p-3 text-left text-xs font-normal normal-case leading-relaxed text-nuit-700 shadow-lg" onClick={(e) => e.stopPropagation()}>{children}</span>
@@ -261,9 +273,9 @@ export function useAutoEnregistrement(valeur, reference, sauver) {
 }
 
 /** Interrupteur on/off (bouton, pas de case native). */
-export function Interrupteur({ actif, onChange, disabled }) {
+export function Interrupteur({ actif, onChange, disabled, libelle }) {
   return (
-    <button type="button" role="switch" aria-checked={actif} disabled={disabled} onClick={() => onChange(!actif)}
+    <button type="button" role="switch" aria-checked={actif} aria-label={libelle} disabled={disabled} onClick={() => onChange(!actif)}
       className={`relative h-7 w-12 shrink-0 rounded-full transition ${actif ? 'bg-or' : 'bg-nuit-100'} disabled:opacity-50`}>
       <span className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition-all ${actif ? 'left-[22px]' : 'left-0.5'}`} />
     </button>

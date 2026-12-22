@@ -2,9 +2,9 @@ import { useEffect, useState } from 'react'
 import { LogOut, Loader2, Smartphone, Bell, BellOff, Users, Settings, Moon, Type, BellRing } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { api, activerPush, desactiverPush, abonnementActuel, pushPossible, estDemo, mesures } from '../api.js'
-import { useApp } from '../App.jsx'
+import { useApp, rubriquesBarre, barreChoisie } from '../App.jsx'
 import { Erreur, useNotif, ROLES, Interrupteur, Chargement } from '../ui.jsx'
-import { lireAffichage, ecrireAffichage, TAILLES, THEMES } from '../affichage.js'
+import { lireAffichage, ecrireAffichage, TAILLES, THEMES, lireBarre, ecrireBarre } from '../affichage.js'
 
 export default function Compte() {
   const { utilisateur, deconnecter, peut } = useApp()
@@ -42,6 +42,7 @@ export default function Compte() {
         </div>
         <div className="space-y-5">
           <Affichage />
+          <BarreDuBas />
           <div className="carte space-y-2 p-5 text-sm">
             <h2 className="flex items-center gap-2 text-xl font-semibold"><Smartphone className="h-5 w-5 text-or" />Installer l'appli</h2>
             <p><strong>iPhone</strong> : dans Safari, bouton Partager → « Sur l'écran d'accueil ». Ouvrez ensuite l'appli depuis l'icône pour activer les notifications.</p>
@@ -103,6 +104,32 @@ function Affichage() {
       <p className="text-xs text-nuit-600/70">Propre à cet appareil.</p>
       <div><div className="etiquette flex items-center gap-1.5"><Type className="h-3.5 w-3.5" />Taille du texte</div>{choix('taille', TAILLES)}</div>
       <div><div className="etiquette flex items-center gap-1.5"><Moon className="h-3.5 w-3.5" />Thème</div>{choix('theme', THEMES)}</div>
+    </div>
+  )
+}
+
+/** Barre du bas sur téléphone : « Accueil » reste en premier ; on choisit les 3 rubriques suivantes (sur cet appareil). */
+function BarreDuBas() {
+  const { peut } = useApp()
+  const possibles = rubriquesBarre(peut)
+  const [choix, setChoix] = useState(() => barreChoisie(peut, lireBarre()).map((m) => m.to))
+  const perso = !!lireBarre()
+  const [touche, setTouche] = useState(0)   // 0 : rien changé ; > 0 : choix à enregistrer
+  const basculer = (to) => { setChoix((c) => (c.includes(to) ? c.filter((x) => x !== to) : c.length < 3 ? [...c, to] : c)); setTouche((n) => n + 1) }
+  useEffect(() => { if (touche) ecrireBarre(choix) }, [touche, choix])
+  const retablir = () => { setTouche(0); ecrireBarre(null); setChoix(barreChoisie(peut, null).map((m) => m.to)) }
+  const nom = (to) => { const m = possibles.find((x) => x.to === to); return m ? m.court || m.label : '' }
+  return (
+    <div className="carte space-y-3 p-5">
+      <h2 className="flex items-center gap-2 text-xl font-semibold"><Smartphone className="h-5 w-5 text-or" />Barre du bas (téléphone)</h2>
+      <p className="text-xs text-nuit-600/70">Propre à cet appareil. « Accueil » reste en premier et « Plus » en dernier ; choisissez les 3 rubriques du milieu, dans l'ordre voulu.</p>
+      <p className="text-sm"><span className="text-nuit-600">Accueil</span>{choix.map((to) => <span key={to}> · <strong>{nom(to)}</strong></span>)}{choix.length < 3 && <span className="text-nuit-600/70"> · … ({3 - choix.length} à choisir)</span>}<span className="text-nuit-600"> · Plus</span></p>
+      <div className="flex flex-wrap gap-1.5">{possibles.map((m) => { const n = choix.indexOf(m.to); return (
+        <button key={m.to} onClick={() => basculer(m.to)} aria-pressed={n > -1} disabled={n < 0 && choix.length >= 3}
+          className={`pastille gap-1.5 border px-3 py-1.5 text-sm disabled:opacity-40 ${n > -1 ? 'border-nuit bg-nuit text-white' : 'border-nuit-100 bg-white text-nuit-600'}`}>{n > -1 && <span className="font-semibold">{n + 1}</span>}{m.label}</button>
+      ) })}</div>
+      {choix.length >= 3 && <p className="text-xs text-nuit-600/70">Pour en changer une, retirez-la d'abord en la touchant.</p>}
+      {perso && <button className="btn-clair" onClick={retablir}>Rétablir (Courrier, Agenda, Dossiers)</button>}
     </div>
   )
 }

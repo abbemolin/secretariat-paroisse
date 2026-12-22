@@ -94,7 +94,7 @@ function Liste() {
         <div><h1 className="text-3xl font-semibold">Catéchisme</h1><p className="text-sm text-nuit-600/80">Inscriptions au catéchisme et à l'aumônerie</p></div>
         <div className="flex flex-wrap gap-2">
           {data && <select className="champ w-auto py-2" value={data.annee} onChange={(ev) => changer({ annee: ev.target.value, groupe: '' })}>{data.annees.map((a) => <option key={a}>{a}</option>)}</select>}
-          <button className="btn-clair" onClick={importer} disabled={importe}>{importe ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}<span className="hidden sm:inline">Importer le formulaire</span></button>
+          <button className="btn-clair" aria-label="Importer le formulaire" title="Importer le formulaire" onClick={importer} disabled={importe}>{importe ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}<span className="hidden sm:inline">Importer le formulaire</span></button>
           <Aide>Lit les réponses du Google Form (Réglages → Catéchisme). Les nouvelles inscriptions sont ajoutées, celles déjà présentes mises à jour ; un dossier est créé pour chaque demande de sacrement.</Aide>
           <button className="btn-or" onClick={() => setNouveau(true)}><Plus className="h-4 w-4" />Inscrire</button>
         </div>

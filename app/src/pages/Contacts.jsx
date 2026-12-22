@@ -82,7 +82,7 @@ function ListeContacts({ data, chargement, erreur, recharger, setData }) {
       <EnTete titre="Contacts" sousTitre={data ? `${contacts.length} contacts · Google Contacts du compte paroisse` : 'Google Contacts du compte paroisse'}
         actions={<>
           {peutEcrire && <button className="btn-or" onClick={() => setFenetre('nouveau')}><Plus className="h-4 w-4" />Nouveau</button>}
-          <button className="btn-clair" onClick={() => setFenetre('envoi')}><Send className="h-4 w-4" /><span className="hidden sm:inline">Envoi groupé</span></button>
+          <button className="btn-clair" onClick={() => setFenetre('envoi')} aria-label="Envoi groupé" title="Envoi groupé"><Send className="h-4 w-4" /><span className="hidden sm:inline">Envoi groupé</span></button>
           <BoutonSelection s={s} />
           <MenuPlusActions actions={peutEcrire && [
             { icone: Settings2, libelle: 'Groupes', onClick: () => setFenetre('groupes') },

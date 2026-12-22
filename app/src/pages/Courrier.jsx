@@ -154,7 +154,7 @@ export default function Courrier() {
       <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
         <div><h1 className="text-3xl font-semibold">Courrier</h1><p className="text-sm text-nuit-600/80">secretariat@croix-glorieuse.org</p></div>
         <div className="flex gap-2">
-          <button className="btn-clair" onClick={() => setGroupe(true)}><Users className="h-4 w-4" /><span className="hidden sm:inline">Envoi groupé</span></button>
+          <button className="btn-clair" onClick={() => setGroupe(true)} aria-label="Envoi groupé" title="Envoi groupé"><Users className="h-4 w-4" /><span className="hidden sm:inline">Envoi groupé</span></button>
           <button className="btn-or" onClick={() => setRedaction({ mode: 'nouveau' })}><PenSquare className="h-4 w-4" />Nouveau</button>
         </div>
       </div>
@@ -294,7 +294,7 @@ function Fil({ id, onRetour, onAgir, onRepondre, onSuivi, onLu, suivants = [] })
     // Affiché aussitôt, confirmé par le serveur
     const texte = commentaire, tmp = { id: 'tmp' + Date.now(), auteur: utilisateur.nom, date: new Date().toISOString(), texte }
     setFil((f) => ({ ...f, commentaires: [...f.commentaires, tmp] })); setCommentaire('')
-    try { const c = await api('mail.commenter', { filId: id, texte }); setFil((f) => ({ ...f, commentaires: f.commentaires.map((x) => (x.id === tmp.id ? c : x)) })) }
+    try { const c = await api('mail.commenter', { filId: id, texte }); setFil((f) => ({ ...f, commentaires: f.commentaires.map((x) => (x.id === tmp.id ? (c._enAttente ? { ...tmp, _enAttente: true } : c) : x)) })) }
     catch (err) { setFil((f) => ({ ...f, commentaires: f.commentaires.filter((x) => x.id !== tmp.id) })); setCommentaire(texte); notifier(err.message, 'erreur') }
   }
   const premier = fil?.messages?.[0]
@@ -365,7 +365,7 @@ function Fil({ id, onRetour, onAgir, onRepondre, onSuivi, onLu, suivants = [] })
             <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold"><MessageSquare className="h-4 w-4 text-or" />Commentaires internes <span className="font-normal text-nuit-600/75">(invisibles de l'expéditeur)</span></h3>
             <div className="space-y-2">
               {fil.commentaires.map((c) => (
-                <div key={c.id} className="rounded-lg bg-nuit-50/60 px-3 py-2 text-sm"><div className="text-xs text-nuit-600/70"><strong>{c.auteur}</strong> · {dateRelative(c.date)}</div><div className="whitespace-pre-wrap">{c.texte}</div></div>
+                <div key={c.id} className="rounded-lg bg-nuit-50/60 px-3 py-2 text-sm"><div className="text-xs text-nuit-600/70"><strong>{c.auteur}</strong> · {dateRelative(c.date)}{c._enAttente && <span className="ml-1 text-amber-700">· en attente d'envoi</span>}</div><div className="whitespace-pre-wrap">{c.texte}</div></div>
               ))}
             </div>
             <form onSubmit={commenter} className="mt-2 flex gap-2">
@@ -647,7 +647,7 @@ export function Redaction({ mode, fil, dossier, a: aInit = '', sujet: sujetInit 
         {envoiPersonnalise ? <span className="mr-auto" /> : <>
         <label className="btn-clair mr-auto cursor-pointer"><Paperclip className="h-4 w-4" /><span className="hidden sm:inline">Fichier</span>
           <input type="file" multiple className="hidden" onChange={(e) => setFichiers([...fichiers, ...e.target.files])} /></label>
-        <button className="btn-clair" onClick={() => setChoixDoc(true)}><FolderOpen className="h-4 w-4" /><span className="hidden sm:inline">Document</span></button></>}
+        <button className="btn-clair" onClick={() => setChoixDoc(true)} aria-label="Document" title="Document"><FolderOpen className="h-4 w-4" /><span className="hidden sm:inline">Document</span></button></>}
         <button className="btn-principal" onClick={envoyer} disabled={envoi || (mode === 'nouveau' && !a && !destinataires)}>{envoi ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}Envoyer</button>
       </>}>
       <div className="grid gap-4 md:grid-cols-[1fr_220px]">

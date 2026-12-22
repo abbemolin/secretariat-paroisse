@@ -40,7 +40,7 @@ export function EnvoiContacts({ groupe: groupeInit = '', ids, libelle, onFermer 
         <p className="text-xs text-nuit-600/70">Jusqu'à 100 personnes, le message part de secretariat@croix-glorieuse.org, en copie cachée. Au-delà, il part par Brevo (même adresse d'expéditeur, avec un lien de désinscription ; pas de pièce jointe).</p>
         {ids ? <p className="rounded-lg bg-or-50 px-3 py-2 text-sm text-or-600"><Users className="mr-1 inline h-4 w-4" />{libelle || `${ids.length} contacts sélectionnés`}</p>
           : <div><label className="etiquette">Groupe de contacts</label>
-            {!groupes && !erreur ? <Chargement /> : <select className="champ" value={f.groupe} onChange={maj('groupe')}>
+            {!groupes && !erreur ? <Chargement texte="Chargement…" /> : <select className="champ" value={f.groupe} onChange={maj('groupe')}>
               <option value="">Choisir…</option>
               <optgroup label="Groupes">{(groupes || []).filter((g) => !g.auto).map((g) => <option key={g.id} value={g.id}>{g.nom} ({g.nb})</option>)}</optgroup>
               <optgroup label="Groupes automatiques">{(groupes || []).filter((g) => g.auto).map((g) => <option key={g.id} value={g.id}>{g.nom} ({g.nb})</option>)}</optgroup>

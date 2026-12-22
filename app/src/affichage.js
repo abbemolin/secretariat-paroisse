@@ -43,3 +43,11 @@ export function basculerSombreLiturgie() {
   try { if (voulu === compte) localStorage.removeItem(CLE_LIT); else localStorage.setItem(CLE_LIT, voulu) } catch { /* ignore */ }
   appliquerAffichage()
 }
+
+// ─── Barre du bas sur téléphone : « Accueil » reste en premier, puis 3 rubriques au choix (Mon compte, propre à l'appareil) ───
+const CLE_BARRE = 'secretariat.barreBas'
+export function lireBarre() { try { const l = JSON.parse(localStorage.getItem(CLE_BARRE) || 'null'); return Array.isArray(l) ? l.filter((x) => typeof x === 'string').slice(0, 3) : null } catch { return null } }
+export function ecrireBarre(liste) {
+  try { if (liste) localStorage.setItem(CLE_BARRE, JSON.stringify(liste.slice(0, 3))); else localStorage.removeItem(CLE_BARRE) } catch { /* ignore */ }
+  window.dispatchEvent(new Event('barre-bas'))
+}

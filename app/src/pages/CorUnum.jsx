@@ -121,7 +121,7 @@ export default function CorUnum() {
           {data && <select className="champ w-auto py-2" value={data.annee} onChange={(e) => changer({ annee: e.target.value })}>{data.annees.map((a) => <option key={a}>{a}</option>)}</select>}
           <button className="btn-clair" disabled={!!occupe} onClick={() => action('import', () => api('cor.importer', { annee: data?.annee }).then(async (r) => { const l = await api('cor.liste', { annee: data?.annee }); return { ...l, _r: r } }), (r) => r._r.nouvelles || r._r.fusionnees ? `${r._r.nouvelles} nouvelle(s), ${r._r.fusionnees} mise(s) à jour` : 'Aucune nouvelle réponse')}>
             {occupe === 'import' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}<span className="hidden sm:inline">Importer le formulaire</span></button>
-          <button className="btn-clair" onClick={() => setFiche({ nouveau: true })}><UserPlus className="h-4 w-4" /><span className="hidden sm:inline">Ajouter</span></button>
+          <button className="btn-clair" onClick={() => setFiche({ nouveau: true })} aria-label="Ajouter" title="Ajouter"><UserPlus className="h-4 w-4" /><span className="hidden sm:inline">Ajouter</span></button>
           <button className="btn-or" onClick={() => setEquipeEdit({ nom: '', chefs: [] })}><Plus className="h-4 w-4" />Fraternité</button>
         </div>
       </div>
