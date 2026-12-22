@@ -18,11 +18,20 @@ import { chargerCacheLocal } from './api.js'
 
 appliquerAffichage()
 
-// Les copies gardées sur l'appareil sont lues avant le premier affichage (affichage instantané, hors connexion)
-chargerCacheLocal().finally(() => createRoot(document.getElementById('root')).render(
-  <StrictMode>
-    <HashRouter>
-      <App />
-    </HashRouter>
-  </StrictMode>
-))
+if (location.hash.startsWith('#/sacristie')) {
+  // Écran de la sacristie (tablette du chasublier) : page à part, sans connexion ni menus
+  import('./sacristie/Sacristie.jsx').then(({ default: Sacristie }) => createRoot(document.getElementById('root')).render(
+    <StrictMode>
+      <Sacristie />
+    </StrictMode>
+  ))
+} else {
+  // Les copies gardées sur l'appareil sont lues avant le premier affichage (affichage instantané, hors connexion)
+  chargerCacheLocal().finally(() => createRoot(document.getElementById('root')).render(
+    <StrictMode>
+      <HashRouter>
+        <App />
+      </HashRouter>
+    </StrictMode>
+  ))
+}

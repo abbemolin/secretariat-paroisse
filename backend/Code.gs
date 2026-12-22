@@ -98,6 +98,7 @@ function doPost(e) {
     if (/^boutique\./.test(action)) return json_({ ok: true, data: actionBoutique_(action, p) });
 
     if (action === 'compteur.ecran') return json_({ ok: true, data: compteurEcran_(req.cle) });   // écran Macro Deck (clé CLE_ECRAN)
+    if (/^sacristie\./.test(action)) return json_({ ok: true, data: actionSacristie_(action, req) });   // écran de la sacristie (clé CLE_SACRISTIE)
 
     var lecture = !!ROUTES[action] && estLecture_(action, p);
     CACHE_FEUILLES_ = lecture;   // lectures : feuilles servies par la copie (5 min, rendue caduque par tout enregistrement)
