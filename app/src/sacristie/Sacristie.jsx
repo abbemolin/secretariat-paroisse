@@ -5,6 +5,7 @@
 // 10 minutes avant chaque messe, l'écran se rallume seul jusqu'au début de la messe. Ni micro, ni vibrations, ni caméra.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { urlApi } from '../api.js'
+import { ecouterMessage } from './message.js'
 import { chargerCalendrier } from '../liturgie/calendrier.js'
 import { chargerNomsFrancais, details, fusionComm, joursDuMois } from '../liturgie/ordo.js'
 import { definirRegles } from '../liturgie/reglesOrdo.js'
@@ -188,6 +189,7 @@ export default function Sacristie() {
   const [maintenant, setMaintenant] = useState(() => new Date())
   const [ordo, setOrdo] = useState(null)
   const [vu, setVu] = useState(null)   // jour affiché (null = aujourd'hui)
+  const [message, setMessage] = useState(undefined)   // message à la sacristie (temps réel)
   const [veille, setVeille] = useState(false)
   const [fenetre, setFenetre] = useState(null)
   const [annonce, setAnnonce] = useState(null)   // { texte, annuler?, erreur? }
@@ -293,6 +295,10 @@ export default function Sacristie() {
     const ms = (etat?.messes || []).filter((m) => m.date === d)
     return ms.map((m) => `${heureFr(m.heure)} ${(etat?.intentions || []).some((i) => i.date === d && i.heure === m.heure) ? 'une intention' : 'libre'}`).join(' · ')
   }, [etat, aujourdhui])
+
+  // Message à la sacristie, reçu en temps réel (il ne rallume pas l'écran)
+  useEffect(() => { if (cle) return ecouterMessage(setMessage) }, [cle])
+  const msg = message === undefined ? etat?.message : message
 
   // Retour seul à aujourd'hui après 2 minutes sans toucher
   useEffect(() => {
@@ -427,6 +433,12 @@ export default function Sacristie() {
 
         {/* ─── Intentions du jour ─── */}
         <div style={{ flexGrow: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 16 }}>
+          {msg?.texte && (
+            <div style={{ flexShrink: 0, padding: '14px 20px', borderRadius: 18, background: '#1E1A12', border: `2px solid ${OR}` }}>
+              <div style={etiquette}>Message{msg.cree_le ? ` · ${new Date(msg.cree_le).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h ')}` : ''}{msg.auteur ? ` · ${msg.auteur}` : ''}</div>
+              <div style={{ fontSize: 30, lineHeight: 1.25, color: BLANC, marginTop: 4, overflowWrap: 'anywhere', whiteSpace: 'pre-wrap' }}>{msg.texte}</div>
+            </div>
+          )}
           <div style={{ fontFamily: SERIF, fontWeight: 600, fontSize: 40, color: BLANC, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {estAujourdhui ? 'Intentions du jour' : `Intentions · ${dateLongue(jourVu)}`}
           </div>

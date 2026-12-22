@@ -6,6 +6,7 @@ import { Chargement, useNotif, pluriel } from '../ui.jsx'
 import { chargerCalendrier, jourLiturgique } from '../liturgie/calendrier.js'
 import { COULEURS } from '../liturgie/ordo.js'
 import { ZoneCelebration } from '../intentions/composants.jsx'
+import MessageSacristie from '../intentions/MessageSacristie.jsx'
 import { agendaEnCache, chargerAgenda, chargerIntentions, dateCourte, dateLongue, heureDe, heureFr, intentionDeLaMesse, intentionsEnCache, isoLocal, messePassee, messesDuJour, sansAdresse, typeMesse } from '../intentions/donnees.js'
 
 /** Aujourd'hui : fête du jour, messes du jour avec leurs intentions, ce qui reste à traiter. */
@@ -35,6 +36,7 @@ export default function IntentionsAujourdhui() {
 
   return (
     <div className="space-y-4">
+      <MessageSacristie />
       <div className="carte overflow-hidden">
         <div className="flex items-center gap-3 bg-nuit px-4 py-3 text-white">
           <span className="h-3 w-3 shrink-0 rounded-full border border-white/40" style={{ background: COULEURS[o?.couleur] || '#ccc' }} title={o?.couleur} />

@@ -1,8 +1,9 @@
 // Lecture seule des données de l'AppMESSE (base Supabase publique de l'AppMESSE).
 import { estDemo } from './api.js'
 
-const URL = 'https://pmeaimfcwtykhqtueomd.supabase.co/rest/v1/'
-const CLE = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBtZWFpbWZjd3R5a2hxdHVlb21kIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njc3MzA4MzIsImV4cCI6MjA4MzMwNjgzMn0.X91Usnq8WtZYuY40UFIo7Xl8P1O46LKqe1GvJ7RIWYE'
+export const SB_PROJET = 'https://pmeaimfcwtykhqtueomd.supabase.co'
+const URL = SB_PROJET + '/rest/v1/'
+export const CLE = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBtZWFpbWZjd3R5a2hxdHVlb21kIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njc3MzA4MzIsImV4cCI6MjA4MzMwNjgzMn0.X91Usnq8WtZYuY40UFIo7Xl8P1O46LKqe1GvJ7RIWYE'
 export const LIEN_APPMESSE = 'https://abbemolin.github.io/appMesse/intentions.html'
 
 export const CELEBRANTS = { molin: 'Abbé Molin', legall: 'Abbé Le Gall', carbonnieres: 'Carbonnières', autre: 'Autre prêtre' }

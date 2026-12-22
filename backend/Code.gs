@@ -321,6 +321,8 @@ var ROUTES = {
   'liturgie.marques':      { fn: function (p, s) { return lireMarques_(p, s); }, droit: 'liturgie' },
   'liturgie.marquesEcrire': { fn: function (p, s) { return ecrireMarques_(p, s); }, droit: 'liturgie' },
   'intentions.liste':      { fn: function (p, s) { return listerIntentions_(p, s); }, droit: 'intentions' },
+  'sacmsg.lire':           { fn: function (p, s) { return sacMsgLire_(); }, droit: 'intentions' },
+  'sacmsg.envoyer':        { fn: function (p, s) { return sacMsgEnvoyer_(p, s); }, droit: 'intentions' },
   'intentions.agenda':     { fn: function (p, s) { return agendaIntentions_(p, s); }, droit: 'intentions' },
   'intentions.ecrire':     { fn: function (p, s) { return ecrireIntention_(p, s); }, droit: 'intentions' },
   'intentions.valider':    { fn: function (p, s) { return validerIntention_(p, s); }, droit: 'intentions' },
