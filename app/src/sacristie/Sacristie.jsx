@@ -296,6 +296,24 @@ export default function Sacristie() {
     return ms.map((m) => `${heureFr(m.heure)} ${(etat?.intentions || []).some((i) => i.date === d && i.heure === m.heure) ? 'une intention' : 'libre'}`).join(' · ')
   }, [etat, aujourdhui])
 
+  // Mise à jour de l'appli : la page reste ouverte des jours entiers, elle cherche donc elle-même une nouvelle
+  // version toutes les 10 minutes, et se recharge dès que le service worker en a installé une (hors fenêtre ouverte).
+  const fenetreRef = useRef(fenetre); fenetreRef.current = fenetre
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return
+    const verifier = () => navigator.serviceWorker.getRegistration().then((r) => r && r.update()).catch(() => {})
+    const t = setInterval(verifier, 10 * 60000)
+    const avait = !!navigator.serviceWorker.controller
+    let attente = null
+    const recharger = () => {
+      if (fenetreRef.current || Date.now() - activite.current < 20000) { attente = setTimeout(recharger, 15000); return }
+      location.reload()
+    }
+    const changement = () => { if (avait) recharger() }
+    navigator.serviceWorker.addEventListener('controllerchange', changement)
+    return () => { clearInterval(t); clearTimeout(attente); navigator.serviceWorker.removeEventListener('controllerchange', changement) }
+  }, [])
+
   // Message à la sacristie, reçu en temps réel (il ne rallume pas l'écran)
   useEffect(() => { if (cle) return ecouterMessage(setMessage) }, [cle])
   const msg = message === undefined ? etat?.message : message
