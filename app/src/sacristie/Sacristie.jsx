@@ -285,6 +285,14 @@ export default function Sacristie() {
     reveiller()
   }
 
+  // Plein écran (sans barre de Chrome ni barres d'Android) : redemandé à chaque toucher s'il a été perdu.
+  // Le navigateur ne l'accorde qu'après un geste de l'utilisateur (fin de toucher), pas au chargement.
+  const pleinEcran = () => {
+    const el = document.documentElement
+    if (document.fullscreenElement || !el.requestFullscreen) return
+    el.requestFullscreen({ navigationUI: 'hide' }).catch(() => {})
+  }
+
   const dire = (texte, extra = {}) => {
     setAnnonce({ texte, ...extra, id: Date.now() })
     const id = Date.now()
@@ -331,7 +339,7 @@ export default function Sacristie() {
   const horsLigne = etat?.recu && Date.now() - etat.recu > 25 * 60000
 
   return (
-    <div onPointerDownCapture={toucher} style={{ position: 'fixed', inset: 0, background: '#000', overflow: 'hidden', touchAction: 'manipulation', userSelect: 'none' }}>
+    <div onPointerDownCapture={toucher} onPointerUpCapture={pleinEcran} onClickCapture={pleinEcran} style={{ position: 'fixed', inset: 0, background: '#000', overflow: 'hidden', touchAction: 'manipulation', userSelect: 'none' }}>
       <div style={{ position: 'absolute', left: '50%', top: '50%', width: W, height: H, transform: `translate(-50%, -50%) scale(${echelle})`, transformOrigin: 'center',
         boxSizing: 'border-box', padding: '26px 32px 22px', color: TEXTE, fontFamily: 'Inter, system-ui, sans-serif', display: 'flex', gap: 28 }}>
 
