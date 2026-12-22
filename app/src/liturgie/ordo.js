@@ -130,6 +130,21 @@ export function detailsVepres(v, demain, iso, r = regles()) {
   return `${t} · comm. ${nom}`
 }
 
+/** Début de l'antienne du Magnificat (latin, jusqu'à l'astérisque), d'après le fichier des Vêpres. */
+export function antMagnificat(v) {
+  for (const l of v?.lignes || []) {
+    const la = String((Array.isArray(l) ? l[0] : l) || '')
+    if (!/Canticum: Magnificat/.test(la)) continue
+    const m = la.match(/<i>Ant\.<\/i><\/span>\s*([^]*?)<br>/)
+    if (!m) return ''
+    const [avant, apres = ''] = sansBalises(m[1]).split('*')
+    let mots = avant.trim().split(/\s+/).filter(Boolean)
+    if (mots.length < 2) mots = mots.concat(apres.trim().split(/\s+/).filter(Boolean)).slice(0, Math.max(mots.length, 4))
+    return mots.join(' ').replace(/[,;:.]$/, '')
+  }
+  return ''
+}
+
 const est = (c, re) => re.test(c?.titre || '')
 
 /** Solennités du calendrier actuel (pour l'abstinence du vendredi dans la discipline actuelle). */
@@ -253,7 +268,7 @@ export async function details(iso, r = regles()) {
     if (k.credo != null) dm.credo = k.credo
     if (k.preface) dm.preface = k.preface
   }
-  return { messe: dm, ...plusieursMesses(messe, iso), vepres: vepres ? detailsVepres(vepres, cd ? titreFrancais(cd.titre_fr || cd.titre) : '', iso, r) : '' }
+  return { messe: dm, ...plusieursMesses(messe, iso), vepres: vepres ? detailsVepres(vepres, cd ? titreFrancais(cd.titre_fr || cd.titre) : '', iso, r) : '', magnificat: antMagnificat(vepres) }
 }
 
 /** Une seule ligne quand la même commémoraison est à la messe et aux Vêpres : « Comm. (messe et Vêpres) : … ». */
