@@ -92,7 +92,7 @@ function Image({ src, style, vide }) {
   if (ko) return <div style={{ ...style, display: 'flex', alignItems: 'center', justifyContent: 'center', border: '2px dashed #3A352D', color: '#5C554A', fontSize: 22, textAlign: 'center' }}>{vide}</div>
   return <img src={src} alt="" onError={() => setKo(true)} style={{ ...style, objectFit: 'contain' }} />
 }
-function EcranVeille({ maintenant, retard }) {
+function EcranVeille({ maintenant, retard, jour, date }) {
   return (
     <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 34, opacity: 0.85, fontFamily: 'Inter, system-ui, sans-serif' }}>
       <div style={{ display: 'flex', gap: 90, alignItems: 'flex-end' }}>
@@ -110,8 +110,13 @@ function EcranVeille({ maintenant, retard }) {
         ))}
       </div>
       {retard > 0 && <div style={{ fontSize: 28, fontWeight: 600, color: '#E0806F' }}>{retard === 1 ? '1 messe non déclarée célébrée' : `${retard} messes non déclarées célébrées`}</div>}
-      <div style={{ fontSize: 30, fontWeight: 500, color: '#6E665A', fontVariantNumeric: 'tabular-nums' }}>
-        {maintenant.getHours()} h {String(maintenant.getMinutes()).padStart(2, '0')}
+      <div style={{ display: 'flex', alignItems: 'stretch', gap: 18, maxWidth: 1100 }}>
+        <div style={{ width: 10, borderRadius: 5, flexShrink: 0, background: COULEURS[jour?.couleur] || '#333' }} />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+          <div style={{ fontSize: 24, color: '#9A9080' }}>{dateLongue(date)} · <span style={{ fontVariantNumeric: 'tabular-nums' }}>{maintenant.getHours()} h {String(maintenant.getMinutes()).padStart(2, '0')}</span></div>
+          {jour?.fete && <div style={{ fontFamily: SERIF, fontWeight: 600, fontSize: 34, lineHeight: 1.1, color: '#D8D0BF' }}>{jour.fete}</div>}
+          {jour && <div style={{ fontSize: 22, color: '#9A9080' }}>{[jour.classe, jour.couleur].filter(Boolean).join(' · ')}</div>}
+        </div>
       </div>
     </div>
   )
@@ -196,6 +201,7 @@ export default function Sacristie() {
   const [maintenant, setMaintenant] = useState(() => new Date())
   const [ordo, setOrdo] = useState(null)
   const [vu, setVu] = useState(null)   // jour affiché (null = aujourd'hui)
+  const [ordoAuj, setOrdoAuj] = useState(null)   // ordo d'aujourd'hui, pour l'écran de veille
   const [message, setMessage] = useState(undefined)   // message à la sacristie (temps réel)
   const [veille, setVeille] = useState(false)
   const [fenetre, setFenetre] = useState(null)
@@ -403,6 +409,8 @@ export default function Sacristie() {
     return (etat?.intentions || []).filter((i) => !i.celebrant && (i.date === hier || (i.date === aujourdhui && i.heure && minutes(i.heure) + 60 <= mn)))
       .sort((a, b) => (a.date + a.heure).localeCompare(b.date + b.heure))
   }, [etat, aujourdhui, maintenant])
+  const libreDe = (l) => (etat?.libres || []).find((x) => x.date === jourVu && x.heure === l.heure) || null
+  useEffect(() => { if (ordo?.iso === aujourdhui) setOrdoAuj(ordo) }, [ordo, aujourdhui])
   const o = ordo?.iso === jourVu ? ordo : null
   const penitence = [o?.j?.obligation, o?.j?.actuelle].filter(Boolean).join(' · ')
   const f = o ? fusionComm(o.j?.comm, o.det?.vepres) : {}
@@ -492,12 +500,17 @@ export default function Sacristie() {
                     <div style={{ flexGrow: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
                       {it ? <>
                         <div style={{ ...etiquette, color: fait ? GRIS2 : OR }}>{typeCourt(it.type)}{it.privee ? ' · messe privée' : ''}</div>
-                        <div style={{ fontFamily: proch ? SERIF : 'inherit', fontWeight: proch ? 600 : 400, fontSize: proch ? 40 : 30, lineHeight: 1.15, color: fait ? GRIS : BLANC, overflowWrap: 'anywhere' }}>{it.texte}</div>
+                        <div style={{ fontFamily: proch ? SERIF : 'inherit', fontWeight: proch ? 600 : 400, fontSize: proch ? 40 : 30, lineHeight: 1.15, color: fait ? GRIS : BLANC, overflowWrap: 'break-word', wordBreak: 'normal', hyphens: 'manual' }}>{it.texte}</div>
                         {fait && <div style={{ fontSize: 22, color: '#7FB08A' }}>✓ Célébrée · {nomPretre(it.celebrant)}</div>}
-                      </> : <div style={{ fontSize: 28, color: GRIS2, paddingTop: proch ? 22 : 4 }}>Pas d’intention</div>}
+                      </> : libreDe(l) ? (
+                        <button onClick={() => setFenetre({ type: 'ajout', fixe: libreDe(l) })}
+                          style={{ alignSelf: 'flex-start', marginTop: proch ? 18 : 0, padding: '6px 16px', borderRadius: 999, border: '1px dashed #5C554A', background: 'transparent', color: GRIS, fontSize: 26, fontFamily: 'inherit', cursor: 'pointer' }}>
+                          Pas d’intention · <span style={{ color: OR_CLAIR }}>+ ajouter</span>
+                        </button>
+                      ) : <div style={{ fontSize: 28, color: GRIS2, paddingTop: proch ? 22 : 4 }}>Pas d’intention</div>}
                     </div>
-                    {it && !fait && !proch && (estAujourdhui || ecartVu === -1) && <Bouton onClick={() => setFenetre({ type: 'pretre', intention: it, heure: l.heure })} style={{ flexShrink: 0, alignSelf: 'center' }}>J’ai célébré</Bouton>}
                   </div>
+                  {it && !fait && !proch && (estAujourdhui || ecartVu === -1) && <Bouton onClick={() => setFenetre({ type: 'pretre', intention: it, heure: l.heure })} style={{ height: 56, fontSize: 24 }}>J’ai célébré</Bouton>}
                   {it && !fait && proch && <Bouton principal onClick={() => setFenetre({ type: 'pretre', intention: it, heure: l.heure })} style={{ height: 64, fontSize: 26 }}>J’ai célébré</Bouton>}
                 </div>
               )
@@ -539,7 +552,7 @@ export default function Sacristie() {
             </div>
           </Fenetre>
         )}
-        {fenetre?.type === 'ajout' && <FenetreAjout libres={etat?.libres || []} occupe={occupe} onFermer={() => setFenetre(null)}
+        {fenetre?.type === 'ajout' && <FenetreAjout libres={etat?.libres || []} fixe={fenetre.fixe} occupe={occupe} onFermer={() => setFenetre(null)}
           onEnregistrer={(x) => enregistrer('sacristie.ajouter', x, 'Intention enregistrée')} />}
         {fenetre?.type === 'privee' && <FenetrePrivee aujourdhui={aujourdhui} pretres={etat?.pretres || []} occupe={occupe} onFermer={() => setFenetre(null)}
           onEnregistrer={(x) => enregistrer('sacristie.privee', x, 'Messe privée enregistrée')} />}
@@ -558,7 +571,7 @@ export default function Sacristie() {
       {/* Écran noir (veille) : le premier toucher rallume */}
       {veille && <div style={{ position: 'fixed', inset: 0, background: '#000', zIndex: 50 }}>
         <div style={{ position: 'absolute', left: '50%', top: '50%', width: W, height: H, transform: `translate(-50%, -50%) scale(${echelle})`, transformOrigin: 'center' }}>
-          <EcranVeille maintenant={maintenant} retard={nonDeclarees.length} />
+          <EcranVeille maintenant={maintenant} retard={nonDeclarees.length} jour={ordoAuj?.iso === aujourdhui ? ordoAuj.j : null} date={aujourdhui} />
         </div>
       </div>}
     </div>
@@ -573,14 +586,14 @@ function Appui({ onLong, children }) {
   return <div onPointerDown={debut} onPointerUp={fin} onPointerLeave={fin} onPointerCancel={fin}>{children}</div>
 }
 
-function FenetreAjout({ libres, occupe, onFermer, onEnregistrer }) {
-  const [choix, setChoix] = useState(null)
+function FenetreAjout({ libres, fixe, occupe, onFermer, onEnregistrer }) {
+  const [choix, setChoix] = useState(fixe ? fixe.date + ' ' + fixe.heure : null)
   const [type, setType] = useState('Défunt')
   const [texte, setTexte] = useState('')
   return (
-    <Fenetre titre="Nouvelle intention" onFermer={onFermer}>
+    <Fenetre titre="Nouvelle intention" sousTitre={fixe ? `Messe du ${dateLongue(fixe.date)} à ${heureFr(fixe.heure)}` : undefined} onFermer={onFermer}>
       <div style={{ display: 'flex', gap: 24, flexGrow: 1, minHeight: 0 }}>
-        <div style={{ width: 360, flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 10, minHeight: 0 }}>
+        {!fixe && <div style={{ width: 360, flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 10, minHeight: 0 }}>
           <div style={etiquette}>Messe libre</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, overflowY: 'auto', minHeight: 0 }}>
             {libres.length === 0 && <div style={{ fontSize: 24, color: GRIS }}>Aucune messe libre dans les 30 prochains jours.</div>}
@@ -593,7 +606,7 @@ function FenetreAjout({ libres, occupe, onFermer, onEnregistrer }) {
               )
             })}
           </div>
-        </div>
+        </div>}
         <div style={{ flexGrow: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
           <ChampIntention type={type} setType={setType} texte={texte} setTexte={setTexte} />
           <Bouton principal disabled={occupe || !choix || !texte.trim()} style={{ height: 64, fontSize: 26 }}
