@@ -176,7 +176,7 @@ export default function Sacristie() {
   }, [actualiser])
 
   // Horloge (et changement de jour à minuit)
-  useEffect(() => { const t = setInterval(() => setMaintenant(new Date()), 15000); return () => clearInterval(t) }, [])
+  useEffect(() => { const t = setInterval(() => setMaintenant(new Date()), 5000); return () => clearInterval(t) }, [])
 
   // Ordo du jour (recalculé à minuit, et quand les règles de l'ordo changent)
   const reglesTexte = JSON.stringify(etat?.regles || null)
@@ -347,6 +347,9 @@ export default function Sacristie() {
         <div style={{ width: 600, flexShrink: 0, display: 'flex', flexDirection: 'column', gap: 16, minHeight: 0 }}>
           <Appui onLong={() => setFenetre({ type: 'reglages' })}>
             <div style={{ fontSize: 26, fontWeight: 500, color: '#C2B9A7' }}>{dateLongue(aujourdhui)}</div>
+            <div style={{ fontSize: 40, fontWeight: 600, color: '#EDE6D6', lineHeight: 1.1, marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>
+              {maintenant.getHours()} h {String(maintenant.getMinutes()).padStart(2, '0')}
+            </div>
           </Appui>
           <div style={{ display: 'flex', gap: 16, alignItems: 'stretch' }}>
             <div style={{ width: 16, borderRadius: 8, background: COULEURS[o?.j?.couleur] || '#333', flexShrink: 0 }} />
