@@ -438,6 +438,11 @@ export default function Sacristie() {
     return (etat?.intentions || []).filter((i) => !i.celebrant && (i.date === hier || (i.date === aujourdhui && i.heure && minutes(i.heure) + 60 <= mn)))
       .sort((a, b) => (a.date + a.heure).localeCompare(b.date + b.heure))
   }, [etat, aujourdhui, maintenant])
+  // Liste des messes : signe « plus bas » quand une messe est cachée
+  const listeRef = useRef(null)
+  const [plusBas, setPlusBas] = useState(false)
+  const verifierPlusBas = () => { const e = listeRef.current; setPlusBas(!!e && e.scrollHeight - e.scrollTop - e.clientHeight > 8) }
+  useEffect(() => { verifierPlusBas() })   // après chaque affichage
   const libreDe = (l) => (etat?.libres || []).find((x) => x.date === (l.nuit ? decaler(jourVu, 1) : jourVu) && x.heure === l.heure) || null
   useEffect(() => { if (ordo?.iso === aujourdhui) setOrdoAuj(ordo) }, [ordo, aujourdhui])
   const o = ordo?.iso === jourVu ? ordo : null
@@ -514,7 +519,7 @@ export default function Sacristie() {
           <div style={{ fontFamily: SERIF, fontWeight: 600, fontSize: 40, color: BLANC, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             {estAujourdhui ? 'Intentions du jour' : `Intentions · ${dateLongue(jourVu)}`}
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 12, flexGrow: 1, minHeight: 0, overflowY: 'auto' }}>
+          <div ref={listeRef} onScroll={verifierPlusBas} style={{ display: 'flex', flexDirection: 'column', gap: 12, flexGrow: 1, minHeight: 0, overflowY: 'auto' }}>
             {!etat && <div style={{ fontSize: 26, color: GRIS }}>Chargement…</div>}
             {etat && ecartVu < -1 && <div style={{ fontSize: 28, color: GRIS }}>Les intentions des jours passés ne sont pas affichées ici.</div>}
             {etat && ecartVu >= -1 && jour.lignes.length === 0 && <div style={{ fontSize: 28, color: GRIS }}>{estAujourdhui ? 'Pas de messe à l’agenda aujourd’hui.' : 'Pas de messe à l’agenda ce jour-là.'}</div>}
@@ -550,6 +555,8 @@ export default function Sacristie() {
               )
             })}
           </div>
+          {plusBas && <button onClick={() => listeRef.current?.scrollBy({ top: 240, behavior: 'smooth' })}
+            style={{ flexShrink: 0, marginTop: -6, padding: '4px 0', background: 'transparent', border: 'none', color: OR_CLAIR, fontSize: 22, fontFamily: 'inherit', cursor: 'pointer' }}>▼ plus bas</button>}
           {nonDeclarees.length > 0 && (
             <button onClick={() => setFenetre({ type: 'retard' })}
               style={{ flexShrink: 0, textAlign: 'left', padding: '12px 18px', borderRadius: 16, background: '#2A1210', border: '2px solid #C0392B', color: '#F2C4BE', fontSize: 25, fontFamily: 'inherit', cursor: 'pointer' }}>
