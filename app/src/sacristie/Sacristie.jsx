@@ -18,7 +18,9 @@ const JOURS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'S
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']
 const TYPES = [{ v: 'Défunt', l: '† Défunt(s)' }, { v: 'Vivant', l: 'Vivant(s)' }, { v: 'Action de grâce', l: 'Action de grâce' }]
 const REGLAGES_DEFAUT = { veille: 2, avant: 10, apres: 75, micro: true, sensMicro: 50, vibration: true, sensVibration: 60 }
-const REFRESH_MS = 10 * 60000
+// Forfait à 50 Mo : peu de mises à jour. Une par heure, une 15 minutes avant chaque messe, une après chaque action.
+const REFRESH_MS = 60 * 60000
+const AVANT_MESSE_MS = 15 * 60000
 
 const deux = (n) => String(n).padStart(2, '0')
 const isoDe = (d) => `${d.getFullYear()}-${deux(d.getMonth() + 1)}-${deux(d.getDate())}`
@@ -157,22 +159,40 @@ export default function Sacristie() {
 
   const reveiller = useCallback(() => { activite.current = Date.now(); setVeille(false) }, [])
 
-  // ─── Données : toutes les 10 minutes, au retour de la connexion, après chaque action ───
+  // ─── Données : une fois par heure, 15 min avant chaque messe, au changement de jour, après chaque action ───
+  const dernier = useRef(0)            // dernière demande réussie
+  const etatRef = useRef(etat); etatRef.current = etat
   const actualiser = useCallback(async () => {
     if (!cle) return
     try {
       const e = await appel('sacristie.etat', cle)
       e.recu = Date.now()
+      dernier.current = e.recu
       setEtat(e); ecrire(CLE_ETAT, e); setErreurCle('')
     } catch (e) {
       if (e.code === 'INTERDIT') setErreurCle('La clé de cet écran n’est pas reconnue.')
     }
   }, [cle])
   useEffect(() => {
-    actualiser()
-    const t = setInterval(actualiser, REFRESH_MS)
-    window.addEventListener('online', actualiser)
-    return () => { clearInterval(t); window.removeEventListener('online', actualiser) }
+    dernier.current = etatRef.current?.recu || 0
+    const aFaire = () => {
+      const n = Date.now()
+      if (n - dernier.current >= REFRESH_MS) return true
+      const e = etatRef.current
+      const auj = isoDe(new Date())
+      if (!e || e.aujourdhui !== auj) return n - dernier.current >= 5 * 60000          // nouveau jour
+      return (e.messes || []).some((m) => {
+        if (m.date !== auj) return false
+        const debut = new Date(`${m.date}T${String(m.heure).slice(0, 5)}:00`).getTime()
+        return n >= debut - AVANT_MESSE_MS && n < debut && dernier.current < debut - AVANT_MESSE_MS
+      })
+    }
+    const tic = () => { if (aFaire()) actualiser() }
+    tic()
+    const t = setInterval(tic, 60000)
+    const enLigne = () => { if (Date.now() - dernier.current >= 10 * 60000) actualiser() }
+    window.addEventListener('online', enLigne)
+    return () => { clearInterval(t); window.removeEventListener('online', enLigne) }
   }, [actualiser])
 
   // Horloge (et changement de jour à minuit)
