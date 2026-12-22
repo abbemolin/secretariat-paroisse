@@ -5,7 +5,7 @@
 // 10 minutes avant chaque messe, l'écran se rallume seul jusqu'au début de la messe. Ni micro, ni vibrations, ni caméra.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { urlApi } from '../api.js'
-import { ecouterMessage } from './message.js'
+import { ecouterCommandes, ecouterMessage } from './message.js'
 import { chargerCalendrier } from '../liturgie/calendrier.js'
 import { chargerNomsFrancais, details, fusionComm, joursDuMois, messesDuJourAppMesse } from '../liturgie/ordo.js'
 import { definirRegles } from '../liturgie/reglesOrdo.js'
@@ -256,6 +256,7 @@ export default function Sacristie() {
   }, [cle])
   useEffect(() => {
     dernier.current = etatRef.current?.recu || 0
+    try { if (sessionStorage.getItem('sacristie.forcer')) { sessionStorage.removeItem('sacristie.forcer'); dernier.current = 0 } } catch { /* rien */ }
     const aFaire = () => {
       const n = Date.now()
       if (n - dernier.current >= REFRESH_MS) return true
@@ -355,6 +356,16 @@ export default function Sacristie() {
     navigator.serviceWorker.addEventListener('controllerchange', changement)
     return () => { clearInterval(t); clearTimeout(attente); navigator.serviceWorker.removeEventListener('controllerchange', changement) }
   }, [])
+
+  // « Rafraîchir la tablette » depuis le Secrétariat : allume l'écran, cherche la dernière version et recharge tout
+  useEffect(() => {
+    if (!cle) return
+    return ecouterCommandes(() => {
+      activite.current = Date.now(); setVeille(false)
+      const fin = () => { try { sessionStorage.setItem('sacristie.forcer', '1') } catch { /* rien */ } location.reload() }
+      try { navigator.serviceWorker?.getRegistration().then((r) => r && r.update()).catch(() => {}).finally(() => setTimeout(fin, 1500)) } catch { fin() }
+    })
+  }, [cle])
 
   // Message à la sacristie, reçu en temps réel (il ne rallume pas l'écran)
   useEffect(() => { if (cle) return ecouterMessage(setMessage) }, [cle])

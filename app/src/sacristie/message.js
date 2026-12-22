@@ -2,6 +2,7 @@
 // Lecture seule avec la clé publique ; l'envoi passe par le serveur (action sacmsg.envoyer).
 import { createClient } from '@supabase/supabase-js'
 import { SB_PROJET, CLE } from '../appmesse.js'
+import { CANAL_COMMANDE } from './commande.js'
 
 let client = null
 const sb = () => (client ||= createClient(SB_PROJET, CLE, { auth: { persistSession: false, autoRefreshToken: false } }))
@@ -22,4 +23,10 @@ export function ecouterMessage(onMessage) {
   const enLigne = () => relire()
   window.addEventListener('online', enLigne)
   return () => { fini = true; window.removeEventListener('online', enLigne); sb().removeChannel(canal) }
+}
+
+/** Commande « recharger » envoyée depuis le Secrétariat. Renvoie de quoi arrêter. */
+export function ecouterCommandes(onRecharger) {
+  const canal = sb().channel(CANAL_COMMANDE).on('broadcast', { event: 'recharger' }, () => onRecharger()).subscribe()
+  return () => { sb().removeChannel(canal) }
 }
