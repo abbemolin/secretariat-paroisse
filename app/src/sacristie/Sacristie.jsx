@@ -1,8 +1,8 @@
 // Écran de la sacristie : tablette posée sur le chasublier (Galaxy Tab A 10.1, paysage), page #/sacristie sans connexion.
 // À gauche l'Ordo du jour, à droite les intentions du jour ; « J'ai célébré », nouvelle intention, messe privée.
 // Clé CLE_SACRISTIE (serveur) reçue une fois dans l'adresse (#/sacristie?cle=…), puis gardée sur la tablette.
-// Écran noir après quelques minutes sans activité, sauf autour des messes ; réveil au toucher, au bruit (micro, rien
-// n'est enregistré) et aux vibrations du meuble (accéléromètre). Pas de caméra.
+// Veille après 2 minutes sans toucher (pape et archevêque, photo et armoiries) ; on en sort en touchant l'écran.
+// 10 minutes avant chaque messe, l'écran se rallume seul jusqu'au début de la messe. Ni micro, ni vibrations, ni caméra.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { urlApi } from '../api.js'
 import { chargerCalendrier } from '../liturgie/calendrier.js'
@@ -17,7 +17,7 @@ const COULEURS = { Blanc: '#E9E2CF', Rouge: '#C7362F', Vert: '#3E8E4F', Violet: 
 const JOURS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi']
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']
 const TYPES = [{ v: 'Défunt', l: '† Défunt(s)' }, { v: 'Vivant', l: 'Vivant(s)' }, { v: 'Action de grâce', l: 'Action de grâce' }]
-const REGLAGES_DEFAUT = { veille: 2, avant: 10, apres: 75, micro: true, sensMicro: 50, vibration: true, sensVibration: 60 }
+const REGLAGES_DEFAUT = { veille: 2, avant: 10 }
 // Forfait à 50 Mo : peu de mises à jour. Une par heure, une 15 minutes avant chaque messe, une après chaque action.
 const REFRESH_MS = 60 * 60000
 const AVANT_MESSE_MS = 15 * 60000
@@ -75,6 +75,40 @@ function Carte({ titre, children }) {
     </div>
   )
 }
+// ─── Écran de veille : le pape et l'archevêque (photo et armoiries) ───
+const VEILLE = [
+  { nom: 'Léon XIV', titre: 'Pape', photo: './sacristie/photo-leon-xiv.jpg', armoiries: './sacristie/armoiries-leon-xiv.png' },
+  { nom: 'Mgr Pascal Delannoy', titre: 'Archevêque de Strasbourg', photo: './sacristie/photo-delannoy.jpg', armoiries: './sacristie/armoiries-delannoy.png' }
+]
+function Image({ src, style, vide }) {
+  const [ko, setKo] = useState(false)
+  if (ko) return <div style={{ ...style, display: 'flex', alignItems: 'center', justifyContent: 'center', border: '2px dashed #3A352D', color: '#5C554A', fontSize: 22, textAlign: 'center' }}>{vide}</div>
+  return <img src={src} alt="" onError={() => setKo(true)} style={{ ...style, objectFit: 'contain' }} />
+}
+function EcranVeille({ maintenant }) {
+  return (
+    <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 34, opacity: 0.85, fontFamily: 'Inter, system-ui, sans-serif' }}>
+      <div style={{ display: 'flex', gap: 90, alignItems: 'flex-end' }}>
+        {VEILLE.map((p) => (
+          <div key={p.nom} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 18, width: 470 }}>
+            <div style={{ display: 'flex', alignItems: 'flex-end', gap: 22 }}>
+              <Image src={p.photo} vide="Photo" style={{ width: 250, height: 320, borderRadius: 14 }} />
+              <Image src={p.armoiries} vide="Armoiries" style={{ width: 230, height: 260 }} />
+            </div>
+            <div style={{ textAlign: 'center' }}>
+              <div style={{ fontFamily: SERIF, fontWeight: 600, fontSize: 40, color: '#EDE6D6', lineHeight: 1.1 }}>{p.nom}</div>
+              <div style={{ fontSize: 22, color: '#9A9080', marginTop: 4 }}>{p.titre}</div>
+            </div>
+          </div>
+        ))}
+      </div>
+      <div style={{ fontSize: 30, fontWeight: 500, color: '#6E665A', fontVariantNumeric: 'tabular-nums' }}>
+        {maintenant.getHours()} h {String(maintenant.getMinutes()).padStart(2, '0')}
+      </div>
+    </div>
+  )
+}
+
 /** Flèche ‹ › pour changer de jour. */
 function FlecheJour({ sens, actif, onClick }) {
   return (
@@ -159,10 +193,8 @@ export default function Sacristie() {
   const [annonce, setAnnonce] = useState(null)   // { texte, annuler?, erreur? }
   const [occupe, setOccupe] = useState(false)
   const [reglages, setReglagesBrut] = useState(() => ({ ...REGLAGES_DEFAUT, ...lire(CLE_REGLAGES, {}) }))
-  const [niveaux, setNiveaux] = useState({ micro: null, vibration: null })
   const [echelle, setEchelle] = useState(1)
   const activite = useRef(Date.now())
-  const audio = useRef(null)
   const reg = useRef(reglages); reg.current = reglages
   const setReglages = (r) => { setReglagesBrut(r); ecrire(CLE_REGLAGES, r) }
   const aujourdhui = isoDe(maintenant)
@@ -244,51 +276,6 @@ export default function Sacristie() {
     return () => { document.removeEventListener('visibilitychange', prendre); try { verrou?.release() } catch { /* ignore */ } }
   }, [])
 
-  // ─── Réveil : vibrations du meuble ───
-  useEffect(() => {
-    if (!reglages.vibration) return
-    let moyenne = null, dernier = 0
-    const f = (ev) => {
-      const a = ev.accelerationIncludingGravity || ev.acceleration
-      if (!a || a.x == null) return
-      const g = Math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z)
-      if (moyenne == null) { moyenne = g; return }
-      const ecart = Math.abs(g - moyenne)
-      moyenne = moyenne * 0.95 + g * 0.05
-      const seuil = 0.06 * Math.pow(15, (100 - reg.current.sensVibration) / 100)
-      if (ecart > seuil) activite.current = Date.now()
-      const t = Date.now()
-      if (t - dernier > 300) { dernier = t; setNiveaux((n) => ({ ...n, vibration: Math.min(1, ecart / 1) })) }
-      if (ecart > seuil) setVeille(false)
-    }
-    window.addEventListener('devicemotion', f)
-    return () => window.removeEventListener('devicemotion', f)
-  }, [reglages.vibration])
-
-  // ─── Réveil : bruit (micro). Seul le niveau sonore est mesuré, rien n'est enregistré ni envoyé ───
-  useEffect(() => {
-    if (!reglages.micro || !navigator.mediaDevices?.getUserMedia) return
-    let flux = null, ctx = null, minuterie = null, fini = false
-    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }).then((f) => {
-      if (fini) { f.getTracks().forEach((t) => t.stop()); return }
-      flux = f
-      ctx = new (window.AudioContext || window.webkitAudioContext)()
-      audio.current = ctx
-      const an = ctx.createAnalyser(); an.fftSize = 1024
-      ctx.createMediaStreamSource(f).connect(an)
-      const buf = new Float32Array(an.fftSize)
-      minuterie = setInterval(() => {
-        if (ctx.state === 'suspended') ctx.resume().catch(() => {})
-        an.getFloatTimeDomainData(buf)
-        let s = 0; for (let i = 0; i < buf.length; i++) s += buf[i] * buf[i]
-        const db = 20 * Math.log10(Math.sqrt(s / buf.length) + 1e-9)
-        const seuil = -25 - reg.current.sensMicro * 0.4
-        if (db > seuil) { activite.current = Date.now(); setVeille(false) }
-        setNiveaux((n) => ({ ...n, micro: Math.max(0, Math.min(1, (db + 80) / 70)), seuilMicro: Math.max(0, Math.min(1, (seuil + 80) / 70)) }))
-      }, 250)
-    }).catch(() => setNiveaux((n) => ({ ...n, micro: -1 })))
-    return () => { fini = true; clearInterval(minuterie); try { flux?.getTracks().forEach((t) => t.stop()) } catch { /* ignore */ } try { ctx?.close() } catch { /* ignore */ } audio.current = null }
-  }, [reglages.micro])
 
   // ─── Intentions et messes d'aujourd'hui ───
   const jour = useMemo(() => {
@@ -314,19 +301,18 @@ export default function Sacristie() {
     return () => clearInterval(t)
   }, [vu])
 
-  // ─── Veille : écran noir après quelques minutes sans activité, sauf autour des messes du jour ───
+  // ─── Veille après quelques minutes sans toucher ; rallumé seul de 10 min avant chaque messe jusqu'à son début ───
   useEffect(() => {
     const t = setInterval(() => {
       const d = new Date(), mn = d.getHours() * 60 + d.getMinutes(), r = reg.current
-      const autourMesse = (etat?.messes || []).some((m) => m.date === isoDe(d) && mn >= minutes(m.heure) - r.avant && mn <= minutes(m.heure) + r.apres)
-      if (autourMesse) { setVeille(false); return }
+      const avantMesse = (etat?.messes || []).some((m) => m.date === isoDe(d) && mn >= minutes(m.heure) - r.avant && mn < minutes(m.heure))
+      if (avantMesse) { setVeille(false); return }
       if (!fenetre && Date.now() - activite.current > r.veille * 60000) setVeille(true)
     }, 5000)
     return () => clearInterval(t)
   }, [etat, fenetre])
 
   const toucher = (e) => {
-    if (audio.current?.state === 'suspended') audio.current.resume().catch(() => {})
     if (veille) { e.preventDefault(); e.stopPropagation() }   // le premier toucher ne fait que rallumer
     reveiller()
   }
@@ -493,7 +479,7 @@ export default function Sacristie() {
           onEnregistrer={(x) => enregistrer('sacristie.ajouter', x, 'Intention enregistrée')} />}
         {fenetre?.type === 'privee' && <FenetrePrivee aujourdhui={aujourdhui} pretres={etat?.pretres || []} occupe={occupe} onFermer={() => setFenetre(null)}
           onEnregistrer={(x) => enregistrer('sacristie.privee', x, 'Messe privée enregistrée')} />}
-        {fenetre?.type === 'reglages' && <FenetreReglages reglages={reglages} setReglages={setReglages} niveaux={niveaux} onFermer={() => setFenetre(null)}
+        {fenetre?.type === 'reglages' && <FenetreReglages reglages={reglages} setReglages={setReglages} onFermer={() => setFenetre(null)}
           onRecharger={() => location.reload()} onOublierCle={() => { try { localStorage.removeItem(CLE_CLE) } catch { /* ignore */ } setCle('') }} etat={etat} />}
 
         {annonce && (
@@ -506,7 +492,11 @@ export default function Sacristie() {
       </div>
 
       {/* Écran noir (veille) : le premier toucher rallume */}
-      {veille && <div style={{ position: 'fixed', inset: 0, background: '#000', zIndex: 50 }} />}
+      {veille && <div style={{ position: 'fixed', inset: 0, background: '#000', zIndex: 50 }}>
+        <div style={{ position: 'absolute', left: '50%', top: '50%', width: W, height: H, transform: `translate(-50%, -50%) scale(${echelle})`, transformOrigin: 'center' }}>
+          <EcranVeille maintenant={maintenant} />
+        </div>
+      </div>}
     </div>
   )
 }
@@ -589,16 +579,7 @@ function FenetrePrivee({ aujourdhui, pretres, occupe, onFermer, onEnregistrer })
   )
 }
 
-function Jauge({ valeur, seuil }) {
-  return (
-    <div style={{ position: 'relative', height: 14, borderRadius: 7, background: '#1F1D1A', overflow: 'hidden' }}>
-      <div style={{ position: 'absolute', inset: 0, width: `${Math.round((valeur > 0 ? valeur : 0) * 100)}%`, background: '#7FB08A' }} />
-      {seuil != null && <div style={{ position: 'absolute', top: 0, bottom: 0, left: `${Math.round(seuil * 100)}%`, width: 3, background: OR }} />}
-    </div>
-  )
-}
-
-function FenetreReglages({ reglages: r, setReglages, niveaux, onFermer, onRecharger, onOublierCle, etat }) {
+function FenetreReglages({ reglages: r, setReglages, onFermer, onRecharger, onOublierCle, etat }) {
   const ligne = { display: 'flex', alignItems: 'center', gap: 18, fontSize: 24 }
   const curseur = (cle, min, max, pas = 1) => (
     <input type="range" min={min} max={max} step={pas} value={r[cle]} onChange={(e) => setReglages({ ...r, [cle]: Number(e.target.value) })} style={{ flexGrow: 1, height: 40, accentColor: OR }} />
@@ -606,25 +587,14 @@ function FenetreReglages({ reglages: r, setReglages, niveaux, onFermer, onRechar
   return (
     <Fenetre titre="Réglages de l’écran" sousTitre={etat?.recu ? `Données reçues à ${new Date(etat.recu).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}` : 'Pas encore de données'} onFermer={onFermer}>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '18px 40px', alignContent: 'start' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <label style={ligne}><input type="checkbox" checked={r.micro} onChange={(e) => setReglages({ ...r, micro: e.target.checked })} style={{ width: 28, height: 28 }} />Réveil au bruit (micro)</label>
-          {niveaux.micro === -1 ? <div style={{ fontSize: 20, color: '#C98A5C' }}>Micro refusé : autorisez-le dans Chrome pour ce site.</div> : <Jauge valeur={niveaux.micro} seuil={niveaux.seuilMicro} />}
-          <div style={ligne}>Sensibilité {curseur('sensMicro', 0, 100)}</div>
-        </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <label style={ligne}><input type="checkbox" checked={r.vibration} onChange={(e) => setReglages({ ...r, vibration: e.target.checked })} style={{ width: 28, height: 28 }} />Réveil aux vibrations du meuble</label>
-          <Jauge valeur={niveaux.vibration} seuil={Math.min(1, 0.06 * Math.pow(15, (100 - r.sensVibration) / 100))} />
-          <div style={ligne}>Sensibilité {curseur('sensVibration', 0, 100)}</div>
-        </div>
-        <div style={ligne}>Écran noir après {r.veille} min {curseur('veille', 1, 15)}</div>
-        <div style={ligne}>Allumé {r.avant} min avant chaque messe {curseur('avant', 0, 30)}</div>
-        <div style={ligne}>et jusqu’à {r.apres} min après le début {curseur('apres', 0, 120, 5)}</div>
+        <div style={ligne}>Veille après {r.veille} min sans toucher {curseur('veille', 1, 15)}</div>
+        <div style={ligne}>Rallumé seul {r.avant} min avant chaque messe {curseur('avant', 0, 30)}</div>
         <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
           <Bouton onClick={onRecharger}>Recharger la page</Bouton>
           <Bouton onClick={() => { if (window.confirm('Oublier la clé de cet écran ? Il faudra rouvrir l’adresse avec la clé.')) onOublierCle() }}>Oublier la clé</Bouton>
         </div>
       </div>
-      <div style={{ fontSize: 19, color: GRIS2, marginTop: 'auto' }}>Le micro ne mesure que le niveau sonore : rien n’est enregistré ni envoyé. Pas de caméra. Ces réglages restent sur cette tablette.</div>
+      <div style={{ fontSize: 19, color: GRIS2, marginTop: 'auto' }}>L’écran reste rallumé jusqu’au début de la messe. Ces réglages restent sur cette tablette.</div>
     </Fenetre>
   )
 }
