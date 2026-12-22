@@ -583,7 +583,6 @@ export default function Sacristie() {
             if (!g || veille) return
             const dx = (e.clientX - g.x) / echelle, dy = (e.clientY - g.y) / echelle
             if (Math.abs(dx) > 90 && Math.abs(dx) > 2 * Math.abs(dy)) changerJour(dx < 0 ? 1 : -1)
-            else if (dy < -110 && Math.abs(dy) > 2 * Math.abs(dx)) setCal(true)
           }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <FlecheJour sens={-1} actif={ecartVu > JOUR_MIN} onClick={() => changerJour(-1)} />
@@ -622,7 +621,17 @@ export default function Sacristie() {
               {o?.j?.ancienne && <div style={{ fontSize: penitence ? 21 : 30, color: penitence ? GRIS : TEXTE }}>1962 : {o.j.ancienne}</div>}
             </Carte>}
           </div>
-          <button onClick={() => setCal(true)} style={{ flexShrink: 0, alignSelf: 'flex-start', background: 'transparent', border: 'none', padding: '2px 0', color: GRIS2, fontSize: 20, fontFamily: 'inherit', cursor: 'pointer' }}>▲ Glisser vers le haut : calendrier du mois</button>
+          <button onClick={() => setCal(true)}
+            style={{ flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14, height: 64, borderRadius: 32,
+              background: 'linear-gradient(180deg, #2A2316 0%, #1A160E 100%)', border: `1.5px solid ${OR}`, color: OR_CLAIR,
+              fontFamily: SERIF, fontWeight: 600, fontSize: 30, letterSpacing: 0.3, cursor: 'pointer', boxShadow: '0 2px 10px rgba(201,162,90,0.15)' }}>
+            <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
+              <rect x="3" y="4.5" width="18" height="16" rx="2.5" /><path d="M3 9.5h18M8 2.5v4M16 2.5v4" />
+              <circle cx="8" cy="13.5" r=".9" fill="currentColor" /><circle cx="12" cy="13.5" r=".9" fill="currentColor" /><circle cx="16" cy="13.5" r=".9" fill="currentColor" />
+              <circle cx="8" cy="17" r=".9" fill="currentColor" /><circle cx="12" cy="17" r=".9" fill="currentColor" />
+            </svg>
+            Calendrier du mois
+          </button>
         </div>
 
         <div style={{ width: 2, background: '#1F1D1A', flexShrink: 0 }} />
