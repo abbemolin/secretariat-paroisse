@@ -18,8 +18,8 @@ const JOURS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'S
 const MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']
 const TYPES = [{ v: 'Défunt', l: '† Défunt(s)' }, { v: 'Vivant', l: 'Vivant(s)' }, { v: 'Action de grâce', l: 'Action de grâce' }]
 const REGLAGES_DEFAUT = { veille: 2, avant: 10 }
-// Forfait à 50 Mo : peu de mises à jour. Une par heure, une 15 minutes avant chaque messe, une après chaque action.
-const REFRESH_MS = 60 * 60000
+// Mise à jour toutes les 10 minutes (forfait avec Booster 1 Go), 15 minutes avant chaque messe, après chaque action.
+const REFRESH_MS = 10 * 60000
 const AVANT_MESSE_MS = 15 * 60000
 
 const deux = (n) => String(n).padStart(2, '0')
@@ -210,7 +210,7 @@ export default function Sacristie() {
 
   const reveiller = useCallback(() => { activite.current = Date.now(); setVeille(false) }, [])
 
-  // ─── Données : une fois par heure, 15 min avant chaque messe, au changement de jour, après chaque action ───
+  // ─── Données : toutes les 10 minutes, 15 min avant chaque messe, au changement de jour, après chaque action ───
   const dernier = useRef(0)            // dernière demande réussie
   const etatRef = useRef(etat); etatRef.current = etat
   const actualiser = useCallback(async () => {
