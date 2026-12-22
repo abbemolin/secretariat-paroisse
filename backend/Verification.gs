@@ -49,7 +49,7 @@ var FICHIERS_ATTENDUS = {
     'Retraites.gs': ['feuilleRet_', 'mailConfirmationRetraite_', 400],
     'Rgpd.gs': ['rgpdListe_', 'rgpdRoute_', 160],
     'Sacrements.gs': ['demanderSacrementApp_', 'ecrireCausesDons_', 137],
-    'Sacristie.gs': ['actionSacristie_', 'sacRapportLire_', 163],
+    'Sacristie.gs': ['actionSacristie_', 'sacristieMois_', 188],
     'Site.gs': ['siteChemin_', 'siteTester_', 308],
     'Statistiques.gs': ['statSacrements_', 'statistiquesRoute_', 77],
     'Stockage.gs': ['proprietesReelles_', 'ecrireStock_', 74],

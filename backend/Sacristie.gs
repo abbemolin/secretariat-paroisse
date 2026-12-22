@@ -16,6 +16,7 @@ function actionSacristie_(action, req) {
   sacristieCle_(req.cle);
   var p = req.payload || {};
   if (action === 'sacristie.etat') { sacRapportEcrire_(p.rapport); return sacristieEtat_(); }
+  if (action === 'sacristie.mois') return sacristieMois_(p);
   if (action === 'sacristie.celebrer') return sacristieCelebrer_(p);
   if (action === 'sacristie.ajouter') return sacristieAjouter_(p);
   if (action === 'sacristie.privee') return sacristiePrivee_(p);
@@ -160,4 +161,28 @@ function sacRapportLire_() {
   var r = json2_(props_().getProperty('SACRISTIE_RAPPORT') || '', null);
   var minutes = r && r.le ? Math.round((Date.now() - new Date(r.le).getTime()) / 60000) : null;
   return { rapport: r, minutes: minutes, horsLigne: minutes === null || minutes > SAC_HORS_LIGNE_MIN, seuil: SAC_HORS_LIGNE_MIN };
+}
+
+
+// ─── Calendrier du mois (deuxième écran de la tablette) ───
+// Événements de l'agenda public du mois (messes, célébrations, autres) et messes ayant une intention. Jamais de nom.
+var SAC_SACREMENTS = /bapt[eê]me|mariage|obs[eè]ques|fun[eé]railles|confirmation|premi[eè]re communion/i;
+
+function sacristieMois_(p) {
+  var m = String((p && p.mois) || '').match(/^(\d{4})-(\d{2})$/);
+  if (!m) throw erreur_('INVALIDE', 'Mois invalide.');
+  var an = +m[1], mo = +m[2];
+  var debut = m[1] + '-' + m[2] + '-01';
+  var fin = Utilities.formatDate(new Date(an, mo, 0, 12), 'Europe/Paris', 'yyyy-MM-dd');
+  var auj = aujourdhui_();
+  if (fin < ajouterJours_(auj, -62) || debut > ajouterJours_(auj, 400)) throw erreur_('INVALIDE', 'Mois hors de la période proposée.');
+  var evts = evenementsAgendaApi_(ajouterJours_(debut, -1) + 'T12:00:00Z', ajouterJours_(fin, 1) + 'T12:00:00Z').map(function (e) {
+    var dt = e.start.dateTime || '', titre = String(e.summary || '').slice(0, 80);
+    return { date: dt ? dt.slice(0, 10) : e.start.date, heure: dt ? dt.slice(11, 16) : '', titre: titre,
+      type: dt && estMesseAgenda_(e) ? 'messe' : SAC_SACREMENTS.test(titre) ? 'celebration' : 'autre' };
+  }).filter(function (e) { return e.date >= debut && e.date <= fin; })
+    .sort(function (a, b) { return (a.date + (a.heure || '00:00')).localeCompare(b.date + (b.heure || '00:00')); });
+  var ints = sb_('get', '/rest/v1/intentions?select=date_messe,heure_messe&date_messe=gte.' + debut + '&date_messe=lte.' + fin + '&statut=in.(valide,en_attente)') || [];
+  return { mois: m[1] + '-' + m[2], evenements: evts,
+    intentions: ints.map(function (i) { return i.date_messe + ' ' + String(i.heure_messe || '').slice(0, 5); }) };
 }

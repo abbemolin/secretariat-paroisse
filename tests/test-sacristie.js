@@ -84,6 +84,15 @@ err(() => A('sacristie.privee', { date: jour(1), heure: '07:30', type: 'Défunt'
 err(() => A('sacristie.privee', { date: jour(-1), heure: '07:30', type: 'Défunt', texte: 'X', celebrant: '' }), /Prêtre inconnu/, 'prêtre obligatoire');
 err(() => A('sacristie.inconnue', {}), /Action inconnue/, 'action inconnue');
 
+// Calendrier du mois
+const moisCourant = jour(0).slice(0, 7);
+const cm = A('sacristie.mois', { mois: moisCourant });
+verif(Array.isArray(cm.evenements) && cm.evenements.every(e => e.date.slice(0, 7) === moisCourant) && Array.isArray(cm.intentions), 'calendrier du mois : événements du mois et messes avec intention');
+verif(cm.evenements.some(e => e.type === 'messe'), 'les messes sont reconnues dans le calendrier');
+verif(!JSON.stringify(cm).includes('nom_donateur'), 'calendrier sans donateur');
+err(() => A('sacristie.mois', { mois: '2026-13-01' }), /Mois invalide/, 'mois invalide refusé');
+err(() => A('sacristie.mois', { mois: '2040-01' }), /hors de la période/, 'mois trop lointain refusé');
+
 // Rapport de la tablette (surveillance)
 A('sacristie.etat', { rapport: { batterie: 83.6, charge: true, veille: true, version: 'index-x.js' } });
 const rp = sacRapportLire_();

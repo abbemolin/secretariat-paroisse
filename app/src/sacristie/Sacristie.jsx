@@ -144,6 +144,104 @@ function FlecheJour({ sens, actif, onClick }) {
   )
 }
 
+
+// ─── Calendrier du mois (deuxième écran : glisser vers le haut sur l'Ordo) ───
+const JOURS_COURTS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim']
+const moisDe = (iso) => iso.slice(0, 7)
+const decalerMois = (mois, n) => { const [y, m] = mois.split('-').map(Number); const d = new Date(y, m - 1 + n, 1, 12); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` }
+const nomMois = (mois) => { const [y, m] = mois.split('-').map(Number); return `${MOIS[m - 1][0].toUpperCase()}${MOIS[m - 1].slice(1)} ${y}` }
+const COUL_TYPE = { celebration: '#D98C7A', autre: '#8FB3C9' }
+
+function Calendrier({ cle, aujourdhui, onFermer }) {
+  const [mois, setMois] = useState(moisDe(aujourdhui))
+  const [choisi, setChoisi] = useState(aujourdhui)
+  const [donnees, setDonnees] = useState(() => lire('sacristie.mois.' + moisDe(aujourdhui), null))
+  const [chargement, setChargement] = useState(false)
+  const glisse = useRef(null)
+  useEffect(() => {
+    let fini = false
+    const c = lire('sacristie.mois.' + mois, null)
+    setDonnees(c)
+    if (c && Date.now() - (c.recu || 0) < 30 * 60000) return
+    setChargement(true)
+    appel('sacristie.mois', cle, { mois }).then((d) => { if (fini) return; d.recu = Date.now(); ecrire('sacristie.mois.' + mois, d); setDonnees(d) })
+      .catch(() => {}).finally(() => !fini && setChargement(false))
+    return () => { fini = true }
+  }, [mois, cle])
+  const [y, m] = mois.split('-').map(Number)
+  const ordo = useMemo(() => { try { return joursDuMois(y, m) } catch { return [] } }, [y, m])
+  const ordoDe = (iso) => ordo.find((x) => x.iso === iso)
+  const evtsDe = (iso) => (donnees?.mois === mois ? donnees.evenements : []).filter((e) => e.date === iso)
+  const avecIntention = (e) => (donnees?.intentions || []).includes(`${e.date} ${e.heure}`)
+  // cases : du lundi précédant le 1er au dimanche suivant la fin du mois
+  const premier = new Date(y, m - 1, 1, 12), nb = new Date(y, m, 0, 12).getDate()
+  const avant = (premier.getDay() + 6) % 7
+  const cases = Array.from({ length: Math.ceil((avant + nb) / 7) * 7 }, (_, k) => { const d = k - avant + 1; return d >= 1 && d <= nb ? `${mois}-${String(d).padStart(2, '0')}` : null })
+  const lignes = cases.length / 7
+  const hCase = Math.floor((lignes > 5 ? 438 : 446) / lignes)
+  const oc = ordoDe(choisi), ec = moisDe(choisi) === mois ? evtsDe(choisi) : []
+  const changer = (n) => { const nm = decalerMois(mois, n); setMois(nm); setChoisi(nm === moisDe(aujourdhui) ? aujourdhui : `${nm}-01`) }
+  return (
+    <div style={{ position: 'absolute', inset: 0, background: '#000', zIndex: 30, padding: '20px 32px 18px', display: 'flex', flexDirection: 'column', gap: 10 }}
+      onPointerDown={(e) => { glisse.current = { x: e.clientX, y: e.clientY } }}
+      onPointerUp={(e) => { const g = glisse.current; glisse.current = null; if (!g) return; const dy = e.clientY - g.y, dx = e.clientX - g.x; if (dy > 110 && Math.abs(dy) > 2 * Math.abs(dx)) onFermer() }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexShrink: 0 }}>
+        <FlecheJour sens={-1} actif onClick={() => changer(-1)} />
+        <div style={{ fontFamily: SERIF, fontWeight: 600, fontSize: 42, color: BLANC, minWidth: 330, textAlign: 'center' }}>{nomMois(mois)}</div>
+        <FlecheJour sens={1} actif onClick={() => changer(1)} />
+        {mois !== moisDe(aujourdhui) && <Bouton onClick={() => { setMois(moisDe(aujourdhui)); setChoisi(aujourdhui) }} style={{ borderColor: OR, color: OR_CLAIR }}>Aujourd’hui</Bouton>}
+        <span style={{ fontSize: 20, color: GRIS2 }}>{chargement ? 'Mise à jour…' : ''}</span>
+        <Bouton onClick={onFermer} style={{ marginLeft: 'auto' }}>▼ Revenir</Bouton>
+      </div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 6, flexShrink: 0 }}>
+        {JOURS_COURTS.map((j) => <div key={j} style={{ ...etiquette, color: GRIS, textAlign: 'center' }}>{j}</div>)}
+        {cases.map((iso, k) => {
+          if (!iso) return <div key={k} style={{ height: hCase }} />
+          const o = ordoDe(iso), ev = evtsDe(iso), messes = ev.filter((e) => e.type === 'messe'), autres = ev.filter((e) => e.type !== 'messe')
+          const sel = iso === choisi, auj = iso === aujourdhui, dim = k % 7 === 6
+          return (
+            <button key={k} onClick={() => setChoisi(iso)}
+              style={{ height: hCase, display: 'flex', gap: 6, padding: '5px 7px', borderRadius: 10, textAlign: 'left', fontFamily: 'inherit', cursor: 'pointer', overflow: 'hidden',
+                background: sel ? '#1E1A12' : '#0E0D0B', border: `${sel ? 2 : 1}px solid ${sel ? OR : '#24211C'}` }}>
+              <div style={{ width: 5, borderRadius: 3, flexShrink: 0, background: COULEURS[o?.couleur] || '#333' }} />
+              <div style={{ minWidth: 0, flexGrow: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <span style={{ fontSize: 21, fontWeight: 700, color: auj ? '#14110B' : dim ? OR_CLAIR : TEXTE, background: auj ? OR : 'transparent', borderRadius: 12, padding: auj ? '0 7px' : 0 }}>{Number(iso.slice(8))}</span>
+                  {/^1re/.test(o?.classe || '') && <span style={{ fontSize: 13, color: OR_CLAIR }}>I cl.</span>}
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1px 5px', fontSize: 14, lineHeight: 1.25, color: '#CFC7B6' }}>
+                  {messes.map((e, i) => <span key={i} style={{ whiteSpace: 'nowrap' }}><span style={{ color: avecIntention(e) ? OR : '#5C554A' }}>{avecIntention(e) ? '●' : '○'}</span>{e.heure.replace(':', 'h').replace('h00', 'h')}</span>)}
+                  {autres.slice(0, 2).map((e, i) => <span key={'a' + i} style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: '100%', color: COUL_TYPE[e.type] }}>{e.titre}</span>)}
+                  {autres.length > 2 && <span style={{ color: GRIS2 }}>+{autres.length - 2}</span>}
+                </div>
+              </div>
+            </button>
+          )
+        })}
+      </div>
+      <div style={{ flexGrow: 1, minHeight: 0, display: 'flex', gap: 22, borderTop: `1px solid ${LIGNE}`, paddingTop: 10 }}>
+        <div style={{ width: 430, flexShrink: 0, display: 'flex', gap: 12 }}>
+          <div style={{ width: 8, borderRadius: 4, flexShrink: 0, background: COULEURS[oc?.couleur] || '#333' }} />
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontSize: 21, color: GRIS }}>{dateLongue(choisi)}</div>
+            <div style={{ fontFamily: SERIF, fontWeight: 600, fontSize: 28, lineHeight: 1.1, color: BLANC }}>{oc?.fete || '…'}</div>
+            <div style={{ fontSize: 19, color: GRIS }}>{[oc?.classe, oc?.couleur].filter(Boolean).join(' · ')}</div>
+          </div>
+        </div>
+        <div style={{ flexGrow: 1, minWidth: 0, display: 'flex', flexDirection: 'column', flexWrap: 'wrap', alignContent: 'flex-start', gap: '4px 26px', overflow: 'hidden' }}>
+          {ec.length === 0 && <div style={{ fontSize: 22, color: GRIS2 }}>{donnees?.mois === mois ? 'Rien à l’agenda ce jour-là.' : 'Chargement…'}</div>}
+          {ec.map((e, i) => (
+            <div key={i} style={{ fontSize: 21, whiteSpace: 'nowrap', color: e.type === 'messe' ? TEXTE : COUL_TYPE[e.type] }}>
+              <span style={{ fontWeight: 600, display: 'inline-block', width: 92 }}>{e.heure ? heureFr(e.heure) : 'Journée'}</span>
+              {e.titre}{e.type === 'messe' && <span style={{ color: avecIntention(e) ? OR : GRIS2 }}> · {avecIntention(e) ? 'intention' : 'libre'}</span>}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
 function Bouton({ children, onClick, principal, style, disabled }) {
   return (
     <button type="button" disabled={disabled} onClick={onClick}
@@ -214,6 +312,7 @@ export default function Sacristie() {
   const [maintenant, setMaintenant] = useState(() => new Date())
   const [ordo, setOrdo] = useState(null)
   const [vu, setVu] = useState(null)   // jour affiché (null = aujourd'hui)
+  const [cal, setCal] = useState(false)   // calendrier du mois
   const [ordoAuj, setOrdoAuj] = useState(null)   // ordo d'aujourd'hui, pour l'écran de veille
   const [amSuivant, setAmSuivant] = useState({ iso: '', messes: [] })   // messes AppMesse du lendemain (messe de minuit)
   const [message, setMessage] = useState(undefined)   // message à la sacristie (temps réel)
@@ -371,6 +470,13 @@ export default function Sacristie() {
   useEffect(() => { if (cle) return ecouterMessage(setMessage) }, [cle])
   const msg = message === undefined ? etat?.message : message
 
+  // Calendrier : retour seul à l'écran principal après 2 minutes sans toucher
+  useEffect(() => {
+    if (!cal) return
+    const t = setInterval(() => { if (Date.now() - activite.current > 120000) setCal(false) }, 10000)
+    return () => clearInterval(t)
+  }, [cal])
+
   // Retour seul à aujourd'hui après 2 minutes sans toucher
   useEffect(() => {
     if (!vu) return
@@ -477,6 +583,7 @@ export default function Sacristie() {
             if (!g || veille) return
             const dx = (e.clientX - g.x) / echelle, dy = (e.clientY - g.y) / echelle
             if (Math.abs(dx) > 90 && Math.abs(dx) > 2 * Math.abs(dy)) changerJour(dx < 0 ? 1 : -1)
+            else if (dy < -110 && Math.abs(dy) > 2 * Math.abs(dx)) setCal(true)
           }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
             <FlecheJour sens={-1} actif={ecartVu > JOUR_MIN} onClick={() => changerJour(-1)} />
@@ -515,6 +622,7 @@ export default function Sacristie() {
               {o?.j?.ancienne && <div style={{ fontSize: penitence ? 21 : 30, color: penitence ? GRIS : TEXTE }}>1962 : {o.j.ancienne}</div>}
             </Carte>}
           </div>
+          <button onClick={() => setCal(true)} style={{ flexShrink: 0, alignSelf: 'flex-start', background: 'transparent', border: 'none', padding: '2px 0', color: GRIS2, fontSize: 20, fontFamily: 'inherit', cursor: 'pointer' }}>▲ Glisser vers le haut : calendrier du mois</button>
         </div>
 
         <div style={{ width: 2, background: '#1F1D1A', flexShrink: 0 }} />
@@ -584,6 +692,7 @@ export default function Sacristie() {
           </div>
         </div>
 
+        {cal && <Calendrier cle={cle} aujourdhui={aujourdhui} onFermer={() => setCal(false)} />}
         {/* ─── Fenêtres ─── */}
         {fenetre?.type === 'pretre' && (
           <Fenetre titre="Qui a célébré ?" sousTitre={`Messe de ${heureFr(fenetre.heure)} · ${fenetre.intention.texte}`} onFermer={() => setFenetre(null)}>
