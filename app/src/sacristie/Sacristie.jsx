@@ -7,7 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { urlApi } from '../api.js'
 import { ecouterMessage } from './message.js'
 import { chargerCalendrier } from '../liturgie/calendrier.js'
-import { chargerNomsFrancais, details, fusionComm, joursDuMois } from '../liturgie/ordo.js'
+import { chargerNomsFrancais, details, fusionComm, joursDuMois, messesDuJourAppMesse } from '../liturgie/ordo.js'
 import { definirRegles } from '../liturgie/reglesOrdo.js'
 
 const CLE_CLE = 'sacristie.cle', CLE_ETAT = 'sacristie.etat', CLE_REGLAGES = 'sacristie.reglages'
@@ -69,7 +69,20 @@ async function ordoDuJour(iso) {
   const [y, m] = iso.split('-').map(Number)
   const j = joursDuMois(y, m).find((x) => x.iso === iso)
   const det = await details(iso).catch(() => null)
-  return { iso, j, det }
+  const messes = await messesDuJourAppMesse(iso).catch(() => [])
+  return { iso, j, det, messes }
+}
+
+/** Associe les messes de l'agenda d'un jour aux messes de l'AppMesse quand il y en a plusieurs (Noël : nuit, aurore, jour). */
+function associer(lignes, am) {
+  if (!am || am.length < 2) return
+  const romaines = lignes.filter((l) => !l.intention?.privee && !/paul\s*vi/i.test(l.titre || ''))
+  const noel = am.some((x) => /in nocte/i.test(x.latin))
+  romaines.forEach((l, k) => {
+    let i = k
+    if (noel) { const h = minutes(l.heure) % 1440; i = h < 300 ? 0 : h < 600 ? 1 : 2 }
+    l.am = am[Math.min(i, am.length - 1)]
+  })
 }
 
 // ─── Petits éléments ───
@@ -202,6 +215,7 @@ export default function Sacristie() {
   const [ordo, setOrdo] = useState(null)
   const [vu, setVu] = useState(null)   // jour affiché (null = aujourd'hui)
   const [ordoAuj, setOrdoAuj] = useState(null)   // ordo d'aujourd'hui, pour l'écran de veille
+  const [amSuivant, setAmSuivant] = useState({ iso: '', messes: [] })   // messes AppMesse du lendemain (messe de minuit)
   const [message, setMessage] = useState(undefined)   // message à la sacristie (temps réel)
   const [veille, setVeille] = useState(false)
   const [fenetre, setFenetre] = useState(null)
@@ -271,6 +285,9 @@ export default function Sacristie() {
     let annule = false
     if (etat?.regles) definirRegles(etat.regles)
     ordoDuJour(jourVu).then((o) => !annule && setOrdo(o)).catch(() => {})
+    const lendemain = decaler(jourVu, 1)
+    if ((etatRef.current?.messes || []).some((m) => m.date === lendemain && m.heure < '03:00'))
+      messesDuJourAppMesse(lendemain).then((ms) => !annule && setAmSuivant({ iso: lendemain, messes: ms })).catch(() => {})
     return () => { annule = true }
   }, [jourVu, reglesTexte])   // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -299,11 +316,22 @@ export default function Sacristie() {
     const ints = (etat?.intentions || []).filter((i) => i.date === jourVu)
     const lignes = ms.map((m) => ({ heure: m.heure, titre: m.titre, intention: ints.find((i) => i.heure === m.heure) || null }))
     ints.forEach((i) => { if (!lignes.some((l) => l.intention?.id === i.id)) lignes.push({ heure: i.heure, titre: i.privee ? 'Messe privée' : '', intention: i }) })
-    lignes.sort((a, b) => a.heure.localeCompare(b.heure))
+    lignes.forEach((l) => { l.cle = minutes(l.heure) })
+    associer(lignes, ordo?.iso === jourVu ? ordo.messes : null)
+    // Messe de la nuit suivante (minuit, avant 3 h) : affichée aussi le soir d'avant
+    const lendemain = decaler(jourVu, 1)
+    const nuit = (etat?.messes || []).filter((m) => m.date === lendemain && m.heure < '03:00').map((m) => ({ heure: m.heure, titre: m.titre, nuit: true, cle: 1440 + minutes(m.heure),
+      intention: (etat?.intentions || []).find((i) => i.date === lendemain && i.heure === m.heure) || null }))
+    if (nuit.length) {
+      const am = amSuivant.iso === lendemain ? amSuivant.messes : null
+      if (am && am.length > 1) { const tous = (etat?.messes || []).filter((m) => m.date === lendemain).map((m) => ({ heure: m.heure, titre: m.titre })); associer(tous, am); nuit.forEach((l) => { l.am = tous.find((x) => x.heure === l.heure)?.am }) }
+      lignes.push(...nuit)
+    }
+    lignes.sort((a, b) => a.cle - b.cle)
     const mn = maintenant.getHours() * 60 + maintenant.getMinutes()
-    const prochaine = estAujourdhui ? lignes.find((l) => !l.intention?.celebrant && minutes(l.heure) >= mn - 60) : null
+    const prochaine = estAujourdhui ? lignes.find((l) => !l.intention?.celebrant && l.cle >= mn - 60) : null
     return { lignes, prochaine }
-  }, [etat, jourVu, estAujourdhui, maintenant])
+  }, [etat, jourVu, estAujourdhui, maintenant, ordo, amSuivant])
   const demain = useMemo(() => {
     const d = decaler(aujourdhui, 1)
     const ms = (etat?.messes || []).filter((m) => m.date === d)
@@ -342,8 +370,9 @@ export default function Sacristie() {
   // ─── Veille après quelques minutes sans toucher ; rallumé seul de 10 min avant chaque messe jusqu'à son début ───
   useEffect(() => {
     const t = setInterval(() => {
-      const d = new Date(), mn = d.getHours() * 60 + d.getMinutes(), r = reg.current
-      const avantMesse = (etat?.messes || []).some((m) => m.date === isoDe(d) && mn >= minutes(m.heure) - r.avant && mn < minutes(m.heure))
+      const n = Date.now(), r = reg.current
+      // heure réelle de chaque messe (la messe de minuit tombe le lendemain : rallumage à 23 h 50 la veille)
+      const avantMesse = (etat?.messes || []).some((m) => { const t = new Date(`${m.date}T${String(m.heure).slice(0, 5)}:00`).getTime(); return n >= t - r.avant * 60000 && n < t })
       if (avantMesse) { setVeille(false); return }
       if (!fenetre && Date.now() - activite.current > r.veille * 60000) setVeille(true)
     }, 5000)
@@ -409,12 +438,14 @@ export default function Sacristie() {
     return (etat?.intentions || []).filter((i) => !i.celebrant && (i.date === hier || (i.date === aujourdhui && i.heure && minutes(i.heure) + 60 <= mn)))
       .sort((a, b) => (a.date + a.heure).localeCompare(b.date + b.heure))
   }, [etat, aujourdhui, maintenant])
-  const libreDe = (l) => (etat?.libres || []).find((x) => x.date === jourVu && x.heure === l.heure) || null
+  const libreDe = (l) => (etat?.libres || []).find((x) => x.date === (l.nuit ? decaler(jourVu, 1) : jourVu) && x.heure === l.heure) || null
   useEffect(() => { if (ordo?.iso === aujourdhui) setOrdoAuj(ordo) }, [ordo, aujourdhui])
   const o = ordo?.iso === jourVu ? ordo : null
   const penitence = [o?.j?.obligation, o?.j?.actuelle].filter(Boolean).join(' · ')
   const f = o ? fusionComm(o.j?.comm, o.det?.vepres) : {}
-  const m = o?.det?.messe
+  // Plusieurs messes (Noël…) : la carte Messe donne celle de la prochaine messe
+  const mp = (estAujourdhui && jour.prochaine?.am) || null
+  const m = mp || o?.det?.messe
   const horsLigne = etat?.recu && Date.now() - etat.recu > 25 * 60000
 
   return (
@@ -450,11 +481,12 @@ export default function Sacristie() {
             </div>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12, flexGrow: 1, minHeight: 0, overflow: 'hidden' }}>
-            <Carte titre="Messe">
+            <Carte titre={mp ? `Messe de ${heureFr(jour.prochaine.heure)}${jour.prochaine.nuit ? ' (cette nuit)' : ''}` : 'Messe'}>
+              {mp && <div style={{ fontFamily: SERIF, fontStyle: 'italic', fontSize: 28, lineHeight: 1.15, color: OR_CLAIR }}>{mp.titre}</div>}
               {m?.texte ? <div style={{ fontSize: 30, lineHeight: 1.25 }}>{m.texte}</div> : m ? (
                 <div style={{ fontSize: 30, lineHeight: 1.25 }}>{m.gloria ? 'Gloria' : 'Sans Gloria'} · {m.credo ? 'Credo' : 'Sans Credo'}{m.preface ? <><br />Préface {m.preface}</> : null}</div>
               ) : <div style={{ fontSize: 30, color: GRIS2 }}>…</div>}
-              {o?.det?.plusieurs && <div style={{ fontSize: 22, color: GRIS }}>{o.det.plusieurs}</div>}
+              {o?.det?.plusieurs && !mp && <div style={{ fontSize: 22, color: GRIS }}>{o.det.plusieurs}</div>}
               {(o?.j?.choix || []).length > 0 && <div style={{ fontSize: 22, color: OR_CLAIR }}>Au choix : {o.j.choix.map((c) => c.texte).join(' · ')}</div>}
               {f.comm && <div style={{ fontSize: 22, fontStyle: 'italic', color: GRIS }}>{f.comm}</div>}
             </Carte>
@@ -488,7 +520,7 @@ export default function Sacristie() {
             {etat && ecartVu >= -1 && jour.lignes.length === 0 && <div style={{ fontSize: 28, color: GRIS }}>{estAujourdhui ? 'Pas de messe à l’agenda aujourd’hui.' : 'Pas de messe à l’agenda ce jour-là.'}</div>}
             {jour.lignes.map((l, k) => {
               const it = l.intention, fait = !!it?.celebrant, proch = jour.prochaine === l
-              const passee = estAujourdhui && minutes(l.heure) < maintenant.getHours() * 60 + maintenant.getMinutes() - 60
+              const passee = estAujourdhui && l.cle < maintenant.getHours() * 60 + maintenant.getMinutes() - 60
               return (
                 <div key={k} style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: proch ? 20 : '14px 20px', borderRadius: 18, flexShrink: 0,
                   background: proch ? '#17140F' : '#0B0B0A', border: `1px solid ${proch ? OR : '#1F1D1A'}` }}>
@@ -496,8 +528,10 @@ export default function Sacristie() {
                     <div style={{ width: 150, flexShrink: 0, whiteSpace: 'nowrap' }}>
                       {proch && <div style={etiquette}>Prochaine</div>}
                       <div style={{ fontSize: proch ? 42 : 34, fontWeight: 600, lineHeight: 1.15, color: fait || (passee && !it) ? GRIS2 : BLANC }}>{heureFr(l.heure)}</div>
+                      {l.nuit && <div style={{ fontSize: 20, color: GRIS }}>cette nuit</div>}
                     </div>
                     <div style={{ flexGrow: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                      {l.am && <div style={{ fontSize: 21, color: '#C2B9A7', fontStyle: 'italic' }}>{l.am.titre}</div>}
                       {it ? <>
                         <div style={{ ...etiquette, color: fait ? GRIS2 : OR }}>{typeCourt(it.type)}{it.privee ? ' · messe privée' : ''}</div>
                         <div style={{ fontFamily: proch ? SERIF : 'inherit', fontWeight: proch ? 600 : 400, fontSize: proch ? 40 : 30, lineHeight: 1.15, color: fait ? GRIS : BLANC, overflowWrap: 'break-word', wordBreak: 'normal', hyphens: 'manual' }}>{it.texte}</div>
