@@ -40,6 +40,8 @@ const CLE = 'liturgie.reglesOrdo'
 let REGLES = { ...REGLES_DEFAUT }
 try { REGLES = { ...REGLES_DEFAUT, ...JSON.parse(localStorage.getItem(CLE) || '{}') } } catch { /* ignore */ }
 export const regles = () => REGLES
+/** Règles reçues autrement que par ordo.regles (écran de la sacristie, sans session). */
+export const definirRegles = (r) => garder(r)
 
 function garder(r) {
   REGLES = { ...REGLES_DEFAUT, ...(r || {}) }
