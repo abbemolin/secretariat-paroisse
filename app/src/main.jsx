@@ -19,11 +19,8 @@ import { chargerCacheLocal } from './api.js'
 appliquerAffichage()
 
 if (location.hash.startsWith('#/sacristie')) {
-  // Écran de la sacristie (tablette du chasublier) : page à part, sans connexion ni menus.
-  // Son propre manifeste : installée depuis Chrome (« Ajouter à l'écran d'accueil »), elle s'ouvre en plein écran, en paysage.
-  document.querySelectorAll('link[rel="manifest"]').forEach((l) => l.remove())
-  const m = document.createElement('link'); m.rel = 'manifest'; m.href = './sacristie.webmanifest'; document.head.appendChild(m)
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', '#000000')
+  // Écran de la sacristie (tablette du chasublier) : page à part, sans connexion ni menus
+  // (sacristie.html : son propre manifeste, installable en appli plein écran)
   import('./sacristie/Sacristie.jsx').then(({ default: Sacristie }) => createRoot(document.getElementById('root')).render(
     <StrictMode>
       <Sacristie />
