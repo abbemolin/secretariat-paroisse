@@ -83,7 +83,8 @@ function sacristieEtat_() {
     messes: messes.filter(function (m) { return m.date <= finAff; }),
     intentions: lignes.filter(function (i) { return i.statut === 'valide' && i.date_messe <= finAff; }).map(sacIntention_),
     libres: libres,
-    regles: regles
+    regles: regles,
+    message: sacMsgEssayer_()
   };
 }
 
@@ -123,3 +124,21 @@ function sacristiePrivee_(p) {
   journaliser_(SAC_SESSION, 'Messe privée déclarée (sacristie)', r.nom_intention + ' — ' + date + ' ' + heure);
   return sacIntention_(r);
 }
+
+
+// ─── Message à la sacristie (envoyé depuis l'appli, affiché tout de suite sur la tablette par Supabase Realtime) ───
+// Table « sacristie_message » : la dernière ligne est le message affiché ; un texte vide l'efface.
+
+function sacMsgLire_() {
+  var l = sb_('get', '/rest/v1/sacristie_message?select=id,texte,auteur,cree_le&order=id.desc&limit=1') || [];
+  return l[0] || null;
+}
+
+function sacMsgEnvoyer_(p, s) {
+  var texte = String((p && p.texte) || '').trim().slice(0, 300);
+  var r = sbEcrire_('post', '/rest/v1/sacristie_message', { texte: texte, auteur: (s && s.nom) || '' });
+  journaliser_(s, texte ? 'Message envoyé à la sacristie' : 'Message de la sacristie effacé', texte);
+  return r[0];
+}
+
+function sacMsgEssayer_() { try { return sacMsgLire_(); } catch (e) { return null; } }
