@@ -15,7 +15,7 @@ var SAC_SESSION = { uid: 'sacristie', nom: 'Écran de la sacristie' };
 function actionSacristie_(action, req) {
   sacristieCle_(req.cle);
   var p = req.payload || {};
-  if (action === 'sacristie.etat') return sacristieEtat_();
+  if (action === 'sacristie.etat') { sacRapportEcrire_(p.rapport); return sacristieEtat_(); }
   if (action === 'sacristie.celebrer') return sacristieCelebrer_(p);
   if (action === 'sacristie.ajouter') return sacristieAjouter_(p);
   if (action === 'sacristie.privee') return sacristiePrivee_(p);
@@ -66,14 +66,14 @@ function sacIntention_(x) {
 }
 
 function sacristieEtat_() {
-  var auj = aujourdhui_(), fin = ajouterJours_(auj, Math.max(SAC_JOURS, SAC_JOURS_LIBRES)), finAff = ajouterJours_(auj, SAC_JOURS);
-  var messes = sacMesses_(auj, fin);
+  var auj = aujourdhui_(), hier = ajouterJours_(auj, -1), fin = ajouterJours_(auj, Math.max(SAC_JOURS, SAC_JOURS_LIBRES)), finAff = ajouterJours_(auj, SAC_JOURS);
+  var messes = sacMesses_(hier, fin);   // depuis hier : rappel des messes non déclarées
   var lignes = sb_('get', '/rest/v1/intentions?select=id,date_messe,heure_messe,type_intention,nom_intention,statut,en_edition,celebrant,celebre_le,google_event_id'
-    + '&date_messe=gte.' + auj + '&date_messe=lte.' + fin + '&statut=in.(valide,en_attente)&order=date_messe.asc,heure_messe.asc') || [];
+    + '&date_messe=gte.' + hier + '&date_messe=lte.' + fin + '&statut=in.(valide,en_attente)&order=date_messe.asc,heure_messe.asc') || [];
   var pris = {};
   lignes.forEach(function (i) { pris[i.date_messe + ' ' + String(i.heure_messe || '').slice(0, 5)] = 1; });
   var maint = sacHeureMaintenant_();
-  var libres = messes.filter(function (m) { return !pris[m.date + ' ' + m.heure] && (m.date > auj || m.heure > maint); }).slice(0, 40);
+  var libres = messes.filter(function (m) { return !pris[m.date + ' ' + m.heure] && (m.date > auj || (m.date === auj && m.heure > maint)); }).slice(0, 40);
   var regles = null;
   try { regles = lireReglesOrdo_().regles; } catch (e) { console.error('sacristie règles', e); }
   return {
@@ -142,3 +142,22 @@ function sacMsgEnvoyer_(p, s) {
 }
 
 function sacMsgEssayer_() { try { return sacMsgLire_(); } catch (e) { return null; } }
+
+
+// ─── Rapport de la tablette (envoyé avec chaque demande d'état, toutes les 10 minutes) ───
+var SAC_HORS_LIGNE_MIN = 60;   // signalée hors ligne après une heure sans nouvelles
+
+function sacRapportEcrire_(r) {
+  if (!r || typeof r !== 'object') r = {};
+  var x = { le: new Date().toISOString(),
+    batterie: typeof r.batterie === 'number' ? Math.round(Math.max(0, Math.min(100, r.batterie))) : null,
+    charge: typeof r.charge === 'boolean' ? r.charge : null,
+    veille: !!r.veille, version: String(r.version || '').slice(0, 40) };
+  try { props_().setProperty('SACRISTIE_RAPPORT', JSON.stringify(x)); } catch (e) {}
+}
+
+function sacRapportLire_() {
+  var r = json2_(props_().getProperty('SACRISTIE_RAPPORT') || '', null);
+  var minutes = r && r.le ? Math.round((Date.now() - new Date(r.le).getTime()) / 60000) : null;
+  return { rapport: r, minutes: minutes, horsLigne: minutes === null || minutes > SAC_HORS_LIGNE_MIN, seuil: SAC_HORS_LIGNE_MIN };
+}

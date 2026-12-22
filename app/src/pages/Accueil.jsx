@@ -5,6 +5,7 @@ import { chargerAppMesse, CELEBRANTS, COULEURS_LITURGIQUES, LIEN_APPMESSE } from
 import { api } from '../api.js'
 import { useApp, Espaces } from '../App.jsx'
 import MaJournee, { voitMaJournee, ATraiter } from './MaJournee.jsx'
+import { AlerteSacristie } from '../intentions/RapportSacristie.jsx'
 import { chargerCalendrier, jourLiturgique } from '../liturgie/calendrier.js'
 import { COULEURS } from '../liturgie/ordo.js'
 import { TYPES, prochaineEtape } from '../types.js'
@@ -93,6 +94,7 @@ export default function Accueil() {
 
   return (
     <>
+      {peut('intentions') && <AlerteSacristie />}
       <div className="mb-5">
         <div className="flex items-start gap-2">
           <h1 className="min-w-0 flex-1 text-2xl font-semibold leading-tight sm:text-3xl">{salut}, {utilisateur.nom}</h1>

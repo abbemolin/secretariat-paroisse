@@ -323,6 +323,7 @@ var ROUTES = {
   'intentions.liste':      { fn: function (p, s) { return listerIntentions_(p, s); }, droit: 'intentions' },
   'sacmsg.lire':           { fn: function (p, s) { return sacMsgLire_(); }, droit: 'intentions' },
   'sacmsg.envoyer':        { fn: function (p, s) { return sacMsgEnvoyer_(p, s); }, droit: 'intentions' },
+  'sacmsg.rapport':        { fn: function (p, s) { return sacRapportLire_(); }, droit: 'intentions' },
   'intentions.agenda':     { fn: function (p, s) { return agendaIntentions_(p, s); }, droit: 'intentions' },
   'intentions.ecrire':     { fn: function (p, s) { return ecrireIntention_(p, s); }, droit: 'intentions' },
   'intentions.valider':    { fn: function (p, s) { return validerIntention_(p, s); }, droit: 'intentions' },
@@ -477,7 +478,7 @@ function ecrireCacheFeuille_(nom, valeurs) {
   } catch (e) { /* cache plein ou indisponible : sans copie */ }
 }
 /** Lecture sans enregistrement : les feuilles peuvent venir de la copie. */
-var LECTURES_EN_PLUS_ = ['app.init', 'app.demarrage', 'accueil.resume', 'journee.resume', 'intentions.agenda', 'recherche', 'registres', 'statistiques', 'signatures.liste', 'reglages.lire', 'auth.me'];
+var LECTURES_EN_PLUS_ = ['app.init', 'app.demarrage', 'accueil.resume', 'journee.resume', 'intentions.agenda', 'recherche', 'registres', 'statistiques', 'signatures.liste', 'reglages.lire', 'auth.me', 'sacmsg.rapport'];
 function estLecture_(action, p) {
   if (p && (p.ecrire || p.inscrire || p.depart)) return false;
   return LECTURE_.test(action) || LECTURES_EN_PLUS_.indexOf(action) > -1 || action === 'notifications.prefs';
