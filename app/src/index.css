@@ -31,6 +31,26 @@
 .barre-onglets > * { flex-shrink: 0; }
 @media (min-width: 640px) { .barre-onglets { flex-wrap: wrap; overflow: visible; } }
 
+/* Téléphone et tablette : tout ce qui se touche fait au moins 40 px de haut (filtres, onglets, boutons, bulles d'aide) */
+@media (max-width: 1023px) {
+  .barre-onglets > button, .barre-onglets > a, .cible-doigt { min-height: 2.5rem; padding-left: .85rem; padding-right: .85rem; }
+  main button.pastille, main a.pastille { min-height: 2.5rem; padding-left: .85rem; padding-right: .85rem; }
+  .btn, .btn-principal, .btn-or, .btn-clair, .btn-danger { min-height: 2.5rem; }
+  .btn-icone { min-height: 2.5rem; min-width: 2.5rem; }
+  main button[aria-pressed], main [role=tab], main button[class*="rounded-md"][class*="px-3"], main button[class*="rounded-full"][class*="px-3"], main button[class*="rounded-lg"][class*="px-3"][class*="py-1"] { min-height: 2.5rem; }
+  /* petits boutons ronds (aide « ? », interrupteurs) : la zone qui réagit au doigt dépasse du dessin */
+  .bulle-aide { position: relative; }
+  .bulle-aide::after { content: ''; position: absolute; inset: -10px; }
+  [role=switch]::after { content: ''; position: absolute; inset: -6px -4px; }
+  main select.champ, main input.champ { min-height: 2.5rem; }
+}
+
+/* Silhouettes d'attente : la forme de la liste pendant que le serveur répond */
+@keyframes silhouette { 0%, 100% { opacity: .55 } 50% { opacity: 1 } }
+.silhouette { background: #efe6dc; border-radius: .375rem; animation: silhouette 1.4s ease-in-out infinite; }
+html.sombre .silhouette { background: #33262a; }
+@media (prefers-reduced-motion: reduce) { .silhouette { animation: none } }
+
 /* ─── Taille du texte (Mon compte → Affichage) ─── */
 html.texte-grand { font-size: 17.5px; }
 html.texte-tresgrand { font-size: 19.5px; }

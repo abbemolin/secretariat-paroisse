@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ArrowUpRight, ArrowDownRight, Minus } from 'lucide-react'
-import { api } from '../api.js'
+import { api, enCache, memoriser } from '../api.js'
 import { Chargement, Erreur, EnTete } from '../ui.jsx'
 
 const MOIS = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']
@@ -29,7 +29,12 @@ export default function Statistiques() {
   const [scolaire, setScolaire] = useState(() => { const n = new Date(), a = n.getMonth() >= 8 ? n.getFullYear() : n.getFullYear() - 1; return `${a}-${a + 1}` })
   const [d, setD] = useState(null)
   const [erreur, setErreur] = useState(null)
-  useEffect(() => { setD(null); api('statistiques', { annee, scolaire }).then(setD).catch(setErreur) }, [annee, scolaire])
+  // Affichage instantané : les chiffres déjà vus s'affichent tout de suite, puis se mettent à jour
+  useEffect(() => {
+    const cle = { statistiques: annee, scolaire }, vu = enCache('page', cle)
+    setD(vu || null)
+    api('statistiques', { annee, scolaire }).then((x) => { memoriser('page', cle, x); setD(x); setErreur(null) }).catch((e) => { if (!vu) setErreur(e) })
+  }, [annee, scolaire])
   const annees = Array.from({ length: 6 }, (_, i) => String(anneeCourante - i))
   const scolaires = Array.from({ length: 6 }, (_, i) => { const a = anneeCourante + 1 - i; return `${a - 1}-${a}` })
   const sel = 'champ w-auto py-1 text-sm'

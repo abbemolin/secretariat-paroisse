@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { BookMarked, Loader2, Printer, PenLine, ArrowUp, ArrowDown, ListOrdered, X } from 'lucide-react'
-import { api } from '../api.js'
+import { api, enCache, memoriser } from '../api.js'
 import { useApp } from '../App.jsx'
 import { TYPES } from '../types.js'
 import { Chargement, Erreur, EnTete, Modale, useNotif, imprimerHtml, dateCourte, nb } from '../ui.jsx'
@@ -76,10 +76,12 @@ export default function Registres() {
   const [inscrire, setInscrire] = useState(null)
   const [serie, setSerie] = useState(null)
   const [depart, setDepart] = useState('')
-  const charger = () => api('registres', { registre, annee }).then((x) => { setD(x); setDepart(String(x.depart || 0)) }).catch(setErreur)
+  // Affichage instantané : le registre déjà vu s'affiche tout de suite, puis se met à jour
+  const garder = (x) => { memoriser('page', { registres: registre, annee }, x); return x }
+  const charger = () => api('registres', { registre, annee }).then((x) => { setD(garder(x)); setDepart(String(x.depart || 0)) }).catch((e) => { if (!enCache('page', { registres: registre, annee })) setErreur(e) })
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { charger() }, [registre, annee])
-  useActualisation(() => { if (!inscrire) api('registres', { registre, annee }).then(setD).catch(() => {}) })
+  useEffect(() => { const vu = enCache('page', { registres: registre, annee }); if (vu) { setD(vu); setDepart(String(vu.depart || 0)) } charger() }, [registre, annee])
+  useActualisation(() => { if (!inscrire) api('registres', { registre, annee }).then((x) => setD(garder(x))).catch(() => {}) })
   const aller = (r, a) => setParams({ r, a }, { replace: true })
   async function enregistrerDepart() {
     try { setD(await api('registres', { registre, annee, depart: { registre, annee, numero: depart } })); notifier('Enregistré') } catch (e) { notifier(e.message, 'erreur') }

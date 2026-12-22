@@ -9,6 +9,21 @@ precacheAndRoute(self.__WB_MANIFEST)
 registerRoute(new NavigationRoute(createHandlerBoundToURL('index.html'), { denylist: [/\/(formulaires|premiere-communion|profession-de-foi|demande-bapteme|demande-mariage|bapteme-adulte|confirmation-adulte|accord-bapteme|certificat-parrain|confirmation-jeunes|depot|lettre-recommandation|fraternite|rejoindre|retraite|paiement|livres|rendez-vous|40-heures)\//] }))
 self.addEventListener('activate', () => self.clients.claim())
 
+// Outils lourds (PDF, éditeur du site, MP3…) : absents de l'installation, gardés sur l'appareil dès leur premier usage
+// (les fichiers de assets/ portent une empreinte dans leur nom : une copie gardée est toujours la bonne)
+registerRoute(({ url, request }) => request.method === 'GET' && url.origin === self.location.origin && /\/assets\/[^/]+\.(m?js|css)$/.test(url.pathname), async ({ request }) => {
+  const cache = await caches.open('outils-v1')
+  const copie = await cache.match(request)
+  if (copie) return copie
+  const rep = await fetch(request)
+  if (rep.ok) {
+    await cache.put(request, rep.clone())
+    const cles = await cache.keys()   // anciennes versions : on ne garde que les 40 derniers fichiers
+    await Promise.all(cles.slice(0, Math.max(0, cles.length - 40)).map((k) => cache.delete(k)))
+  }
+  return rep
+})
+
 // Polices (Google Fonts) gardées sur l'appareil : le bréviaire et la Bible gardent leur apparence hors ligne
 self.addEventListener('fetch', (event) => {
   const u = new URL(event.request.url)

@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Plus, Search, FolderHeart, Loader2, Globe, Printer, CalendarCheck, ScrollText, Send, Download, BellRing, HeartHandshake, FileSpreadsheet } from 'lucide-react'
+import { Plus, Search, FolderHeart, Loader2, Globe, Printer, CalendarCheck, ScrollText, Send, Download, BellRing, HeartHandshake, FileSpreadsheet, CheckSquare } from 'lucide-react'
 import { Redaction } from './Courrier.jsx'
 import ChoixFraternite from './ChoixFraternite.jsx'
 import { api, precharger } from '../api.js'
 import { analyserClasseur, lireClasseur, STATUTS_IMPORT } from '../importCatechumenes.js'
 import { useApp } from '../App.jsx'
 import { TYPES, ORDRE_TYPES, ETATS, prochaineEtape, documentsManquants, PAR_ANNEE, anneeSacrements, etapesDe, documentsDe, libelleAnnee, TITRES_COLLECTIFS, anneeScolaireActuelle, estOptionnel, ALERTES, choixAnnees, choixAnneesScolaires } from '../types.js'
-import { Chargement, Erreur, Modale, Vide, useCharger, enSuppression, Aide, useNotif, imprimerHtml, dateCourte, initiales, versLocal, jourLong, heure, COULEURS_STATUT, nb } from '../ui.jsx'
+import { Chargement, Erreur, Modale, Vide, useCharger, enSuppression, Aide, useNotif, imprimerHtml, dateCourte, initiales, versLocal, jourLong, heure, COULEURS_STATUT, nb, MenuPlusActions } from '../ui.jsx'
 import { useSelection, BoutonSelection, BarreSelection, MenuAction, useActionGroupee, texteRapport } from '../selection.jsx'
 
 export default function Dossiers() {
@@ -47,13 +47,25 @@ export default function Dossiers() {
         <div className="flex gap-2">
           {type === 'confirmand' && <ImportConfirmands dossiers={tous} onFait={recharger} />}
           {type === 'catechumene' && <ImportCatechumenes onFait={recharger} />}
-          {type === 'catechumene' && data && <button className="btn-clair" onClick={() => imprimerCatechumenes(liste, annee, reglagesApp.paroisse)}><Printer className="h-4 w-4" /><span className="hidden sm:inline">Imprimer la liste</span></button>}
-          <BoutonSelection s={s} />
-          <button className="btn-clair" onClick={() => nav('/formulaires')}><Send className="h-4 w-4" /><span className="hidden sm:inline">Envoyer un formulaire</span></button>
-          <button className="btn-clair" onClick={() => nav('/extraits')}><ScrollText className="h-4 w-4" />Extraits</button>
-          <button className="btn-or" onClick={() => setNouveau(true)}><Plus className="h-4 w-4" />Nouveau dossier</button>
+          {type === 'catechumene' && data && <button className="btn-clair" onClick={() => imprimerCatechumenes(liste, annee, reglagesApp.paroisse)} aria-label="Imprimer la liste" title="Imprimer la liste"><Printer className="h-4 w-4" /><span className="hidden sm:inline">Imprimer la liste</span></button>}
+          {/* Ordinateur : boutons en haut. Téléphone : menu « Plus » et bouton « + » flottant. */}
+          <span className="hidden gap-2 sm:flex">
+            <BoutonSelection s={s} />
+            <button className="btn-clair" onClick={() => nav('/formulaires')}><Send className="h-4 w-4" />Envoyer un formulaire</button>
+            <button className="btn-clair" onClick={() => nav('/extraits')}><ScrollText className="h-4 w-4" />Extraits</button>
+            <button className="btn-or" onClick={() => setNouveau(true)}><Plus className="h-4 w-4" />Nouveau dossier</button>
+          </span>
+          <span className="sm:hidden">
+            <MenuPlusActions actions={[
+              { libelle: s.actif ? 'Terminer la sélection' : 'Sélectionner des dossiers', icone: CheckSquare, onClick: s.actif ? s.quitter : s.commencer },
+              { libelle: 'Envoyer un formulaire', icone: Send, onClick: () => nav('/formulaires') },
+              { libelle: 'Extraits de baptême', icone: ScrollText, onClick: () => nav('/extraits') }
+            ]} />
+          </span>
         </div>
       </div>
+      {!s.actif && <button className="fixed bottom-20 right-4 z-30 flex h-14 w-14 items-center justify-center rounded-full bg-or text-white shadow-lg hover:bg-or-600 sm:hidden" style={{ marginBottom: 'env(safe-area-inset-bottom)' }}
+        aria-label="Nouveau dossier" title="Nouveau dossier" onClick={() => setNouveau(true)}><Plus className="h-6 w-6" /></button>}
 
       <div className="barre-onglets mb-3">
         <button onClick={() => changer({ type: '', annee: '' })} className={`pastille shrink-0 border py-1 ${!type ? 'border-nuit bg-nuit text-white' : 'border-nuit-100 bg-white text-nuit-600'}`}>Tous</button>
@@ -87,7 +99,7 @@ export default function Dossiers() {
 
       <Erreur erreur={erreur} reessayer={recharger} />
       {chargement && !data ? <Chargement /> : (
-        <div className="carte overflow-hidden">
+        <div className="carte mb-16 overflow-hidden sm:mb-0">
           {!liste.length ? <Vide icone={FolderHeart} texte="Aucun dossier." /> : (
             <div className="divide-y divide-nuit-50">
               {(parAnnee && !annee ? [...liste].sort((x, y) => (anneeSacrements(x) || '9999').localeCompare(anneeSacrements(y) || '9999')) : liste).map((d, i, arr) => {
@@ -97,16 +109,20 @@ export default function Dossiers() {
                 return (
                   <div key={d.id}>
                   {entete && <div className="bg-or-50 px-4 py-1.5 font-titre text-lg font-semibold text-or-600">{anneeSacrements(d) ? libelleAnnee(type) + anneeSacrements(d) : 'Année non fixée'}</div>}
-                  <button onPointerEnter={() => !sel && precharger('dossiers.lire', { id: d.id })} onTouchStart={() => !sel && precharger('dossiers.lire', { id: d.id })} onClick={() => sel ? s.basculer(d.id) : nav(`/dossiers/${d.id}`)} className={`${sel?.has(d.id) ? 'bg-or-50 ' : ''}grid w-full grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-1 px-4 py-3 text-left text-sm hover:bg-nuit-50/50 md:grid-cols-[150px_1fr_200px_120px_40px]`}>
-                    <span className="flex flex-col gap-0.5">{sel && <input type="checkbox" readOnly checked={sel.has(d.id)} className="mb-1 h-4 w-4 accent-[#521a22]" aria-label={`Choisir ${d.nom}`} />}<span className="pastille w-fit whitespace-nowrap text-white" style={{ background: t.couleur }} title={t.nom}>{t.court || t.nom}</span>
-                      {PAR_ANNEE.includes(d.type) && !parAnnee && anneeSacrements(d) && <span className="pastille w-fit border border-or/40 py-0 text-xs text-or-600">{anneeSacrements(d)}</span>}</span>
-                    <span className="min-w-0"><span className="flex items-center gap-2 truncate font-medium">{d.photo && <img src={d.photo} alt="" className="h-7 w-7 shrink-0 rounded-full object-cover" />}<span className="truncate">{d.nom}</span></span>
-                      <span className="block truncate text-xs text-nuit-600/75">{d.etat !== 'ouvert' ? <span className={`pastille py-0 ${COULEURS_STATUT[d.etat]}`}>{ETATS[d.etat]}</span> : prochaine ? '→ ' + prochaine.label : 'Toutes les étapes faites'}{manquants > 0 && d.etat === 'ouvert' && ` · ${manquants} document${manquants > 1 ? 's' : ''} manquant${manquants > 1 ? 's' : ''}`}</span>
+                  <button onPointerEnter={() => !sel && precharger('dossiers.lire', { id: d.id })} onTouchStart={() => !sel && precharger('dossiers.lire', { id: d.id })} onClick={() => sel ? s.basculer(d.id) : nav(`/dossiers/${d.id}`)} className={`${sel?.has(d.id) ? 'bg-or-50 ' : ''}flex w-full items-center gap-x-3 gap-y-1 px-4 py-3 text-left text-sm hover:bg-nuit-50/50 md:grid md:grid-cols-[150px_1fr_200px_120px_40px]`}>
+                    <span className={`${sel ? 'flex' : 'hidden md:flex'} shrink-0 flex-col gap-0.5`}>{sel && <input type="checkbox" readOnly checked={sel.has(d.id)} className="h-5 w-5 accent-[#521a22] md:mb-1 md:h-4 md:w-4" aria-label={`Choisir ${d.nom}`} />}<span className="pastille hidden w-fit whitespace-nowrap text-white md:inline-flex" style={{ background: t.couleur }} title={t.nom}>{t.court || t.nom}</span>
+                      {PAR_ANNEE.includes(d.type) && !parAnnee && anneeSacrements(d) && <span className="pastille hidden w-fit border border-or/40 py-0 text-xs text-or-600 md:inline-flex">{anneeSacrements(d)}</span>}</span>
+                    <span className="min-w-0 flex-1"><span className="flex items-center gap-2 font-medium md:truncate">{d.photo && <img src={d.photo} alt="" className="h-7 w-7 shrink-0 rounded-full object-cover" />}<span className="md:truncate">{d.nom}</span></span>
+                      {/* Téléphone : le nom entier en haut, puis la pastille et la date, puis l'étape sur toute la largeur */}
+                      <span className="my-1 flex flex-wrap items-center gap-x-2 gap-y-1 md:hidden"><span className="pastille w-fit whitespace-nowrap text-white" style={{ background: t.couleur }}>{t.court || t.nom}</span>
+                        {PAR_ANNEE.includes(d.type) && !parAnnee && anneeSacrements(d) && <span className="pastille w-fit border border-or/40 py-0 text-xs text-or-600">{anneeSacrements(d)}</span>}
+                        <span className="ml-auto text-xs text-nuit-600/75">{d.date_celebration ? <span className="inline-flex items-center gap-1 font-medium text-nuit"><Globe className="h-3 w-3 text-or" />{dateCourte(d.date_celebration)}</span> : d.date_souhaitee ? 'souhaité ' + dateCourte(d.date_souhaitee) : ''}</span></span>
+                      <span className="block text-xs text-nuit-600/75 md:truncate">{d.etat !== 'ouvert' ? <span className={`pastille py-0 ${COULEURS_STATUT[d.etat]}`}>{ETATS[d.etat]}</span> : prochaine ? '→ ' + prochaine.label : 'Toutes les étapes faites'}{manquants > 0 && d.etat === 'ouvert' && ` · ${manquants} document${manquants > 1 ? 's' : ''} manquant${manquants > 1 ? 's' : ''}`}</span>
                       {(d.alertes?.length > 0 || d.fraternite) && <span className="mt-0.5 flex flex-wrap gap-1">{d.alertes?.map((a) => <span key={a} className={`pastille py-0 text-xs ${ALERTES[a]?.classe}`}>{ALERTES[a]?.nom}</span>)}
                         {d.fraternite && <span className="pastille gap-0.5 bg-rose-50 py-0 text-xs text-rose-800"><HeartHandshake className="h-2.5 w-2.5" />Cor Unum : {d.fraternite.equipe || 'à répartir'}{d.fraternite.ancien ? ' (ancien)' : ''}</span>}</span>}
                       {t.collectif && d.preparation && <span className="mt-0.5 flex flex-wrap gap-1"><span className="pastille py-0 text-xs border border-nuit-100 text-nuit-600">{d.preparation}</span>{d.preparation !== 'Paroisse' && !d.etapes.includes('validation') && <span className="pastille bg-amber-100 py-0 text-xs text-amber-900">à valider par le curé</span>}</span>}</span>
                     <span className="hidden md:block"><span className="block h-1.5 overflow-hidden rounded-full bg-nuit-50"><span className="block h-full rounded-full" style={{ width: `${(faites / total) * 100}%`, background: t.couleur }} /></span><span className="text-xs text-nuit-600/75">{faites}/{total} étapes</span></span>
-                    <span className="text-right text-xs text-nuit-600/70 md:text-left">{d.date_celebration ? <span className="inline-flex items-center gap-1 font-medium text-nuit"><Globe className="h-3 w-3 text-or" />{dateCourte(d.date_celebration)}</span> : d.date_souhaitee ? 'souhaité ' + dateCourte(d.date_souhaitee) : '—'}</span>
+                    <span className="hidden text-xs text-nuit-600/70 md:block">{d.date_celebration ? <span className="inline-flex items-center gap-1 font-medium text-nuit"><Globe className="h-3 w-3 text-or" />{dateCourte(d.date_celebration)}</span> : d.date_souhaitee ? 'souhaité ' + dateCourte(d.date_souhaitee) : '—'}</span>
                     <span className="hidden justify-end md:flex">{d.responsable && <span title={nomUtilisateur(d.responsable)} className="flex h-7 w-7 items-center justify-center rounded-full bg-nuit text-xs font-semibold text-white">{initiales(nomUtilisateur(d.responsable))}</span>}</span>
                   </button>
                   </div>
@@ -315,7 +331,7 @@ function ImportConfirmands({ dossiers, onFait }) {
   }
   return (
     <>
-      <button className="btn-clair" onClick={importer} disabled={occupe}>{occupe ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}<span className="hidden sm:inline">Importer le formulaire</span></button>
+      <button className="btn-clair" aria-label="Importer le formulaire" title="Importer le formulaire" onClick={importer} disabled={occupe}>{occupe ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}<span className="hidden sm:inline">Importer le formulaire</span></button>
       {aTrouver.length > 0 && <button className="btn-clair" onClick={() => setRelance(true)}><BellRing className="h-4 w-4" /><span className="hidden sm:inline">Baptêmes à trouver ({aTrouver.length})</span></button>}
       {relance && <Redaction mode="nouveau" sujet="Votre baptême – préparation à la confirmation"
         corps={"Bonjour {prenom},\n\nPour pouvoir recevoir le sacrement de confirmation, nous avons besoin de connaître la date et le lieu (paroisse et commune) de votre baptême.\n\nVos parents ou votre parrain et votre marraine pourront sans doute vous aider ; le livret de famille catholique l'indique aussi. Merci de nous répondre simplement par retour de mail.\n\nAvec l'assurance de nos prières à toutes vos intentions,"}

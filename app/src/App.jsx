@@ -10,7 +10,7 @@ import { Chargement, FournisseurNotif, ROLES, dateRelative, useNotif } from './u
 import { FournisseurLecteur } from './lecteur.jsx'
 import Connexion from './pages/Connexion.jsx'
 import { peutVoir, peutModifier } from './acces.js'
-import { definirTuileLiturgie } from './affichage.js'
+import { definirTuileLiturgie, lireBarre } from './affichage.js'
 import Accueil from './pages/Accueil.jsx'
 import CharteConfidentialite from './CharteConfidentialite.jsx'
 
@@ -111,6 +111,19 @@ const MENU = [
   ] }
 ]
 const aplatir = (m) => m.flatMap((x) => (x.items ? x.items : [x]))
+const COURTS_TUILES = { intentions: 'Intentions', annonces: 'Annonces', liturgie: 'Liturgie', site: 'Site' }
+/** Rubriques qu'on peut mettre dans la barre du bas (téléphone) : celles du menu, puis les autres espaces. */
+export function rubriquesBarre(peut) {
+  const menu = aplatir(MENU).filter((m) => m.to !== '/' && peut(m.droit))
+  const tuiles = TUILES.filter((x) => x.cle !== 'secretariat' && (peut(x.droit) || x.sansDroit)).map((x) => ({ to: peut(x.droit) ? x.chemin : x.sansDroit.chemin, label: COURTS_TUILES[x.cle] || x.titre, icone: x.icone }))
+  return [...menu, ...tuiles]
+}
+/** Les 3 rubriques de la barre du bas : le choix de l'appareil s'il est valable, sinon Courrier, Agenda, Dossiers. */
+export function barreChoisie(peut, choix) {
+  const possibles = rubriquesBarre(peut)
+  const voulues = (choix || []).map((to) => possibles.find((m) => m.to === to)).filter(Boolean)
+  return (voulues.length ? voulues : possibles.filter((m) => m.bas)).slice(0, 3)
+}
 
 // ─── Tuiles : après la connexion, choix de l'espace (une seule tuile active → entrée directe) ───
 const TUILES = [
@@ -219,7 +232,7 @@ function GroupeMenu({ groupe }) {
 }
 
 /** Sur téléphone : toutes les rubriques, regroupées. */
-function MenuPlus({ menu, onFermer }) {
+function MenuPlus({ menu, bas = [], onFermer }) {
   return (
     <div className="fixed inset-0 z-50 flex items-end bg-nuit-800/40" onClick={onFermer}>
       <div className="carte w-full rounded-b-none p-4 safe-bottom" onClick={(e) => e.stopPropagation()}>
@@ -231,7 +244,7 @@ function MenuPlus({ menu, onFermer }) {
           </div>
         ) : null)}
         <div className="mb-1 mt-3 text-xs font-semibold uppercase tracking-wide text-or-600">Autres</div>
-        <div className="grid grid-cols-3 gap-2">{menu.filter((m) => !m.items && !m.bas).map((x) => <TuileMenu key={x.to} {...x} onClick={onFermer} />)}<TuileMenu to="/compte" label="Mon compte" icone={UserCircle} onClick={onFermer} /></div>
+        <div className="grid grid-cols-3 gap-2">{menu.filter((m) => !m.items && !bas.some((b) => b.to === m.to)).map((x) => <TuileMenu key={x.to} {...x} onClick={onFermer} />)}<TuileMenu to="/compte" label="Mon compte" icone={UserCircle} onClick={onFermer} /></div>
       </div>
     </div>
   )
@@ -314,7 +327,7 @@ export default function App() {
   // Une fois l'appli affichée : toutes les pages préchargées en arrière-plan
   useEffect(() => { if (pret && donnees) prechargerPages() }, [pret, donnees])
 
-  if (!pret) return <Chargement />
+  if (!pret) return <Chargement texte="Chargement…" />
 
   const valeur = donnees && {
     ...donnees,
@@ -448,7 +461,10 @@ function Cadre() {
     return () => { fin(); window.removeEventListener('file-erreur', refus) }
   }, [notifier])
   const menu = tuile === 'site' ? MENU_SITE : tuile === 'annonces' ? MENU_ANNONCES : tuile === 'liturgie' ? MENU_LITURGIE.filter((m) => m.tous || peut('liturgie')).map((m) => (peut('liturgie') ? m : { ...m, bas: true })) : tuile === 'intentions' ? MENU_INTENTIONS : MENU.map((m) => (m.items ? { ...m, items: m.items.filter((x) => peut(x.droit)) } : m)).filter((m) => (m.items ? m.items.length : peut(m.droit)))
-  const bas = aplatir(menu).filter((m) => m.bas)
+  const [choixBarre, setChoixBarre] = useState(lireBarre)
+  useEffect(() => { const maj = () => setChoixBarre(lireBarre()); window.addEventListener('barre-bas', maj); return () => window.removeEventListener('barre-bas', maj) }, [])
+  // Secrétariat : « Accueil » puis 3 rubriques choisies dans Mon compte ; dans une tuile, le menu de la tuile
+  const bas = NOM_TUILE[tuile] ? aplatir(menu).filter((m) => m.bas) : [MENU[0], ...barreChoisie(peut, choixBarre)]
   const pleinEcran = /^\/site\/(page|article|bloc)\/|^\/site\/accueil/.test(loc.pathname)   // éditeur du site : toute la largeur
   if (loc.pathname === '/tuiles') return <Navigate to="/" replace />   // ancien écran des tuiles : fusionné avec l'accueil
   return (
@@ -480,7 +496,7 @@ function Cadre() {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex items-center justify-between bg-nuit px-4 py-2.5 text-white lg:hidden" style={{ paddingTop: 'max(0.6rem, env(safe-area-inset-top))' }}>
           <div className="flex min-w-0 items-center gap-2"><img src="./logo-128.png" alt="" className="h-8 w-8 rounded-full" /><span className="truncate font-titre text-lg font-semibold">{NOM_TUILE[tuile] || 'La Croix glorieuse'}</span></div>
-          <div className="flex items-center">{NOM_TUILE[tuile] && <NavLink to="/" className="rounded-lg p-2 hover:bg-white/10" aria-label="Accueil" title="Accueil"><Home className="h-5 w-5" /></NavLink>}<PastilleReseau /><BoutonRecherche mobile /><Cloche /><NavLink to="/compte" className="rounded-lg p-2 hover:bg-white/10"><UserCircle className="h-6 w-6" /></NavLink></div>
+          <div className="flex items-center">{NOM_TUILE[tuile] && <NavLink to="/" className="rounded-lg p-2 hover:bg-white/10" aria-label="Accueil" title="Accueil"><Home className="h-5 w-5" /></NavLink>}<PastilleReseau /><BoutonRecherche mobile /><Cloche /><NavLink to="/compte" aria-label="Mon compte" title="Mon compte" className="rounded-lg p-2 hover:bg-white/10"><UserCircle className="h-6 w-6" /></NavLink></div>
         </header>
         <BandeauVersion />
         {lectureSeule && <div className="bg-nuit-50 px-4 py-1.5 text-center text-xs text-nuit-600">Lecture seule : vous pouvez consulter cette page, mais pas la modifier.</div>}
@@ -545,7 +561,7 @@ function Cadre() {
             ? <NavLink to="/" className="flex flex-1 flex-col items-center gap-0.5 py-2 text-xs text-nuit-600/80"><Home className="h-5 w-5" />Accueil</NavLink>
             : <button onClick={() => setPlus(true)} className="flex flex-1 flex-col items-center gap-0.5 py-2 text-xs text-nuit-600/80"><MoreHorizontal className="h-5 w-5" />Plus</button>}
         </nav>
-        {plus && <MenuPlus menu={menu} onFermer={() => setPlus(false)} />}
+        {plus && <MenuPlus menu={menu} bas={bas} onFermer={() => setPlus(false)} />}
       </div>
     </div>
     </FournisseurLecteur>

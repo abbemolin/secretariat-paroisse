@@ -107,7 +107,7 @@ export default function ListeCatechumenes() {
         <div className="relative min-w-[200px] flex-1"><Search className="absolute left-3 top-2.5 h-4 w-4 text-nuit-600/75" />
           <input className="champ pl-9" placeholder="Nom, prénom de baptême, e-mail, téléphone…" value={texte} onChange={(e) => setTexte(e.target.value)} /></div>
         <button className="btn-clair" disabled={!avecMail.length || !ecrit('dossiers', 'catechumene')} onClick={() => setMail(true)} title={`Un mail personnel à chacun (${avecMail.length})`}><Mail className="h-4 w-4" />Écrire à {visibles.length > 1 ? `ces ${avecMail.length}` : 'ce catéchumène'}</button>
-        <button className="btn-clair" disabled={!visibles.length || exporte} onClick={exporter}>{exporte ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileSpreadsheet className="h-4 w-4" />}<span className="hidden sm:inline">Tableur</span></button>
+        <button className="btn-clair" aria-label="Tableur" title="Tableur" disabled={!visibles.length || exporte} onClick={exporter}>{exporte ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileSpreadsheet className="h-4 w-4" />}<span className="hidden sm:inline">Tableur</span></button>
         {ecrit('dossiers', 'catechumene') && visibles.length > 0 && <BoutonSelection s={s} />}
       </div>
       <Erreur erreur={erreur} reessayer={recharger} />

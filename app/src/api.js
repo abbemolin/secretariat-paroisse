@@ -131,8 +131,25 @@ export async function api(action, payload = {}) {
 // action → lecture correspondante (null : gardée sans mise à jour du cache ; fonction : met elle-même les copies à jour)
 const EN_FILE = {
   'dossiers.modifier': 'dossiers.lire', 'cate.modifier': 'cate.lire', 'intentions.celebrer': null, 'intentions.ecrire': null,
-  'agenda.creer': majAgendaLocal, 'agenda.modifier': majAgendaLocal, 'annonces.ecrire': majAnnoncesLocal
+  'agenda.creer': majAgendaLocal, 'agenda.modifier': majAgendaLocal, 'annonces.ecrire': majAnnoncesLocal,
+  // Courrier : le suivi d'un mail (statut, attribution) et les commentaires internes partent au retour du réseau
+  'mail.suivi': majSuiviLocal, 'mail.commenter': majCommentaireLocal
 }
+/** Statut ou attribution d'un mail changés hors connexion : visibles tout de suite dans les listes gardées. */
+function majSuiviLocal(p) {
+  const { filId, ...modif } = p
+  let avant
+  for (const [k, v] of CACHE) { if (k.startsWith('cache:mail.liste:') && Array.isArray(v?.fils)) { const f = v.fils.find((x) => x.id === filId); if (f?.suivi) { avant = f.suivi; break } } }
+  const s = { statut: '', attribue_a: '', dossier_id: '', ...avant, ...modif, _enAttente: true }
+  if (modif.attribue_a && !s.statut) s.statut = 'À traiter'
+  for (const [k, v] of CACHE) {
+    if (!k.startsWith('cache:mail.liste:') || !Array.isArray(v?.fils) || !v.fils.some((x) => x.id === filId)) continue
+    memoriser('mail.liste', JSON.parse(k.slice('cache:mail.liste:'.length)), { ...v, fils: v.fils.map((x) => (x.id === filId ? { ...x, suivi: s } : x)) })
+  }
+  return s
+}
+/** Commentaire interne écrit hors connexion : gardé, affiché « en attente d'envoi ». */
+function majCommentaireLocal(p) { return { id: 'attente-' + Date.now(), auteur: '', date: new Date().toISOString(), texte: p.texte, _enAttente: true } }
 /** Événement créé ou modifié hors connexion : visible tout de suite dans l'agenda gardé. */
 function majAgendaLocal(p) {
   const e = { lieu: '', description: '', ...p, _enAttente: true }
@@ -167,7 +184,9 @@ function mettreEnFile(action, payload) {
   // Création hors connexion : identifiant provisoire (une modification ultérieure s'ajoute à la création)
   if ((action === 'agenda.creer' || action === 'annonces.ecrire') && payload.id === undefined) payload = { ...payload, id: 'local-' + Date.now() }
   if (action === 'agenda.modifier' && estLocal(payload.id)) action = 'agenda.creer'
-  const i = payload.id === undefined ? -1 : l.findIndex((x) => x.action === action && x.payload.id === payload.id)
+  // une seule entrée par fiche (ou par mail, pour le suivi) ; les commentaires, eux, s'ajoutent
+  const fiche = payload.id !== undefined ? payload.id : action === 'mail.suivi' ? payload.filId : undefined
+  const i = fiche === undefined ? -1 : l.findIndex((x) => x.action === action && (x.payload.id !== undefined ? x.payload.id : x.payload.filId) === fiche)
   if (i > -1) l[i] = { action, payload: { ...l[i].payload, ...payload }, t: Date.now() }   // une seule entrée par fiche : la plus récente
   else l.push({ action, payload, t: Date.now() })
   ecrireFile(l)

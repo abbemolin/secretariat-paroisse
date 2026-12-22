@@ -189,9 +189,9 @@ export default function Semaine() {
         </>} />
 
       <div className="carte mb-4 flex flex-wrap items-center gap-2 p-3">
-        <button className="btn-clair" onClick={() => changerSemaine(decalerSemaine(lundi, -1))}><ChevronLeft className="h-4 w-4" /><span className="hidden sm:inline">Semaine précédente</span></button>
+        <button className="btn-clair" onClick={() => changerSemaine(decalerSemaine(lundi, -1))} aria-label="Semaine précédente" title="Semaine précédente"><ChevronLeft className="h-4 w-4" /><span className="hidden sm:inline">Semaine précédente</span></button>
         <button className={courant ? 'btn-principal' : 'btn-clair'} onClick={() => changerSemaine(lundiDe(new Date()))}>Semaine en cours</button>
-        <button className="btn-clair" onClick={() => changerSemaine(decalerSemaine(lundi, 1))}><span className="hidden sm:inline">Semaine suivante</span><ChevronRight className="h-4 w-4" /></button>
+        <button className="btn-clair" onClick={() => changerSemaine(decalerSemaine(lundi, 1))} aria-label="Semaine suivante" title="Semaine suivante"><span className="hidden sm:inline">Semaine suivante</span><ChevronRight className="h-4 w-4" /></button>
         <label className="sr-only" htmlFor="se-date">Aller à la semaine du</label>
         <input id="se-date" type="date" className="champ w-auto" value={lundi} onChange={(e) => e.target.value && changerSemaine(lundiDe(e.target.value + 'T12:00:00'))} />
         <div className="w-full text-sm font-medium text-nuit-700 sm:ml-auto sm:w-auto">{libelleSemaine(lundi)}</div>

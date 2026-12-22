@@ -4,7 +4,7 @@ import { Mail, UserCheck, FolderHeart, CalendarDays, ChevronRight, Bell, Externa
 import { chargerAppMesse, CELEBRANTS, COULEURS_LITURGIQUES, LIEN_APPMESSE } from '../appmesse.js'
 import { api } from '../api.js'
 import { useApp, Espaces } from '../App.jsx'
-import MaJournee, { voitMaJournee } from './MaJournee.jsx'
+import MaJournee, { voitMaJournee, ATraiter } from './MaJournee.jsx'
 import { chargerCalendrier, jourLiturgique } from '../liturgie/calendrier.js'
 import { COULEURS } from '../liturgie/ordo.js'
 import { TYPES, prochaineEtape } from '../types.js'
@@ -14,7 +14,7 @@ import { Chargement, Erreur, Modale, useNotif, heure, jourLong, dateRelative, us
 let promesseAppMesse = null
 const appMesse = () => (promesseAppMesse ||= chargerAppMesse(7).catch((e) => { promesseAppMesse = null; throw e }))
 
-const BLOCS = { chiffres: 'Chiffres (mails, dossiers, agenda)', afaire: 'À faire', fete: 'Intentions de messe', demandes: 'Nouvelles demandes et mes dossiers', notifications: 'Notifications', agenda: 'Les 7 prochains jours' }
+const BLOCS = { chiffres: 'Chiffres (mails, dossiers, agenda)', afaire: 'À traiter', fete: 'Intentions de messe', demandes: 'Nouvelles demandes et mes dossiers', notifications: 'Notifications', agenda: 'Les 7 prochains jours' }
 const LARGES = ['chiffres', 'afaire', 'fete']
 
 export default function Accueil() {
@@ -39,20 +39,8 @@ export default function Accueil() {
         {peut('agenda') && <Tuile to="/agenda" icone={CalendarDays} chiffre={data.evenements?.length} libelle={pluriel(data.evenements?.length, 'événement sur 7 jours', 'événements sur 7 jours')} />}
       </div>
     ),
-    afaire: () => data.afaire && (
-      <section className="carte p-5">
-        <h2 className="mb-2 flex items-center gap-2 text-xl font-semibold"><ListChecks className="h-5 w-5 text-or" />À faire</h2>
-        {!data.afaire.length ? <p className="flex items-center gap-2 text-sm text-nuit-600/70"><CheckCircle2 className="h-4 w-4 text-emerald-600" />Rien en attente. Bonne journée !</p> : (
-          <ul className="divide-y divide-nuit-50">
-            {data.afaire.map((x) => (
-              <li key={x.cle}><Link to={x.lien} className="flex items-center gap-3 py-2.5 text-sm hover:text-or-600">
-                <span className="flex h-7 min-w-7 items-center justify-center rounded-full bg-or px-2 text-xs font-bold text-white">{x.nombre}</span>
-                <span className="flex-1">{x.texte}</span><ChevronRight className="h-4 w-4 text-nuit-600/40" /></Link></li>
-            ))}
-          </ul>
-        )}
-      </section>
-    ),
+    // Une seule liste « À traiter » : dans « Ma journée » pour les prêtres, ici pour les autres
+    afaire: () => !journee && data.afaire && <ATraiter afaire={data.afaire} />,
     fete: () => !journee && <FeteEtIntentions />,
     demandes: () => peut('dossiers') && (
       <section className="carte p-5">
@@ -113,11 +101,11 @@ export default function Accueil() {
         <p className="mt-1 flex min-w-0 items-center gap-1.5 text-sm text-nuit-600/80">
           <span className="shrink-0 first-letter:uppercase sm:hidden">{new Date().toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })}</span>
           <span className="hidden shrink-0 first-letter:uppercase sm:inline">{jourLong(new Date())}</span>
-          {fete?.fete && <><span className="shrink-0">·</span><span className="h-2.5 w-2.5 shrink-0 rounded-full border border-nuit-100" style={{ background: COULEURS[fete.couleur] || '#ddd' }} title={`Couleur liturgique : ${fete.couleur}`} /><span className="truncate" title={fete.fete}>{fete.fete}</span></>}
+          {fete?.fete && !journee && <><span className="shrink-0">·</span><span className="h-2.5 w-2.5 shrink-0 rounded-full border border-nuit-100" style={{ background: COULEURS[fete.couleur] || '#ddd' }} title={`Couleur liturgique : ${fete.couleur}`} /><span className="truncate" title={fete.fete}>{fete.fete}</span></>}
         </p>
       </div>
       {/* Ma journée (prêtres) et « À traiter », puis les autres espaces de l'appli */}
-      {journee && <div className="-mt-3 mb-5"><MaJournee /></div>}
+      {journee && <div className="-mt-3 mb-5"><MaJournee afaire={data?.afaire} /></div>}
       <div className="mb-5"><Espaces /></div>
       <Erreur erreur={erreur} reessayer={recharger} />
       {chargement && !data ? <Chargement /> : data && (
@@ -127,13 +115,13 @@ export default function Accueil() {
           {!lignes.length && <p className="text-sm text-nuit-600/70">Tous les blocs sont masqués. « Personnaliser » pour en afficher.</p>}
         </div>
       )}
-      {perso && <Personnaliser prefs={prefs} onFermer={() => setPerso(false)} onEnregistre={(b) => { setData((x) => ({ ...x, blocs: b })); setPerso(false) }} />}
+      {perso && <Personnaliser journee={journee} prefs={prefs} onFermer={() => setPerso(false)} onEnregistre={(b) => { setData((x) => ({ ...x, blocs: b })); setPerso(false) }} />}
     </>
   )
 }
 
 /** Choisir l'ordre des blocs de l'accueil et ceux à masquer (retenu pour l'utilisateur, sur tous ses appareils). */
-function Personnaliser({ prefs, onFermer, onEnregistre }) {
+function Personnaliser({ prefs, journee, onFermer, onEnregistre }) {
   const notifier = useNotif()
   const [ordre, setOrdre] = useState(prefs.ordre)
   const [masques, setMasques] = useState(prefs.masques)
@@ -149,7 +137,7 @@ function Personnaliser({ prefs, onFermer, onEnregistre }) {
       <p className="mb-3 text-sm text-nuit-600">L'ordre et les blocs affichés sont retenus pour vous, sur tous vos appareils.</p>
       <ul className="divide-y divide-nuit-100 rounded-xl border border-nuit-100">
         {ordre.map((b, i) => (
-          <li key={b} className="flex items-center gap-2 px-3 py-2">
+          <li key={b} className={`flex items-center gap-2 px-3 py-2 ${journee && (b === 'afaire' || b === 'fete') ? 'hidden' : ''}`}>
             <label className="flex flex-1 cursor-pointer items-center gap-2 text-sm"><input type="checkbox" className="h-4 w-4 accent-[#521a22]" checked={!masques.includes(b)} onChange={(e) => setMasques(e.target.checked ? masques.filter((x) => x !== b) : [...masques, b])} />
               <span className={masques.includes(b) ? 'text-nuit-600/75 line-through' : ''}>{BLOCS[b]}</span></label>
             <button className="btn-clair px-2 py-1" disabled={i === 0} onClick={() => bouger(i, -1)} aria-label="Monter"><ArrowUp className="h-4 w-4" /></button>

@@ -81,7 +81,7 @@ export function ZoneCelebration({ intention, onMaj, compact }) {
       {peutAttribuer && (choix
         ? <select autoFocus className="champ w-auto py-1.5 text-sm" defaultValue="" onChange={(e) => e.target.value && celebrer(e.target.value)} onBlur={() => setChoix(false)}>
           <option value="">— Célébrée par…</option>{celebrants(utilisateurs).map((c) => <option key={c.cle} value={c.cle}>{c.nom}</option>)}</select>
-        : <button className="text-xs text-nuit-600 underline" onClick={() => setChoix(true)}>Un autre prêtre…</button>)}
+        : <button className="cible-doigt inline-flex items-center text-xs text-nuit-600 underline" onClick={() => setChoix(true)}>Un autre prêtre…</button>)}
     </div>
   )
 }
