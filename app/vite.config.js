@@ -12,7 +12,7 @@ export default defineConfig({
       strategies: 'injectManifest',
       srcDir: 'src',
       filename: 'sw.js',
-      injectManifest: { globPatterns: ['**/*.{js,css,html,svg,png}', '**/*-latin-*.woff2', 'livret/*.ttf'], // Outils lourds (PDF, éditeur du site, MP3, aperçu de démonstration) : pas téléchargés à l'installation,
+      injectManifest: { globPatterns: ['**/*.{js,css,html,svg,png}', 'sacristie/*.jpg', '**/*-latin-*.woff2', 'livret/*.ttf'], // Outils lourds (PDF, éditeur du site, MP3, aperçu de démonstration) : pas téléchargés à l'installation,
       // mais au premier usage, puis gardés sur l'appareil (voir « outils-v1 » dans sw.js)
       globIgnores: ['**/{pdf.worker,pdf-,jspdf,index.es-,purify.es-,html2canvas,svg2pdf,lamejs-,SiteTuile-,demo-,UTIF-}*', '{premiere-communion,profession-de-foi,demande-bapteme,demande-mariage,bapteme-adulte,confirmation-adulte,accord-bapteme,certificat-parrain,confirmation-jeunes,depot,lettre-recommandation,fraternite,rejoindre,retraite,paiement,livres,rendez-vous,40-heures,formulaires}/**'] },
       includeAssets: ['logo.png', 'logo-128.png', 'apple-touch-icon.png'],
