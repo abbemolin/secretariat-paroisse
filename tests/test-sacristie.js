@@ -84,5 +84,12 @@ err(() => A('sacristie.privee', { date: jour(1), heure: '07:30', type: 'Défunt'
 err(() => A('sacristie.privee', { date: jour(-1), heure: '07:30', type: 'Défunt', texte: 'X', celebrant: '' }), /Prêtre inconnu/, 'prêtre obligatoire');
 err(() => A('sacristie.inconnue', {}), /Action inconnue/, 'action inconnue');
 
+// Rapport de la tablette (surveillance)
+A('sacristie.etat', { rapport: { batterie: 83.6, charge: true, veille: true, version: 'index-x.js' } });
+const rp = sacRapportLire_();
+verif(rp.rapport.batterie === 84 && rp.rapport.charge === true && rp.rapport.veille === true && !rp.horsLigne, 'rapport de la tablette enregistré, en ligne');
+// Hier : intentions envoyées pour le rappel des messes non déclarées
+verif(typeof A('sacristie.etat').intentions !== 'undefined', 'état toujours lisible avec le rapport');
+
 console.log('tests/test-sacristie.js : ' + ok + ' vérifications réussies, ' + ko + ' échec(s)');
 if (ko) process.exit(1);

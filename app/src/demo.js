@@ -685,6 +685,7 @@ export async function demoApi(action, p) {
     case 'newsletter.programmer': { const d = new Date(); d.setDate(d.getDate() + ((7 - d.getDay()) % 7 || 7)); d.setHours(12, 0, 0, 0); return (etat.nlCampagne = { id: 101, lundi: p.lundi, sujet: p.sujet, envoi_le: d.toISOString(), par: moi.nom, statut: 'queued' }) }
     case 'newsletter.annuler': etat.nlCampagne = null; return true
     case 'newsletter.test': return { adresses: ['cure@croix-glorieuse.org'] }
+    case 'sacmsg.rapport': return { rapport: { le: new Date(Date.now() - 4 * 60000).toISOString(), batterie: 84, charge: true, veille: true, version: 'demo' }, minutes: 4, horsLigne: false, seuil: 60 }
     case 'sacmsg.lire': return etat.sacmsg || null
     case 'sacmsg.envoyer': return (etat.sacmsg = { id: Date.now(), texte: String(p.texte || '').trim(), auteur: 'Démo', cree_le: new Date().toISOString() })
     case 'newsletter.reglages': case 'newsletter.reglagesEcrire': return { liste: 3, jour: 0, heure: '12:00', expediteur_nom: 'Paroisse La Croix Glorieuse', expediteur_email: 'secretariat@croix-glorieuse.org', supabase_url: 'https://pmeaimfcwtykhqtueomd.supabase.co', adresses_test: 'cure@croix-glorieuse.org', supabase_secret_ok: false, brevo_ok: true, prochain_envoi: new Date(Date.now() + 3 * 86400000).toISOString() }
