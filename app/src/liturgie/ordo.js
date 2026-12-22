@@ -51,9 +51,10 @@ export function prefaceSelonRegles(brute, { dimanche = false, titre = '' } = {},
 const sansBalises = (h) => String(h || '').replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim()
 
 /** { gloria, credo, preface } d'après le propre de la messe principale (préface : nom brut, en français). */
-export function detailsMesse(fichier) {
+export function detailsMesse(fichier, idx) {
   if (!fichier?.messes?.length) return null
-  const m = fichier.messes[fichier.principal || 0]
+  const m = fichier.messes[idx ?? (fichier.principal || 0)]
+  if (!m) return null
   const res = { gloria: false, credo: false, preface: '' }
   for (const [la] of m.lignes) {
     const t = (la.match(/^\s*<span class="do-titre"><b><i>([^<]+)</) || [])[1]?.trim()
@@ -269,6 +270,17 @@ export async function details(iso, r = regles()) {
     if (k.preface) dm.preface = k.preface
   }
   return { messe: dm, ...plusieursMesses(messe, iso), vepres: vepres ? detailsVepres(vepres, cd ? titreFrancais(cd.titre_fr || cd.titre) : '', iso, r) : '', magnificat: antMagnificat(vepres) }
+}
+
+/** Les messes du rite romain d'un jour (plusieurs à Noël…) : titre en français, Gloria, Credo, préface de chacune. */
+export async function messesDuJourAppMesse(iso, r = regles()) {
+  const [y, m, d] = iso.split('-')
+  const f = await lireFichier(`data/messe/${y}/${m}-${d}.json`).catch(() => null)
+  return (f?.messes || []).map((x, idx) => ({ x, idx })).filter(({ x }) => !x.smmd).map(({ x, idx }) => {
+    const det = detailsMesse(f, idx)
+    if (det) det.preface = prefaceSelonRegles(det.preface, { dimanche: midi(iso).getDay() === 0, titre: x.titre }, r)
+    return { titre: titreFrancais(x.titre_fr || x.titre), latin: x.titre || '', ...(det || {}) }
+  })
 }
 
 /** Une seule ligne quand la même commémoraison est à la messe et aux Vêpres : « Comm. (messe et Vêpres) : … ». */
