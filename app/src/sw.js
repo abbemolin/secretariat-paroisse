@@ -5,8 +5,10 @@ import { NavigationRoute, registerRoute } from 'workbox-routing'
 self.skipWaiting()
 cleanupOutdatedCaches()
 precacheAndRoute(self.__WB_MANIFEST)
+// L'écran de la sacristie a sa propre page (son manifeste d'appli plein écran)
+registerRoute(new NavigationRoute(createHandlerBoundToURL('sacristie.html'), { allowlist: [/\/sacristie\.html$/] }))
 // Les formulaires publics (formulaires/*.html) ne passent pas par l'appli
-registerRoute(new NavigationRoute(createHandlerBoundToURL('index.html'), { denylist: [/\/(formulaires|premiere-communion|profession-de-foi|demande-bapteme|demande-mariage|bapteme-adulte|confirmation-adulte|accord-bapteme|certificat-parrain|confirmation-jeunes|depot|lettre-recommandation|fraternite|rejoindre|retraite|paiement|livres|rendez-vous|40-heures)\//] }))
+registerRoute(new NavigationRoute(createHandlerBoundToURL('index.html'), { denylist: [/\/(formulaires|premiere-communion|profession-de-foi|demande-bapteme|demande-mariage|bapteme-adulte|confirmation-adulte|accord-bapteme|certificat-parrain|confirmation-jeunes|depot|lettre-recommandation|fraternite|rejoindre|retraite|paiement|livres|rendez-vous|40-heures)\//, /\/sacristie\.html$/] }))
 self.addEventListener('activate', () => self.clients.claim())
 
 // Outils lourds (PDF, éditeur du site, MP3…) : absents de l'installation, gardés sur l'appareil dès leur premier usage

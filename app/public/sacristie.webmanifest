@@ -1,10 +1,10 @@
 {
-  "id": "./sacristie",
+  "id": "./sacristie.html",
   "name": "Sacristie – La Croix glorieuse",
   "short_name": "Sacristie",
   "description": "Écran de la sacristie : Ordo et intentions du jour",
   "lang": "fr",
-  "start_url": "./#/sacristie",
+  "start_url": "./sacristie.html#/sacristie",
   "scope": "./",
   "display": "fullscreen",
   "orientation": "landscape",

@@ -4,6 +4,7 @@ import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
   base: './',
+  build: { rollupOptions: { input: { main: 'index.html', sacristie: 'sacristie.html' } } },
   plugins: [
     react(),
     VitePWA({
@@ -37,6 +38,9 @@ export default defineConfig({
           { name: 'Bible', short_name: 'Bible', url: './#/bible', icons: [{ src: 'icon-192.png', sizes: '192x192', type: 'image/png' }] }
         ]
       }
-    })
+    }),
+    // sacristie.html garde seulement son propre manifeste (appli « Sacristie » en plein écran)
+    { name: 'manifeste-sacristie', enforce: 'post', transformIndexHtml: { order: 'post', handler: (html, ctx) =>
+      /sacristie\.html$/.test(ctx.filename || ctx.path || '') ? html.replace(/<link rel="manifest" href="\.\/manifest\.webmanifest"[^>]*>/g, '') : html } }
   ]
 })
