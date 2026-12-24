@@ -299,6 +299,7 @@ var ROUTES = {
   'annonces.image':        { fn: function (p, s) { return imageAnnonce_(p, s); }, droit: 'annonces' },
   'newsletter.semaine':    { fn: function (p, s) { return semaineNewsletter_(p, s); }, droit: 'annonces' },
   'newsletter.semaineEcrire': { fn: function (p, s) { return ecrireSemaineNewsletter_(p, s); }, droit: 'annonces' },
+  'newsletter.semaineFeuille': { fn: function (p, s) { return semaineVersFeuille_(p, s); }, droit: 'annonces' },
   'newsletter.lire':       { fn: function (p, s) { return lireNewsletter_(p, s); }, droit: 'annonces' },
   'newsletter.brouillon':  { fn: function (p, s) { return ecrireBrouillonNewsletter_(p, s); }, droit: 'annonces' },
   'newsletter.programmer': { fn: function (p, s) { return programmerNewsletter_(p, s); }, droit: 'annonces' },
