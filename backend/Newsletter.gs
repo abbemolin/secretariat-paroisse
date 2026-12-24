@@ -273,40 +273,6 @@ function ecrireSemaineNewsletter_(p, s) {
   });
 }
 
-// ─── Semaine → feuille de messe ───
-// La feuille de messe est composée hors de l'appli, à partir du dossier « Feuilles de messe » du Drive paroisse.
-// La semaine telle qu'elle est à l'écran (retouches comprises) y est déposée dans « Calendriers/semaine_AAAA-MM-JJ.json ».
-var FEUILLES_MESSE_DOSSIER = '1UVrlxD7_k2QntTykjM4eEtVLmMwFO6VD';
-function dossierCalendriersFeuille_() {
-  var racine = DriveApp.getFolderById(props_().getProperty('DOSSIER_FEUILLES_MESSE') || FEUILLES_MESSE_DOSSIER);
-  var it = racine.getFoldersByName('Calendriers');
-  return it.hasNext() ? it.next() : racine.createFolder('Calendriers');
-}
-function semaineVersFeuille_(p, s) {
-  var lundi = lundiValide_(p.lundi);
-  if (!Array.isArray(p.jours) || p.jours.length !== 7) throw erreur_('INVALIDE', 'La semaine est incomplète.');
-  var jours = p.jours.map(function (j) {
-    j = j || {};
-    return {
-      iso: String(j.iso || ''), dateFr: String(j.dateFr || ''), sousTitre: j.sousTitre ? String(j.sousTitre) : '', couleur: j.couleur ? String(j.couleur) : '',
-      notes: (j.notes || []).map(function (n) { return typeof n === 'object' && n ? { html: String(n.html || ''), textAlign: String(n.textAlign || '') } : { html: String(n || ''), textAlign: '' }; }),
-      horaires: (j.horaires || []).map(function (h) {
-        h = h || {};
-        return { heure: String(h.heure || ''), label: String(h.label || ''), labelHtml: String(h.labelHtml || ''), bold: !!h.bold, underline: !!h.underline, textAlign: String(h.textAlign || '') };
-      })
-    };
-  });
-  var nom = 'semaine_' + lundi + '.json';
-  var contenu = JSON.stringify({ lundi: lundi, par: s.nom, le: maintenant_(), jours: jours }, null, 1);
-  return verrou_(function () {
-    var dossier = dossierCalendriersFeuille_(), it = dossier.getFilesByName(nom), f;
-    if (it.hasNext()) { f = it.next(); f.setContent(contenu); }
-    else f = dossier.createFile(nom, contenu, 'text/plain');
-    journaliser_(s, 'Feuille de semaine envoyée vers la feuille de messe', lundi);
-    return { nom: nom, lien: f.getUrl(), le: maintenant_() };
-  });
-}
-
 // ─── Newsletter ───
 
 function lireNewsletter_(p) {
