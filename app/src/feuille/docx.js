@@ -75,13 +75,16 @@ export async function docxFeuille(f, mise = {}, partition = null) {
   const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, AlignmentType, BorderStyle, ImageRun, LineRuleType, VerticalAlign,
     HorizontalPositionRelativeFrom, VerticalPositionRelativeFrom, TextWrappingType, TextWrappingSide } = D
   const anSz = Math.round((mise.corpsAnnonces || CORPS) * 2), calSz = Math.round((mise.corpsCalendrier || CORPS) * 2), pagesLit = mise.pagesLiturgie || 2
+  // espace ajouté devant un bloc quand la page a de la place (calculé par l'aperçu) : pris par son premier paragraphe
+  let plus = 0
+  const av = (b = 0) => { const x = b + plus; plus = 0; return x }
   const sans = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' }
   const nb = { top: sans, bottom: sans, left: sans, right: sans, insideHorizontal: sans, insideVertical: sans }
   const run = (text, o = {}) => new TextRun({ text, font: F, size: SZ, ...o })
   const LN = (sz = SZ) => ({ line: Math.round(350 * sz / SZ), lineRule: LineRuleType.EXACT })
   // texte sur plusieurs lignes → morceaux avec retours
   const lignes = (texte, o = {}) => String(texte || '').split('\n').flatMap((l, i) => (i ? [new TextRun({ break: 1 })] : []).concat(run(l, o)))
-  const label = (t, ref) => new Paragraph({ keepNext: true, alignment: AlignmentType.CENTER, spacing: { before: 100, after: 30 },
+  const label = (t, ref) => new Paragraph({ keepNext: true, alignment: AlignmentType.CENTER, spacing: { before: av(100), after: 30 },
     children: [new TextRun({ text: String(t).toUpperCase(), font: F, size: 23, bold: true, characterSpacing: 50 }), ...(ref ? [new TextRun({ text: '   ' + ref, font: F, size: 21, italics: true })] : [])] })
   const titrePage = (t, avant = {}) => new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 0, after: 120 }, ...avant, children: [new TextRun({ text: t, font: F, size: 52, characterSpacing: 24 })] })
 
@@ -110,13 +113,13 @@ export async function docxFeuille(f, mise = {}, partition = null) {
   function paroles(cle) {
     const t = f.textes[cle], out = [], z = 30
     const P = (kids, o = {}) => new Paragraph({ alignment: kids.some((k) => k.options?.break) || o.gauche ? AlignmentType.LEFT : AlignmentType.JUSTIFIED, keepNext: !!o.suite, spacing: { before: o.avant || 0, after: o.apres ?? 40, ...LN(z) }, children: kids })
-    if (EMPLACEMENTS[cle]?.neuf) out.push(new Paragraph({ keepNext: true, alignment: AlignmentType.CENTER, spacing: { before: 70, after: 0 }, children: [run('9h :', { italics: true, size: 28 })] }))
+    if (EMPLACEMENTS[cle]?.neuf) out.push(new Paragraph({ keepNext: true, alignment: AlignmentType.CENTER, spacing: { before: av(70), after: 0 }, children: [run('9h :', { italics: true, size: 28 })] }))
     const R = t.refrain || []
-    R.forEach((r, i) => out.push(P(lignes(r, { bold: true, size: z }), { avant: i ? 0 : 60, apres: i === R.length - 1 ? 60 : 0, suite: true })))
+    R.forEach((r, i) => out.push(P(lignes(r, { bold: true, size: z }), { avant: i ? 0 : av(60), apres: i === R.length - 1 ? 60 : 0, suite: true })))
     const C = (t.couplets || []).map((c, n) => {
       const num = t.nonum ? [] : [run(`${n + 1}. `, { bold: true, size: z })]
-      if (c && typeof c === 'object') return P([...num, ...lignes(c.la, { size: z }), ...(c.fr ? [new TextRun({ break: 1 }), ...lignes(c.fr, { italics: true, size: z })] : [])], { apres: 70, gauche: true })
-      return P([...num, ...lignes(c, { size: z })], { apres: 50 })
+      if (c && typeof c === 'object') return P([...num, ...lignes(c.la, { size: z }), ...(c.fr ? [new TextRun({ break: 1 }), ...lignes(c.fr, { italics: true, size: z })] : [])], { apres: 70, gauche: true, avant: n ? 0 : av() })
+      return P([...num, ...lignes(c, { size: z })], { apres: 50, avant: n ? 0 : av() })
     })
     if ((t.colonnes || 1) < 2 || C.length < 2) return out.concat(C)
     const h = Math.ceil(C.length / 2), a = 5153, b = W - a
@@ -128,6 +131,7 @@ export async function docxFeuille(f, mise = {}, partition = null) {
   // ── Pages 1 et 2 : la liturgie ──
   const corps = []
   for (const B of blocsLiturgie(f)) {
+    plus = Math.round((mise.espaces?.[B.k] || 0) * 20)
     if (B.t === 'titre') {
       const t = String(f.titre || '').toUpperCase()
       corps.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 0, after: 60 }, children: [new TextRun({ text: t, font: F, size: tailleTitre(t), characterSpacing: 24 })] }))
@@ -137,7 +141,7 @@ export async function docxFeuille(f, mise = {}, partition = null) {
         if (EMPLACEMENTS[c]?.neuf) kids.push(run((i ? ' — ' : '') + '9h : ', { italics: true, size: 28 }))
         kids.push(run(String(f.chants[c] || '').trim(), { bold: true, size: 28 }))
       })
-      corps.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 70, after: 30 }, children: kids }))
+      corps.push(new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: av(70), after: 30 }, children: kids }))
     } else if (B.t === 'paroles') corps.push(...paroles(B.cle))
     else if (B.t === 'introit') {
       const p = piece(f, 'Introitus')
@@ -169,6 +173,8 @@ export async function docxFeuille(f, mise = {}, partition = null) {
   if (A.length) {
     corps.push(...sauts(2 - pagesLit))
     corps.push(titrePage('ANNONCES', pagesLit <= 2 ? { pageBreakBefore: true } : { spacing: { before: 200, after: 100 } }))
+    plus = 0
+    const espA = Math.round((mise.espaceAnnonces || 0) * 20)
     A.forEach((a) => {
       const ps = String(a.texte || '').split('\n')
       ps.forEach((p, i) => {
@@ -176,7 +182,7 @@ export async function docxFeuille(f, mise = {}, partition = null) {
         if (i === 0 && a.titre) kids.push(run(a.titre + (p ? '. ' : '.'), { bold: true, size: anSz }))
         kids.push(run(p, { size: anSz }))
         if (fin && a.lien) kids.push(run('  ' + a.lien, { italics: true, size: anSz }))
-        corps.push(new Paragraph({ alignment: AlignmentType.JUSTIFIED, spacing: { before: 0, after: Math.round((fin ? 110 : 20) * anSz / SZ), ...LN(anSz) }, children: kids }))
+        corps.push(new Paragraph({ alignment: AlignmentType.JUSTIFIED, spacing: { before: i ? 0 : espA, after: Math.round((fin ? 110 : 20) * anSz / SZ), ...LN(anSz) }, children: kids }))
       })
     })
   } else if (J.length) corps.push(...sauts(3 - pagesLit))
