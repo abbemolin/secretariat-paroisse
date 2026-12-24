@@ -13,7 +13,7 @@ import { bornesSemaine, construireSemaine, telecharger } from '../annonces/semai
 import { EMPLACEMENTS, LISTES, MARIALES } from '../feuille/chants.js'
 import { CORPS, CORPS_MIN_ANNONCES, CORPS_MIN_CALENDRIER, PAGE, LARGEUR, HAUTEUR, prochainDimanche, lundiApres, annoncesPour, joursPour, nouvelleFeuille,
   blocsLiturgie, piece, annoncesIncluses, nomFichier } from '../feuille/modele.js'
-import { docxFeuille, partitionPng, tailleTitre } from '../feuille/docx.js'
+import { docxFeuille, partitionPng, tailleTitre, reductionLigne, COL_HEURE } from '../feuille/docx.js'
 
 const MARIALE = { Alma: 0, AveRegina: 1, ReginaCaeli: 2, Salve: 3 }
 const PRUDENCE = 0.95   // Word ne coupe pas les lignes exactement comme le navigateur : on garde une marge
@@ -121,20 +121,20 @@ function Annonces({ f, maj, fige, suite }) {
   </div>
 }
 
-function Calendrier({ f, maj, fige }) {
+function Calendrier({ f, maj, fige, corps = CORPS }) {
   const J = (f.jours || [])
   if (!J.some((j) => j.date)) return null
   return <div style={{ lineHeight: 1.3 }}>
     <div style={{ textAlign: 'center', fontSize: 'min(26px, 1.6em)', letterSpacing: '0.075em', marginBottom: '0.3em' }}>CALENDRIER DE LA SEMAINE</div>
     {J.map((j, n) => j.date ? <div key={n}>
-      <div style={{ textAlign: 'center', margin: '0.47em 0 0.06em' }}>
+      <div style={{ textAlign: 'left', margin: '0.47em 0 0.06em' }}>
         <T fige={fige} v={j.date} on={(x) => maj((d) => { d.jours[n].date = x })} style={{ fontWeight: 700, fontSize: '0.72em', letterSpacing: '0.15em', textTransform: 'uppercase' }} />
         {(j.fete || !fige) && <T fige={fige} v={j.fete} on={(x) => maj((d) => { d.jours[n].fete = x })} vide="fête du jour" style={{ fontStyle: 'italic', fontSize: '0.84em', marginLeft: '0.7em' }} />}
       </div>
-      {(j.notes || []).map((x, k) => (x || !fige) && <div key={'n' + k} style={{ textAlign: 'center', fontStyle: 'italic' }}><T fige={fige} v={x} on={(y) => maj((d) => { d.jours[n].notes[k] = y; d.jours[n].notes = d.jours[n].notes.filter(Boolean) })} /></div>)}
-      {(j.lignes || []).map((l, k) => <div key={k} style={{ display: 'flex' }}>
-        <div style={{ width: '30%', textAlign: 'right', paddingRight: '0.53em', boxSizing: 'border-box', flex: 'none' }}><T fige={fige} v={l.heure} on={(x) => maj((d) => { d.jours[n].lignes[k].heure = x; nettoyer(d.jours[n]) })} vide="heure" /></div>
-        <div style={{ flex: 1, fontWeight: l.gras ? 700 : 400 }}><T fige={fige} v={l.texte} on={(x) => maj((d) => { d.jours[n].lignes[k].texte = x; nettoyer(d.jours[n]) })} vide="texte" /></div>
+      {(j.notes || []).map((x, k) => (x || !fige) && <div key={'n' + k} style={{ textAlign: 'left', fontStyle: 'italic' }}><T fige={fige} v={x} on={(y) => maj((d) => { d.jours[n].notes[k] = y; d.jours[n].notes = d.jours[n].notes.filter(Boolean) })} /></div>)}
+      {(j.lignes || []).map((l, k) => <div key={k} style={{ display: 'flex', alignItems: 'baseline' }}>
+        <div style={{ width: COL_HEURE * 100 + '%', textAlign: 'left', paddingRight: '0.53em', boxSizing: 'border-box', flex: 'none' }}><T fige={fige} v={l.heure} on={(x) => maj((d) => { d.jours[n].lignes[k].heure = x; nettoyer(d.jours[n]) })} vide="heure" /></div>
+        <div style={{ flex: 1, minWidth: 0, fontWeight: l.gras ? 700 : 400, fontSize: reductionLigne(l.texte, l.gras, corps) + 'em' }}><T fige={fige} v={l.texte} on={(x) => maj((d) => { d.jours[n].lignes[k].texte = x; nettoyer(d.jours[n]) })} vide="texte" /></div>
       </div>)}
     </div> : null)}
   </div>
@@ -291,7 +291,7 @@ export default function FeuilleMesse() {
   const feuillets = mise.pages.map((ks, i) => <>{ks.map((k) => rendu(k))}{suite && i === 2 && <div style={{ fontSize: mise.corpsAnnonces }}><Annonces f={f} maj={maj} suite /></div>}</>)
   while (feuillets.length < 2 && (A.length || aCal)) feuillets.push(null)
   if (!suite && (A.length || aCal)) feuillets.push(A.length ? <div style={{ fontSize: mise.corpsAnnonces }}><Annonces f={f} maj={maj} /></div> : null)
-  if (aCal) feuillets.push(<div style={{ fontSize: mise.corpsCalendrier }}><Calendrier f={f} maj={maj} /></div>)
+  if (aCal) feuillets.push(<div style={{ fontSize: mise.corpsCalendrier }}><Calendrier f={f} maj={maj} corps={mise.corpsCalendrier} /></div>)
   const titresParoles = Object.keys(paroles).sort((a, b) => a.localeCompare(b, 'fr'))
 
   return <div>

@@ -61,10 +61,18 @@ export function tailleTitre(texte, max = 26, espace = 1.2) {
   return Math.round(s * 2)
 }
 
+/** Part du corps (1 = inchangé) à donner à une ligne du calendrier pour qu'elle tienne sur une seule ligne de `largeur` points. */
+export const COL_HEURE = 0.15
+export function reductionLigne(texte, gras, corps, largeur = (W / 20) * (1 - COL_HEURE)) {
+  const x = document.createElement('canvas').getContext('2d'); x.font = `${gras ? '700 ' : ''}100px ${FAMILLE}`
+  const l = x.measureText(String(texte || '')).width * corps / 100
+  return l <= largeur * 0.98 ? 1 : Math.max(0.5, largeur * 0.98 / l)
+}
+
 export async function docxFeuille(f, mise = {}, partition = null) {
   await chargerPolices()
   const D = await import('docx')
-  const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, AlignmentType, BorderStyle, ImageRun, LineRuleType, VerticalAlign, PageBreak,
+  const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, AlignmentType, BorderStyle, ImageRun, LineRuleType, VerticalAlign,
     HorizontalPositionRelativeFrom, VerticalPositionRelativeFrom, TextWrappingType, TextWrappingSide } = D
   const anSz = Math.round((mise.corpsAnnonces || CORPS) * 2), calSz = Math.round((mise.corpsCalendrier || CORPS) * 2), pagesLit = mise.pagesLiturgie || 2
   const sans = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' }
@@ -157,7 +165,7 @@ export async function docxFeuille(f, mise = {}, partition = null) {
 
   // ── Page 3 : les annonces (à la suite de la liturgie seulement si elle occupe déjà trois pages) ──
   const A = annoncesIncluses(f), J = (f.jours || []).filter((j) => j.date)
-  const sauts = (n) => Array.from({ length: Math.max(0, n) }, () => new Paragraph({ children: [new PageBreak()] }))
+  const sauts = (n) => Array.from({ length: Math.max(0, n) }, () => new Paragraph({ pageBreakBefore: true, children: [run('\u00a0')] }))   // page laissée blanche
   if (A.length) {
     corps.push(...sauts(2 - pagesLit))
     corps.push(titrePage('ANNONCES', pagesLit <= 2 ? { pageBreakBefore: true } : { spacing: { before: 200, after: 100 } }))
@@ -175,16 +183,16 @@ export async function docxFeuille(f, mise = {}, partition = null) {
 
   // ── Page 4 : le calendrier de la semaine, toujours sur cette seule page ──
   if (J.length) {
-    const z = calSz, k = z / SZ, wH = Math.round(W * 0.30), wL = W - wH
+    const z = calSz, k = z / SZ, wH = Math.round(W * COL_HEURE), wL = W - wH
     corps.push(new Paragraph({ pageBreakBefore: true, alignment: AlignmentType.CENTER, spacing: { before: 0, after: Math.round(100 * k) }, children: [new TextRun({ text: 'CALENDRIER DE LA SEMAINE', font: F, size: Math.min(52, Math.round(z * 1.6)), characterSpacing: 24 })] }))
     J.forEach((j) => {
-      corps.push(new Paragraph({ keepNext: true, alignment: AlignmentType.CENTER, spacing: { before: Math.round(150 * k), after: Math.round(20 * k) }, children: [
+      corps.push(new Paragraph({ keepNext: true, alignment: AlignmentType.LEFT, spacing: { before: Math.round(150 * k), after: Math.round(20 * k) }, children: [
         new TextRun({ text: String(j.date).toUpperCase(), font: F, size: Math.round(z * 0.72), bold: true, characterSpacing: Math.round(50 * k) }),
         ...(j.fete ? [new TextRun({ text: '   ' + j.fete, font: F, size: Math.round(z * 0.84), italics: true })] : [])] }))
-      ;(j.notes || []).filter(Boolean).forEach((n) => corps.push(new Paragraph({ keepNext: true, alignment: AlignmentType.CENTER, spacing: { before: 0, after: 0 }, children: [run(n, { size: z, italics: true })] })))
+      ;(j.notes || []).filter(Boolean).forEach((n) => corps.push(new Paragraph({ keepNext: true, alignment: AlignmentType.LEFT, spacing: { before: 0, after: 0 }, children: [run(n, { size: z, italics: true })] })))
       const rows = (j.lignes || []).filter((l) => l.heure || l.texte).map((l) => new TableRow({ cantSplit: true, children: [
-        new TableCell({ width: { size: wH, type: WidthType.DXA }, borders: nb, margins: { top: 0, bottom: 0, left: 0, right: Math.round(170 * k) }, children: [new Paragraph({ alignment: AlignmentType.RIGHT, spacing: { before: 0, after: 0 }, children: [run(l.heure || '', { size: z })] })] }),
-        new TableCell({ width: { size: wL, type: WidthType.DXA }, borders: nb, margins: { top: 0, bottom: 0, left: 0, right: 0 }, children: [new Paragraph({ spacing: { before: 0, after: 0 }, children: [run(String(l.texte || '').replace(/✝/g, '†'), { size: z, bold: !!l.gras })] })] })] }))
+        new TableCell({ width: { size: wH, type: WidthType.DXA }, borders: nb, margins: { top: 0, bottom: 0, left: 0, right: Math.round(170 * k) }, children: [new Paragraph({ alignment: AlignmentType.LEFT, spacing: { before: 0, after: 0 }, children: [run(l.heure || '', { size: z })] })] }),
+        new TableCell({ width: { size: wL, type: WidthType.DXA }, borders: nb, verticalAlign: VerticalAlign.CENTER, margins: { top: 0, bottom: 0, left: 0, right: 0 }, children: [new Paragraph({ spacing: { before: 0, after: 0 }, children: [run(String(l.texte || '').replace(/✝/g, '†'), { size: Math.floor(z * reductionLigne(l.texte, l.gras, z / 2)), bold: !!l.gras })] })] })] }))
       if (rows.length) corps.push(new Table({ width: { size: W, type: WidthType.DXA }, columnWidths: [wH, wL], borders: nb, rows }))
     })
   }
