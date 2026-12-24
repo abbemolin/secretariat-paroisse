@@ -16,6 +16,7 @@ import { CORPS, CORPS_MIN_ANNONCES, CORPS_MIN_CALENDRIER, PAGE, LARGEUR, HAUTEUR
 import { docxFeuille, partitionPng, tailleTitre, reductionLigne, COL_HEURE } from '../feuille/docx.js'
 
 const MARIALE = { Alma: 0, AveRegina: 1, ReginaCaeli: 2, Salve: 3 }
+const ESPACE_MAX = 9      // pt ajoutés au plus entre deux éléments (une demi-ligne), quand la page a de la place
 const PRUDENCE = 0.95   // Word ne coupe pas les lignes exactement comme le navigateur : on garde une marge
 
 /** Texte modifiable sur place ; relu à la sortie du champ. */
@@ -108,12 +109,12 @@ function Colonnes({ p, on, fige }) {
 }
 
 /** Annonces : tailles en « em », pour que le corps puisse être réduit d'un bloc. */
-function Annonces({ f, maj, fige, suite }) {
+function Annonces({ f, maj, fige, suite, espace = 0 }) {
   const A = annoncesIncluses(f)
   if (!A.length) return null
   return <div>
     <div style={{ textAlign: 'center', fontSize: 26, letterSpacing: 1.2, lineHeight: 1.25, margin: suite ? '10px 0 5px' : '0 0 6px' }}>ANNONCES</div>
-    {A.map((a) => { const i = f.annonces.indexOf(a); return <div key={i} style={{ textAlign: 'justify', lineHeight: 1.094, marginBottom: '0.34em' }}>
+    {A.map((a) => { const i = f.annonces.indexOf(a); return <div key={i} style={{ textAlign: 'justify', lineHeight: 1.094, marginBottom: '0.34em', paddingTop: espace }}>
       <T fige={fige} v={a.titre} on={(x) => maj((d) => { d.annonces[i].titre = x.replace(/\n/g, ' ') })} vide="Titre" style={{ fontWeight: 700 }} /><b>{a.titre ? '. ' : ''}</b>
       <T fige={fige} v={a.texte} on={(x) => maj((d) => { d.annonces[i].texte = x })} vide="Texte" />
       {(a.lien || !fige) && <>{'  '}<T fige={fige} v={a.lien} on={(x) => maj((d) => { d.annonces[i].lien = x.trim() })} vide="lien" style={{ fontStyle: 'italic' }} /></>}
@@ -155,7 +156,7 @@ export default function FeuilleMesse() {
   const [erreur, setErreur] = useState(null)
   const [paroles, setParoles] = useState({})
   const [source, setSource] = useState(null)       // GABC de l'antienne d'introït, prêt à graver
-  const [mise, setMise] = useState({ pages: [[]], pagesLiturgie: 1, corpsAnnonces: CORPS, corpsCalendrier: CORPS, reste3: 0, souci: '' })
+  const [mise, setMise] = useState({ pages: [[]], pagesLiturgie: 1, espaces: {}, espaceAnnonces: 0, corpsAnnonces: CORPS, corpsCalendrier: CORPS, reste3: 0, souci: '' })
   const [etat, setEtat] = useState('')
   const [occupe, setOccupe] = useState('')
   const [pret, setPret] = useState(false)          // polices chargées
@@ -224,13 +225,16 @@ export default function FeuilleMesse() {
   useLayoutEffect(() => {
     if (!f || !pret || !mLit.current) return
     const calculer = () => {
-      const H = HAUTEUR * PRUDENCE, pages = [[]]
+      const H = HAUTEUR * PRUDENCE, pages = [[]], pris = [0]
       let y = 0
       ;[...mLit.current.children].forEach((el) => {
         const h = el.getBoundingClientRect().height
-        if (y + h > H && pages[pages.length - 1].length) { pages.push([]); y = 0 }
-        pages[pages.length - 1].push(el.dataset.k); y += h
+        if (y + h > H && pages[pages.length - 1].length) { pages.push([]); pris.push(0); y = 0 }
+        pages[pages.length - 1].push(el.dataset.k); y += h; pris[pris.length - 1] = y
       })
+      // la place libre de chaque page est répartie entre ses éléments (sauf la ligne du Canon, qui reste collée à la préface)
+      const espaces = {}
+      const aerer = (ks, libre) => { const c = ks.slice(1).filter((k) => k !== 'canon'); const e = c.length ? Math.max(0, Math.min(ESPACE_MAX, Math.floor(libre / c.length * 2) / 2)) : 0; c.forEach((k) => { espaces[k] = e }); return e * c.length }
       const pagesLiturgie = pages.length, reste3 = pagesLiturgie === 3 ? H - y : H
       const reduire = (el, place, min) => {
         if (!el || !el.firstChild) return CORPS
@@ -239,11 +243,23 @@ export default function FeuilleMesse() {
         el.style.fontSize = s + 'px'
         return el.getBoundingClientRect().height <= place ? s : 0
       }
-      const corpsAnnonces = reduire(mAnn.current, reste3, CORPS_MIN_ANNONCES), corpsCalendrier = reduire(mCal.current, H, CORPS_MIN_CALENDRIER)
+      const nA = annoncesIncluses(f).length
+      let corpsAnnonces, espaceAnnonces = 0
+      if (pagesLiturgie === 3) {
+        // les annonces suivent la liturgie sur la page 3 : elles prennent d'abord leur place, le reste aère la page
+        corpsAnnonces = reduire(mAnn.current, reste3, CORPS_MIN_ANNONCES)
+        const hA = nA && mAnn.current ? mAnn.current.getBoundingClientRect().height : 0
+        pages.forEach((ks, i) => aerer(ks, (H - pris[i] - (i === 2 ? hA : 0)) * 0.9))
+      } else {
+        pages.forEach((ks, i) => aerer(ks, (H - pris[i]) * 0.9))
+        corpsAnnonces = reduire(mAnn.current, H, CORPS_MIN_ANNONCES)
+        if (nA && corpsAnnonces) espaceAnnonces = Math.max(0, Math.min(ESPACE_MAX, Math.floor((H - mAnn.current.getBoundingClientRect().height) * 0.9 / nA * 2) / 2))
+      }
+      const corpsCalendrier = reduire(mCal.current, H, CORPS_MIN_CALENDRIER)
       const souci = pagesLiturgie > 3 ? 'La liturgie occupe plus de trois pages : retirez un chant donné en entier ou raccourcissez un texte.'
         : !corpsAnnonces ? (pagesLiturgie === 3 ? 'La liturgie occupe trois pages : il ne reste pas assez de place pour les annonces. Retirez des annonces ou un chant donné en entier.' : 'Les annonces ne tiennent pas sur une page, même en petits caractères : retirez-en ou raccourcissez-les.')
           : !corpsCalendrier ? 'Le calendrier ne tient pas sur la page 4, même en très petits caractères : raccourcissez-le.' : ''
-      const m = { pages, pagesLiturgie, corpsAnnonces: corpsAnnonces || CORPS_MIN_ANNONCES, corpsCalendrier: corpsCalendrier || CORPS_MIN_CALENDRIER, souci }
+      const m = { pages, pagesLiturgie, espaces, espaceAnnonces, corpsAnnonces: corpsAnnonces || CORPS_MIN_ANNONCES, corpsCalendrier: corpsCalendrier || CORPS_MIN_CALENDRIER, souci }
       setMise((x) => (JSON.stringify(x) === JSON.stringify(m) ? x : m))
     }
     calculer()
@@ -286,11 +302,11 @@ export default function FeuilleMesse() {
 
   const A = annoncesIncluses(f), aCal = (f.jours || []).some((j) => j.date)
   const parCle = Object.fromEntries(blocs.map((b) => [b.k, b]))
-  const rendu = (k, fige) => parCle[k] && <div key={k} data-k={k}><Bloc b={parCle[k]} f={f} maj={maj} source={source} fige={fige} /></div>
+  const rendu = (k, fige) => parCle[k] && <div key={k} data-k={k} style={fige ? null : { paddingTop: mise.espaces?.[k] || 0 }}><Bloc b={parCle[k]} f={f} maj={maj} source={source} fige={fige} /></div>
   const suite = mise.pagesLiturgie === 3
   const feuillets = mise.pages.map((ks, i) => <>{ks.map((k) => rendu(k))}{suite && i === 2 && <div style={{ fontSize: mise.corpsAnnonces }}><Annonces f={f} maj={maj} suite /></div>}</>)
   while (feuillets.length < 2 && (A.length || aCal)) feuillets.push(null)
-  if (!suite && (A.length || aCal)) feuillets.push(A.length ? <div style={{ fontSize: mise.corpsAnnonces }}><Annonces f={f} maj={maj} /></div> : null)
+  if (!suite && (A.length || aCal)) feuillets.push(A.length ? <div style={{ fontSize: mise.corpsAnnonces }}><Annonces f={f} maj={maj} espace={mise.espaceAnnonces} /></div> : null)
   if (aCal) feuillets.push(<div style={{ fontSize: mise.corpsCalendrier }}><Calendrier f={f} maj={maj} corps={mise.corpsCalendrier} /></div>)
   const titresParoles = Object.keys(paroles).sort((a, b) => a.localeCompare(b, 'fr'))
 
