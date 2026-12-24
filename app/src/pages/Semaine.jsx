@@ -1,7 +1,7 @@
 // Feuille de semaine : reprise de calendrier_semaine.html (AppMesse) dans l'interface du secrétariat.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, FileDown, FileText, Send, RotateCcw, GripVertical, X, Plus, Loader2, AlignCenter } from 'lucide-react'
+import { ChevronLeft, ChevronRight, FileDown, Send, RotateCcw, GripVertical, X, Plus, Loader2, AlignCenter } from 'lucide-react'
 import { api } from '../api.js'
 import { Chargement, EnTete, Erreur, EtatEnregistrement, dateHeure, useConfirmer, useNotif } from '../ui.jsx'
 import { chargerCalendrier } from '../liturgie/calendrier.js'
@@ -178,14 +178,6 @@ export default function Semaine() {
     } catch (e) { notifier(e.message, 'erreur') } finally { setOccupe('') }
   }
 
-  async function versFeuilleMesse() {
-    setOccupe('feuille')
-    try {
-      await api('newsletter.semaineFeuille', { lundi, jours })
-      notifier('Calendrier envoyé vers la feuille de messe (dossier « Feuilles de messe » du Drive)', 'ok')
-    } catch (e) { notifier(e.message, 'erreur') } finally { setOccupe('') }
-  }
-
   const courant = lundi === lundiDe(new Date())
   const prep = donnees?.preparee
   return (
@@ -193,7 +185,6 @@ export default function Semaine() {
       <EnTete titre="Feuille de semaine" sousTitre="Programme de la semaine : agenda public, fête du jour et intentions de messe"
         actions={<>
           <button className="btn-clair" disabled={!jours || !!occupe} onClick={genererWord}>{occupe === 'docx' ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileDown className="h-4 w-4" />}Générer le .docx</button>
-          <button className="btn-clair" disabled={!jours || !!occupe} onClick={versFeuilleMesse} title="Dépose cette semaine, retouches comprises, dans le dossier « Feuilles de messe » du Drive">{occupe === 'feuille' ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}Envoyer vers la feuille de messe</button>
           <button className="btn-principal" disabled={!jours || !!occupe} onClick={versNewsletter}>{occupe === 'nl' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}Envoyer vers la newsletter</button>
         </>} />
 

@@ -25,6 +25,7 @@
     "fflate": "^0.8.3",
     "html2canvas": "^1.4.1",
     "jspdf": "^4.2.1",
+    "jszip": "^3.10.2",
     "lucide-react": "^1.76.0",
     "pdfjs-dist": "^4.10.38",
     "react": "^19.3.1",

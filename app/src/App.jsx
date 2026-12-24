@@ -49,6 +49,7 @@ const Aide = page(() => import('./pages/Aide.jsx'), '/aide')
 const Registres = page(() => import('./pages/Registres.jsx'), '/registres')
 const Statistiques = page(() => import('./pages/Statistiques.jsx'), '/statistiques')
 const Semaine = page(() => import('./pages/Semaine.jsx'), '/semaine')
+const FeuilleMesse = page(() => import('./pages/FeuilleMesse.jsx'), '/feuille-messe')
 const Newsletter = page(() => import('./pages/Newsletter.jsx'), '/newsletter')
 const MesseDuJour = page(() => import('./pages/MesseDuJour.jsx'), '/messe')
 const Bible = page(() => import('./pages/Bible.jsx'), '/bible')
@@ -149,6 +150,7 @@ const MENU_SITE = [
 const MENU_ANNONCES = [
   { to: '/annonces', label: 'Annonces', icone: Megaphone, bas: true },
   { to: '/semaine', label: 'Feuille de semaine', icone: CalendarRange, bas: true },
+  { to: '/feuille-messe', label: 'Feuille de messe', icone: ScrollText, bas: true },
   { to: '/newsletter', label: 'Newsletter', icone: Newspaper, bas: true }
 ]
 const MENU_INTENTIONS = [
@@ -166,7 +168,7 @@ const MENU_LITURGIE = [
 ]
 const tuileDuChemin = (chemin) => {
   const p = chemin.split('/')[1]
-  if (['annonces', 'semaine', 'newsletter'].includes(p)) return 'annonces'
+  if (['annonces', 'semaine', 'newsletter', 'feuille-messe'].includes(p)) return 'annonces'
   if (['breviaire', 'messe', 'ordo', 'bible', 'calendrier-propre', 'partitions'].includes(p)) return 'liturgie'
   if (p === 'intentions') return 'intentions'
   if (p === 'site') return 'site'
@@ -531,6 +533,7 @@ function Cadre() {
               {peut('reglages') && <Route path="/reglages" element={<Reglages />} />}
               {peut('annonces') && <Route path="/annonces" element={<Annonces />} />}
               {peut('annonces') && <Route path="/semaine" element={<Semaine />} />}
+              {peut('annonces') && <Route path="/feuille-messe" element={<FeuilleMesse />} />}
               {peut('annonces') && <Route path="/newsletter" element={<Newsletter />} />}
               {peut('liturgie') && <Route path="/breviaire" element={<Breviaire />} />}
               {peut('liturgie') && <Route path="/messe" element={<MesseDuJour />} />}
