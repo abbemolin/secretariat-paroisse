@@ -20,7 +20,7 @@ var DEMANDES_SITE = {
 var ROLES_COR_SITE = { membre: 'Membre d\'une fraternité', chef: 'Chef de fraternité' };
 var SITUATIONS_COR_SITE = ['Seul(e)', 'En couple', 'En famille'];
 var COLONNES_DEMANDES_SITE = ['id', 'formulaire', 'recu_le', 'nom', 'email', 'telephone', 'concerne', 'date_souhaitee', 'message', 'page',
-  'etat', 'envoi_id', 'traite_le', 'traite_par', 'details', 'cor_id'];
+  'etat', 'envoi_id', 'traite_le', 'traite_par', 'details', 'cor_id', 'dossier_id'];
 
 function feuilleDemandesSite_() {
   var f = feuilleEsp_('DemandesSite', COLONNES_DEMANDES_SITE);
@@ -111,7 +111,7 @@ function peutTraiterDemande_(s, cle) {
 }
 function demandeSitePublique_(x, envois) {
   var e = x.envoi_id ? envois[x.envoi_id] : null;
-  return { id: x.id, formulaire: x.formulaire, formulaire_nom: nomDemandeSite_(x), details: json2_(x.details, null), cor_id: x.cor_id || '',
+  return { id: x.id, formulaire: x.formulaire, formulaire_nom: nomDemandeSite_(x), details: json2_(x.details, null), cor_id: x.cor_id || '', dossier_id: x.dossier_id || '',
     libelle_concerne: (DEMANDES_SITE[x.formulaire] || {}).concerne || '', recu_le: x.recu_le, nom: x.nom, email: x.email, telephone: x.telephone,
     concerne: x.concerne, date_souhaitee: x.date_souhaitee, message: x.message, page: x.page, etat: x.etat || 'nouvelle',
     traite_le: x.traite_le, traite_par: x.traite_par,
@@ -135,13 +135,33 @@ function lierDemandeSite_(id, envoiId, s) {
     ecrireLigne_('DemandesSite', x);
   });
 }
+/**
+ * « Ouvrir le dossier » depuis une demande du site (mariage) : la demande est contrôlée avant la création
+ * du dossier (creerDossier_), puis reliée à lui.
+ */
+function demandePourDossier_(id, type, s) {
+  var x = lignesDemandesSite_().filter(function (y) { return y.id === id; })[0];
+  if (!x) throw erreur_('INTROUVABLE', 'Demande introuvable.');
+  if ((FORMULAIRES_ENVOI[x.formulaire] || {}).sorte !== type) throw erreur_('INVALIDE', 'Cette demande ne correspond pas à ce type de dossier.');
+  if (!peutLireDemande_(s, x.formulaire)) throw interdit_('Vous n\'avez pas accès à ces demandes.');
+  if (x.dossier_id) throw erreur_('INVALIDE', 'Le dossier de cette demande est déjà ouvert.');
+  return x;
+}
+function lierDemandeDossier_(id, dossierId, s) {
+  verrou_(function () {
+    var x = lignesDemandesSite_().filter(function (y) { return y.id === id; })[0];
+    if (!x) return;
+    x.etat = 'envoye'; x.dossier_id = dossierId; x.traite_le = maintenant_(); x.traite_par = s.nom;
+    ecrireLigne_('DemandesSite', x);
+  });
+}
 /** « Écarter » (doublon, demande sans suite) ou « Remettre » une demande. */
 function classerDemandeSiteRoute_(p, s) {
   verrou_(function () {
     var x = lignesDemandesSite_().filter(function (y) { return y.id === p.id; })[0];
     if (!x) throw erreur_('INTROUVABLE', 'Demande introuvable.');
     if (!peutTraiterDemande_(s, x.formulaire)) throw interdit_('Vous n\'avez pas accès à ces demandes.');
-    if (p.remettre) { x.etat = x.envoi_id || x.cor_id ? 'envoye' : 'nouvelle'; }
+    if (p.remettre) { x.etat = x.envoi_id || x.cor_id || x.dossier_id ? 'envoye' : 'nouvelle'; }
     else { x.etat = 'ecartee'; x.traite_le = maintenant_(); x.traite_par = s.nom; }
     ecrireLigne_('DemandesSite', x);
   });

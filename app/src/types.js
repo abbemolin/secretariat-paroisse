@@ -177,19 +177,23 @@ export const TYPES = {
       T('livret_envoye', 'Livret de messe envoyé'), T('livret_valide', 'Livret de messe validé'), T('celebration', 'Célébration'),
       T('registre', 'Inscription au registre'), T('notifications', 'Notifications aux paroisses de baptême')
     ],
+    // Le dossier s'ouvre aux prénoms et aux noms des fiancés ; tout le reste se remplit dans le dossier administratif
+    // (formulaire M 1 : écran « Dossier administratif », app/src/mariageM1.js) ou par les fiancés dans leur lien.
+    creation: ['fiance_prenoms', 'fiance_nom', 'fiancee_prenoms', 'fiancee_nom'],
+    administratif: true, rencontres: true,
     sections: [
-      { titre: 'Fiancée', champs: [T('fiancee_prenoms', 'Prénoms'), T('fiancee_nom', 'Nom'), T('fiancee_naissance_date', 'Née le', 'date'), T('fiancee_bapteme', 'Baptême (paroisse, date)')] },
-      { titre: 'Fiancé', champs: [T('fiance_prenoms', 'Prénoms'), T('fiance_nom', 'Nom'), T('fiance_naissance_date', 'Né le', 'date'), T('fiance_bapteme', 'Baptême (paroisse, date)')] },
+      { titre: 'Fiancé', champs: [T('fiance_prenoms', 'Prénoms'), T('fiance_nom', 'Nom')] },
+      { titre: 'Fiancée', champs: [T('fiancee_prenoms', 'Prénoms'), T('fiancee_nom', 'Nom')] },
       { titre: 'Contact', champs: [T('telephone', 'Téléphone', 'tel'), T('email', 'E-mail', 'email'), T('adresse', 'Adresse')] },
       { titre: 'Célébration', champs: [T('date_souhaitee', 'Date souhaitée', 'date'), T('celebrant', 'Célébrant'), T('lieu_celebration', 'Église')] },
-      { titre: 'Témoins', champs: [T('temoins', 'Témoins', 'paragraphe')] },
-      { titre: 'Mariage civil', champs: [T('civil_date', 'Date', 'date'), T('civil_mairie', 'Mairie')] },
       REGISTRE,
       MESSAGE
     ],
+    // Ce sont les documents « dans tous les cas » du formulaire M 1 (rubrique 4)
     documents: [
-      T('bapteme_fiancee', 'Acte de baptême récent – fiancée'), T('bapteme_fiance', 'Acte de baptême récent – fiancé'),
-      T('intention_fiancee', "Déclaration d'intention – fiancée"), T('intention_fiance', "Déclaration d'intention – fiancé"),
+      T('naissance_fiance', 'Acte de naissance (copie intégrale) – fiancé'), T('naissance_fiancee', 'Acte de naissance (copie intégrale) – fiancée'),
+      T('bapteme_fiance', 'Acte de baptême – fiancé'), T('bapteme_fiancee', 'Acte de baptême – fiancée'),
+      T('intention_fiance', "Déclaration d'intention – fiancé"), T('intention_fiancee', "Déclaration d'intention – fiancée"),
       T('civil', 'Certificat de mariage civil')
     ],
     generer: [],

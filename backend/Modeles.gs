@@ -13,6 +13,9 @@ var MODELES_DEFAUT = [
     corps: 'Je soussigné, {signataire}, {fonction} de la {paroisse}, certifie que\n\n{nom_complet}, né(e) le {ne_le}{ne_a},\n\nest connu(e) de notre communauté et remplit les conditions requises par le droit de l\'Église (canon 874) pour exercer la charge de {charge}{en_vue} : être baptisé(e) et confirmé(e), avoir reçu l\'eucharistie et mener une vie cohérente avec la foi et la charge à assumer.' },
   { cle: 'recommandation', titre: 'Lettre de recommandation', objet: 'Lettre de recommandation – {recommande}',
     corps: 'Madame, Monsieur,\n\nJe soussigné, {signataire}, {fonction} de la {paroisse}, recommande volontiers {recommande}{pour_motif}.\n\n[À compléter : depuis quand je connais la personne, sa participation à la vie de la paroisse, ce qui motive ma recommandation.]\n\nJe vous remercie de l\'attention que vous porterez à sa demande et vous prie d\'agréer, Madame, Monsieur, l\'expression de mes sentiments dévoués.' },
+  // Mariage : demande faite par le prêtre qui prépare, à partir des informations du baptême données par les fiancés (dossier administratif)
+  { cle: 'acte_bapteme', titre: 'Demande d\'acte de baptême (mariage)', objet: 'Demande d\'acte de baptême en vue du mariage – {bapt_nom_complet}',
+    corps: 'Monsieur le Curé,\n\nJe prépare au mariage {nom_complet}{mariage_prevu}. Je vous serais reconnaissant de bien vouloir m\'adresser l\'acte de baptême, avec ses mentions marginales, de :\n\n{bapt_nom_complet},\n{bapt_naissance},\n{bapt_parents},\n{bapt_bapteme}.\n\nAvec l\'assurance de nos prières à toutes vos intentions,' },
   { cle: 'lettre', titre: 'Lettre libre à en-tête', objet: '',
     corps: 'Madame, Monsieur,\n\n\n\nAvec l\'assurance de nos prières à toutes vos intentions,' }
 ];

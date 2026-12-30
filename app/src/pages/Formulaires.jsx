@@ -7,6 +7,7 @@ import { Chargement, Erreur, EnTete, Modale, Vide, Aide, dateCourte, heure, useC
 import { anneeScolaireActuelle } from '../types.js'
 import { IMPRIMABLES } from '../imprimables.js'
 import { Imprimer } from './Dossier.jsx'
+import { NouveauDossier } from './Dossiers.jsx'
 import qrcode from '../qrcode.js'
 
 const VUES = [['demandes', 'Demandes du site'], ['envoyer', 'Envoyer un formulaire'], ['suivi', 'Suivi des envois'], ['documents', 'Documents à imprimer']]
@@ -208,6 +209,15 @@ function Demandes({ demandes, catalogue, setData, onEnvoyer }) {
   const liste = demandes.filter((x) => filtre === 'tous' || x.etat === filtre)
   const nb = (e) => demandes.filter((x) => x.etat === e).length
   const app = useApp()
+  const nav = useNavigate()
+  const [ouvrir, setOuvrir] = useState(null)   // mariage : demande dont on ouvre le dossier (le lien des fiancés remplace le formulaire complet)
+  /** Ce que la demande du site apporte au dossier de mariage ; les prénoms sont à vérifier (on ne sait pas lequel est le fiancé). */
+  const infosMariage = (x) => {
+    const [un, deux] = String(x.concerne || '').split(/\s+(?:et|&|\+)\s+|\s*[,/]\s*/i).map((s) => s.trim()).filter(Boolean)
+    const iso = /^\d{4}-\d{2}-\d{2}$/.test(x.date_souhaitee || '')
+    return { fiancee_prenoms: un || '', fiance_prenoms: deux || '', telephone: x.telephone || '', email: x.email || '', date_souhaitee: iso ? x.date_souhaitee : '',
+      message: [x.message, !iso && x.date_souhaitee ? `Date souhaitée : ${x.date_souhaitee}` : ''].filter(Boolean).join('\n') }
+  }
   async function versCor(x) {
     setOccupe(x.id)
     try { setData(await api('formulaires.demandeCor', { id: x.id })); notifier('Fiche Cor Unum créée : placez-la dans une fraternité') } catch (e) { notifier(e.message, 'erreur') } finally { setOccupe('') }
@@ -219,8 +229,8 @@ function Demandes({ demandes, catalogue, setData, onEnvoyer }) {
   return (
     <>
       <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
-        {[['nouvelle', `À traiter (${nb('nouvelle')})`], ['envoye', 'Formulaire envoyé'], ['ecartee', 'Écartées'], ['tous', 'Toutes']].map(([k, l]) => <button key={k} onClick={() => setFiltre(k)} className={`pastille border px-3 py-1 ${filtre === k ? 'border-nuit bg-nuit text-white' : 'border-nuit-100 bg-white text-nuit-600'}`}>{l}</button>)}
-        <Aide>Cor Unum : « Créer la fiche Cor Unum » l'ajoute aux inscriptions de l'année, à placer ensuite dans une fraternité. Sacrements : le site demande seulement l'essentiel (nom, e-mail, téléphone, prénom de l'enfant ou des fiancés, date souhaitée, message). « Envoyer le formulaire complet » ouvre l'envoi déjà rempli ; le dossier se crée quand la personne remplit le formulaire. Les demandes sont effacées un an après leur réception.</Aide>
+        {[['nouvelle', `À traiter (${nb('nouvelle')})`], ['envoye', 'Traitées'], ['ecartee', 'Écartées'], ['tous', 'Toutes']].map(([k, l]) => <button key={k} onClick={() => setFiltre(k)} className={`pastille border px-3 py-1 ${filtre === k ? 'border-nuit bg-nuit text-white' : 'border-nuit-100 bg-white text-nuit-600'}`}>{l}</button>)}
+        <Aide>Cor Unum : « Créer la fiche Cor Unum » l'ajoute aux inscriptions de l'année, à placer ensuite dans une fraternité. Sacrements : le site demande seulement l'essentiel (nom, e-mail, téléphone, prénom de l'enfant ou des fiancés, date souhaitée, message). « Envoyer le formulaire complet » ouvre l'envoi déjà rempli ; le dossier se crée quand la personne remplit le formulaire. Mariage : « Ouvrir le dossier » crée le dossier aux prénoms et aux noms des fiancés, puis prépare le mail du lien des fiancés. Les demandes sont effacées un an après leur réception.</Aide>
       </div>
       {!liste.length ? <Vide icone={Globe} texte={filtre === 'nouvelle' ? 'Aucune demande du site à traiter.' : 'Aucune demande.'} /> : (
         <div className="space-y-3">
@@ -252,7 +262,11 @@ function Demandes({ demandes, catalogue, setData, onEnvoyer }) {
                   {x.etat === 'nouvelle' && cor && (app.peut('cor_unum')
                     ? <button className="btn-principal h-8 py-1 text-xs" disabled={!!occupe} onClick={() => versCor(x)}>{occupe === x.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <HeartHandshake className="h-3.5 w-3.5" />}Créer la fiche Cor Unum</button>
                     : <span className="text-xs text-nuit-600/70">Vous n'avez pas accès à Cor Unum.</span>)}
-                  {x.etat === 'nouvelle' && !cor && (f
+                  {x.etat === 'nouvelle' && x.formulaire === 'mariage' && (app.ecrit('dossiers', 'mariage')
+                    ? <button className="btn-principal h-8 py-1 text-xs" onClick={() => setOuvrir(x)}><FolderHeart className="h-3.5 w-3.5" />Ouvrir le dossier</button>
+                    : <span className="text-xs text-nuit-600/70">Vous ne pouvez pas ouvrir de dossier de mariage.</span>)}
+                  {x.dossier_id && <Link to={`/dossiers/${x.dossier_id}`} className="pastille border border-nuit-100 text-nuit hover:border-or"><FolderHeart className="h-3 w-3" />dossier ouvert{x.traite_par && ` par ${x.traite_par}`}</Link>}
+                  {x.etat === 'nouvelle' && !cor && x.formulaire !== 'mariage' && (f
                     ? <button className="btn-principal h-8 py-1 text-xs" onClick={() => onEnvoyer(f, x)}><Send className="h-3.5 w-3.5" />Envoyer le formulaire complet</button>
                     : <span className="text-xs text-nuit-600/70">Vous n'avez pas accès à ce formulaire.</span>)}
                   {x.etat === 'envoye' && x.envoi?.dossier_ids?.slice(0, 2).map((id) => <Link key={id} to={`/dossiers/${id}`} className="pastille border border-nuit-100 text-nuit hover:border-or"><FolderHeart className="h-3 w-3" />dossier</Link>)}
@@ -264,6 +278,8 @@ function Demandes({ demandes, catalogue, setData, onEnvoyer }) {
           })}
         </div>
       )}
+      {ouvrir && <NouveauDossier typeInitial="mariage" depuis={{ demande: ouvrir, infos: infosMariage(ouvrir) }} onFermer={() => setOuvrir(null)}
+        onCree={(d) => nav(`/dossiers/${d.id}?lien=1`)} />}
     </>
   )
 }

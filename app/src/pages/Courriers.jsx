@@ -14,6 +14,8 @@ export const VARIABLES_COURRIER = [
   ['date_celebration', 'Date de la célébration'], ['lieu_celebration', 'Église de la célébration'], ['par_celebrant', '« , par » + célébrant'],
   ['charge', '« parrain », « marraine » (certificat)'], ['en_vue', '« , en vue du baptême de … » (certificat)'],
   ['recommande', 'Personne recommandée (lettre de recommandation)'], ['pour_motif', '« pour son inscription à … » (lettre de recommandation)'],
+  ['bapt_nom_complet', 'Fiancé(e) : prénoms et NOM (demande d\'acte de baptême)'], ['bapt_naissance', '« né le … à … »'], ['bapt_parents', '« fils de … et de …, domiciliés à l\'époque à … »'],
+  ['bapt_bapteme', '« baptisé le … en l\'église …, paroisse …, code postal, ville »'], ['mariage_prevu', '« prévu le … » (mariage)'],
   ['paroisse', 'Paroisse'], ['diocese', 'Diocèse'], ['commune', 'Commune'], ['signataire', 'Nom du signataire'], ['fonction', 'Fonction du signataire'], ['date_du_jour', 'Date du jour']
 ]
 /** Modèles ouverts en page blanche à en-tête : le texte du modèle n'est posé que sur demande (« Insérer le texte proposé »). */
@@ -138,7 +140,14 @@ const contenuDe = (v, signataire) => JSON.stringify({ objet: v.objet, corps: v.c
  * modeleInitial : ouvre directement ce modèle (pastille « Lettre en brouillon » du dossier).
  * onBrouillons(brouillons) : prévient le dossier quand un brouillon est enregistré ou effacé.
  */
-export default function Courriers({ dossier, modeleInitial, onFermer, onFait, onBrouillons }) {
+/** Modèles ouverts seulement depuis leur écran (pas dans la liste des courriers) : la demande d'acte de baptême part du dossier administratif de mariage. */
+export const MODELES_RESERVES = ['acte_bapteme']
+
+/**
+ * depart (facultatif) : { variables, destinataire } — valeurs propres à cette lettre (ex. le fiancé dont on demande l'acte de baptême) ;
+ * la lettre repart alors du modèle, sans reprendre un brouillon (il pourrait concerner l'autre fiancé).
+ */
+export default function Courriers({ dossier, modeleInitial, depart, onFermer, onFait, onBrouillons }) {
   const { reglages: r, utilisateur } = useApp()
   const notifier = useNotif()
   const confirmer = useConfirmer()
@@ -168,12 +177,12 @@ export default function Courriers({ dossier, modeleInitial, onFermer, onFait, on
   const sig = signataires.find((x) => x.cle === sigCle) || signataires[0]
 
   /** b : brouillon à reprendre (par défaut celui du dossier) ; null : repartir du modèle. */
-  function choisir(m, b = brouillons[m.cle]) {
+  function choisir(m, b = depart ? null : brouillons[m.cle]) {
     const s = (b && signataires.find((x) => x.cle === b.signataire)) || sig
-    const vars = variables(dossier, r, s)
+    const vars = { ...variables(dossier, r, s), ...(depart?.variables || {}) }
     // Lettre de recommandation : page blanche (en-tête, date, destinataire, objet, signature) ; le texte du modèle reste à portée de bouton
     const nv = b ? { objet: b.objet || '', corps: b.corps || '', destinataire: b.destinataire || '', fait: vars.date_du_jour }
-      : { objet: remplir(m.objet, vars), corps: PAGE_BLANCHE.includes(m.cle) ? '' : remplir(m.corps, vars), destinataire: destinataireDe(dossier), fait: vars.date_du_jour }
+      : { objet: remplir(m.objet, vars), corps: PAGE_BLANCHE.includes(m.cle) ? '' : remplir(m.corps, vars), destinataire: depart?.destinataire ?? destinataireDe(dossier), fait: vars.date_du_jour }
     if (s) setSigCle(s.cle)
     setModele(m); setV(nv); setSigne(null); setRepris(b || null); setEtatB('')
     garde.current = contenuDe(nv, s?.cle || sigCle)
@@ -211,7 +220,7 @@ export default function Courriers({ dossier, modeleInitial, onFermer, onFait, on
   }
   const valeurs = v && { ...v, signataire: sig?.nom || '', fonction: sig?.fonction || '' }
   const vide = !!v && !v.corps.trim()
-  const proposer = () => setV({ ...v, corps: remplir(modele.corps, variables(dossier, r, sig)) })
+  const proposer = () => setV({ ...v, corps: remplir(modele.corps, { ...variables(dossier, r, sig), ...(depart?.variables || {}) }) })
   const html = valeurs ? htmlLettre(valeurs, r, {}, ajuste?.niveau || 0) : ''
   const mesurer = (e) => { const x = ajusterLettre(e.target.contentDocument); if (x && (x.niveau !== ajuste?.niveau || x.deborde !== ajuste?.deborde)) setAjuste(x) }
 
@@ -241,7 +250,7 @@ export default function Courriers({ dossier, modeleInitial, onFermer, onFait, on
       <Erreur erreur={erreur} />
       {!data ? <Chargement /> : (
         <div className="grid gap-2 sm:grid-cols-2">
-          {data.modeles.map((m) => (
+          {data.modeles.filter((m) => !MODELES_RESERVES.includes(m.cle)).map((m) => (
             <button key={m.cle} onClick={() => choisir(m)} className="carte flex items-start gap-3 p-3 text-left hover:border-or">
               <FileSignature className="mt-0.5 h-5 w-5 shrink-0 text-or" /><span><span className="block font-medium">{m.titre}{brouillons[m.cle] && <span className="pastille ml-2 bg-amber-100 py-0 text-xs text-amber-900">Brouillon</span>}</span><span className="text-xs text-nuit-600/70">{m.objet ? m.objet.replace(/\{\w+\}/g, '…') : 'Texte libre, à en-tête de la paroisse'}</span></span>
             </button>

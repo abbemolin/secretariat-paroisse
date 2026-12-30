@@ -147,6 +147,7 @@ function dossierComplet_(d, leger) {
   res.documents = don.documents || {};
   res.rencontres = don.rencontres || [];
   res.pieces = don.pieces || [];
+  if (d.type === 'mariage') res.fiances = fiancesVue_(don);   // lien des fiancés (Fiances.gs)
   res.brouillons = don.brouillons || {};   // courriers en cours d'écriture (Modeles.gs), un par modèle
   res.historique = (don.historique || []).slice().reverse();
   try { res.rdv = rdvDuDossier_(d); } catch (e) { res.rdv = null; }   // réservé en ligne (RendezVous.gs)
@@ -189,20 +190,22 @@ function ajouterHistorique_(d, par, texte) {
 function creerDossier_(p, s) {
   if (!TYPES_DOSSIER[p.type]) throw erreur_('INVALIDE', 'Type de dossier inconnu.');
   var infos = p.infos || {};
+  var demande = p.demandeId ? demandePourDossier_(p.demandeId, p.type, s) : null;   // dossier ouvert depuis une demande du site
   if (TYPES_DOSSIER[p.type].collectif && !infos.annee_scolaire) infos.annee_scolaire = anneeScolaire_();
   var d = verrou_(function () {
     var nouveau = {
-      id: uid_(), type: p.type, etat: 'ouvert', cree_le: maintenant_(), source: p.source || 'Saisie : ' + s.nom,
+      id: uid_(), type: p.type, etat: 'ouvert', cree_le: maintenant_(), source: demande ? 'Demande du site' : p.source || 'Saisie : ' + s.nom,
       nom: nomDossier_(p.type, infos) || p.nom || '(sans nom)', email: infos.email || p.email || '', telephone: infos.telephone || p.telephone || '',
       date_celebration: '', evenement_id: '', responsable: p.responsable || '',
       donnees: JSON.stringify({ infos: infos, etapes: {}, documents: {}, rencontres: [], pieces: [], fils: p.filId ? [p.filId] : [], historique: [] }),
       maj_le: maintenant_(), maj_par: s.nom
     };
-    ajouterHistorique_(nouveau, s.nom, 'Dossier créé' + (p.filId ? ' depuis un mail' : ''));
+    ajouterHistorique_(nouveau, s.nom, 'Dossier créé' + (p.filId ? ' depuis un mail' : demande ? ' depuis la demande du site du ' + dateFr_(demande.recu_le) : ''));
     return ecrireLigne_('Dossiers', nouveau);
   });
   if (d.type === 'premiere_communion') { relierRdvNouveauDossier_(d); d = trouverDossier_(d.id); }   // rendez-vous déjà réservé en ligne
   if (p.filId) modifierSuiviMail_({ filId: p.filId, dossier_id: d.id }, s);
+  if (demande) lierDemandeDossier_(demande.id, d.id, s);
   if (d.responsable && d.responsable !== s.uid) {
     notifier_(d.responsable, 'Dossier confié par ' + s.nom, TYPES_DOSSIER[d.type].nom + ' – ' + d.nom, '#/dossiers/' + d.id);
   }

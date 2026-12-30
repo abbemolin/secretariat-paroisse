@@ -73,11 +73,13 @@ export function dateLivret(iso) {
 /** Premier prénom (« Jean-Baptiste Marie Paul » → « Jean-Baptiste »). */
 export const premierPrenom = (t) => String(t || '').trim().split(/[\s,]+/)[0] || ''
 
-/** Valeurs proposées d'après le dossier de mariage. */
-export function valeursLivret(dossier) {
+/** Valeurs proposées d'après le dossier de mariage ; reglages (facultatif) : église et commune de la paroisse, à défaut de lieu dans le dossier. */
+export function valeursLivret(dossier, reglages) {
   const i = dossier?.infos || {}
-  let lieu = String(i.lieu_celebration || '').trim()
+  let lieu = String(i.lieu_celebration || (reglages ? reglages.eglise || 'Saint-Louis' : '')).trim()
+  const commune = String(i.commune_celebration || reglages?.commune || '').trim()
   if (/^(église|eglise)$/i.test(lieu)) lieu = ''   // le mot seul ne dit rien : on laisse le champ à remplir
+  if (lieu && commune && !lieu.includes(',')) lieu = `${lieu}, ${commune}`
   const avecType = /^(église|eglise|chapelle|cathédrale|cathedrale|basilique|abbatiale|abbaye|collégiale|collegiale|oratoire)\b/i.test(lieu)
   return {
     lui: premierPrenom(i.fiance_prenoms), elle: premierPrenom(i.fiancee_prenoms),

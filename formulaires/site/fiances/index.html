@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<title>Votre dossier de mariage – Paroisse La Croix glorieuse</title>
+<link rel="icon" href="../logo-128.png"><link rel="apple-touch-icon" href="../logo-128.png">
+<meta name="theme-color" content="#521a22">
+<!-- Lien des fiancés (?f=…) : un seul lien pour le couple, protégé par la date de naissance de l'un des deux.
+     Ils complètent ce qui les concerne et déposent leurs actes ; le prêtre verrouille ensuite les informations. Serveur : backend/Fiances.gs -->
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#faf7f2;font-family:Arial,Helvetica,sans-serif;color:#2b2224;font-size:16px}
+.entete{background:#521a22;color:#fff;padding:14px 18px;display:flex;align-items:center;gap:12px}
+.entete img{width:44px;height:44px;border-radius:50%;background:#fff}
+.entete b{font-family:Georgia,serif;font-size:19px;display:block}.entete span{font-size:12.5px;color:#e8c9a8}
+main{max-width:640px;margin:0 auto;padding:16px 16px 90px}
+.carte{background:#fff;border-radius:12px;box-shadow:0 1px 8px rgba(82,26,34,.07);padding:16px;margin-bottom:12px}
+h1{font-family:Georgia,serif;color:#521a22;font-size:23px;margin:2px 0 8px}
+h2{font-family:Georgia,serif;color:#521a22;font-size:19px;margin:0 0 4px}
+h3{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:#a8652a;margin:16px 0 6px}
+p{line-height:1.5;margin:6px 0}
+.petit{font-size:13.5px;color:#7a6a64;line-height:1.45}
+label{display:block;font-size:13.5px;color:#6e2a35;font-weight:bold;margin:10px 0 3px}
+input[type=text],input[type=date],input[type=email],input[type=tel],textarea{width:100%;border:1px solid #e4d5cc;border-radius:9px;padding:10px 11px;font-size:16px;font-family:inherit;background:#fff;color:#2b2224}
+input:disabled,textarea:disabled{background:#f6f0ea;color:#5d4f4a}
+textarea{min-height:76px;resize:vertical}
+.deux{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+@media(max-width:480px){.deux{grid-template-columns:1fr}}
+.onglets{display:flex;gap:8px;margin-bottom:12px}
+.onglets button{flex:1;border:1px solid #e4d5cc;background:#fff;color:#6e2a35;border-radius:12px;padding:11px 8px;font-size:16px;font-weight:bold;cursor:pointer}
+.onglets button.actif{background:#521a22;color:#fff;border-color:#521a22}
+.onglets small{display:block;font-weight:normal;font-size:12px;opacity:.8;margin-top:2px}
+.choix{display:flex;align-items:center;gap:8px;margin:10px 0 2px}
+.choix span{flex:1;font-size:15px}
+.choix button{border:1px solid #e4d5cc;background:#fff;color:#6e2a35;border-radius:999px;padding:7px 16px;font-size:14px;font-weight:bold;cursor:pointer}
+.choix button.actif{background:#521a22;color:#fff;border-color:#521a22}
+.choix button:disabled{cursor:default;opacity:.75}
+.bouton{display:inline-block;border:0;background:#521a22;color:#fff;border-radius:10px;padding:11px 16px;font-size:15px;font-weight:bold;cursor:pointer;white-space:nowrap}
+.bouton.clair{background:#fff;color:#521a22;border:1px solid #e4d5cc}
+.bouton:disabled{opacity:.6;cursor:wait}
+.piece{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #f0e6dc}
+.piece:first-of-type{border-top:0}
+.piece .nom{flex:1;font-size:15.5px}.piece .nom small{display:block;color:#7a6a64;font-size:13px;margin-top:2px;line-height:1.35}
+.recu{color:#1d5e33;font-weight:bold;font-size:14px}
+@media(max-width:480px){.piece{flex-wrap:wrap;justify-content:flex-end;gap:8px 12px}.piece .nom{flex:1 1 100%}}
+.info{background:#faf3ea;border-left:4px solid #d08c4c;border-radius:6px;padding:10px 12px;font-size:14.5px;margin:10px 0;line-height:1.45}
+.erreur{background:#fdeceb;color:#8a1f17;border-radius:6px;padding:10px 12px;margin:10px 0}
+.ok{background:#e8f5ec;color:#1d5e33;border-radius:6px;padding:10px 12px;margin:10px 0;line-height:1.5}
+.temoin{display:flex;gap:6px;margin-bottom:6px}.temoin button{border:0;background:none;color:#8a1f17;font-size:20px;cursor:pointer;padding:0 6px}
+details{border-top:1px solid #f0e6dc;margin-top:12px;padding-top:8px}summary{cursor:pointer;color:#6e2a35;font-weight:bold;font-size:14.5px}
+.barre{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #eadfd6;padding:10px 16px;display:flex;align-items:center;gap:12px;justify-content:center}
+.barre span{font-size:14px;color:#7a6a64}
+input[type=file]{display:none}
+</style></head>
+<body>
+<div class="entete"><img src="../logo-128.png" alt=""><div><b>Votre dossier de mariage</b><span id="sous">Paroisse personnelle La Croix glorieuse</span></div></div>
+<main>
+  <div id="etat" class="info">Chargement…</div>
+  <div id="page"></div>
+</main>
+<div class="barre" id="barre" style="display:none"><span id="suivi"></span><button class="bouton" id="enregistrer">Enregistrer</button></div>
+<script>
+(function () {
+  var URL_SCRIPT = "https://script.google.com/macros/s/AKfycbzSjwHZONGGz0xfWXo_u4MJRYBon8eZZzyTvWNrgo6418zkoOXpzVDx3Q8nthP5rLAleg/exec";
+  var jeton = new URLSearchParams(location.search).get('f') || '';
+  var CLE = 'fiances_' + jeton.slice(0, 12);
+  var d = null, personne = 'fiance', modifs = {}, temoins = null, occupe = '', minuterie = null, envoi = false;
+  function $(id) { return document.getElementById(id); }
+  function e(t) { return String(t == null ? '' : t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function session() { try { return localStorage.getItem(CLE) || ''; } catch (x) { return ''; } }
+  function garder(s) { try { if (s) localStorage.setItem(CLE, s); } catch (x) { /* navigation privée */ } }
+  function appel(action, p) {
+    p = p || {}; p.f = jeton; if (!p.naissance) p.session = session();
+    return fetch(URL_SCRIPT, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: action, payload: p }) })
+      .then(function (r) { return r.json(); }).then(function (r) { if (!r.ok) { var er = new Error(r.message || 'Erreur'); er.code = r.code; throw er; } if (r.data && r.data.session) garder(r.data.session); return r.data; });
+  }
+  function val(cle) { return modifs[cle] !== undefined ? modifs[cle] : (d.infos[cle] || ''); }
+  function champ(cle, libelle, type, aide) {
+    var v = val(cle), dis = d.verrou ? ' disabled' : '';
+    return '<div><label for="c-' + cle + '">' + libelle + '</label>' +
+      (type === 'zone' ? '<textarea id="c-' + cle + '" data-cle="' + cle + '"' + dis + '>' + e(v) + '</textarea>'
+        : '<input type="' + (type || 'text') + '" id="c-' + cle + '" data-cle="' + cle + '" value="' + e(v) + '"' + dis + (type === 'date' ? ' max="2100-12-31"' : '') + '>') +
+      (aide ? '<div class="petit">' + aide + '</div>' : '') + '</div>';
+  }
+  function ouiNon(cle, libelle) {
+    var v = val(cle), dis = d.verrou ? ' disabled' : '';
+    return '<div class="choix"><span>' + libelle + '</span>' + ['oui', 'non'].map(function (x) {
+      return '<button type="button" data-choix="' + cle + '" data-v="' + x + '" class="' + (v === x ? 'actif' : '') + '"' + dis + '>' + x.toUpperCase() + '</button>'; }).join('') + '</div>';
+  }
+  function pieceHtml(cle, consigne) {
+    var x = d.pieces[cle];
+    var etat = x.etat === 'recu' ? '<span class="recu">✓ Reçu</span>' : x.etat === 'depose' ? '<span class="recu">✓ Déposé' + (x.nombre > 1 ? ' (' + x.nombre + ')' : '') + '</span>' : '';
+    var bouton = x.etat === 'recu' ? '' : '<label class="bouton' + (x.etat === 'depose' ? ' clair' : '') + '" for="f-' + cle + '">' + (occupe === cle ? 'Envoi…' : x.etat === 'depose' ? (x.plusieurs ? 'Ajouter une page' : 'Remplacer') : 'Déposer') + '</label>' +
+      '<input type="file" id="f-' + cle + '" data-piece="' + cle + '" accept="application/pdf,image/*,.heic,.heif">';
+    return '<div class="piece"><span class="nom">' + e(x.libelle) + (consigne ? '<small>' + consigne + '</small>' : '') + '</span>' + etat + bouton + '</div>';
+  }
+  function afficherPersonne() {
+    var p = personne, f = p === 'fiancee', k = function (c) { return p + '_' + c; };
+    return '<div class="carte"><h2>' + (f ? 'La fiancée' : 'Le fiancé') + '</h2>' +
+      '<h3>État civil</h3><div class="deux">' + champ(k('prenoms'), 'Prénoms', 'text', 'Tous vos prénoms, dans l\'ordre de l\'état civil') + champ(k('nom'), 'Nom') + '</div>' +
+      '<div class="deux">' + champ(k('naissance_date'), f ? 'Née le' : 'Né le', 'date') + champ(k('naissance_lieu'), 'à', 'text', 'Commune et département') + '</div>' +
+      '<div class="deux">' + champ(k('pere'), f ? 'Fille de' : 'Fils de', 'text', 'Prénom et nom de votre père') + champ(k('mere'), 'et de', 'text', 'Prénom et nom de jeune fille de votre mère') + '</div>' +
+      champ(k('profession'), 'Profession') +
+      '<h3>Domiciles</h3>' + champ(k('domicile'), f ? 'Domiciliée à' : 'Domicilié à', 'text', 'Adresse complète') +
+      '<div class="deux">' + champ(k('domicile_depuis'), 'Depuis') + champ(k('domicile_futur'), 'Domicile futur de votre foyer') + '</div>' +
+      champ(k('domiciles_anterieurs'), 'Domiciles antérieurs', 'zone') +
+      '<h3>Votre baptême</h3><p class="petit">C\'est le prêtre qui vous prépare qui demandera votre acte de baptême : donnez-lui ici de quoi le retrouver. Vos prénoms, votre nom, votre naissance et vos parents sont repris de l\'état civil ci-dessus.</p>' +
+      '<div class="deux">' + champ(k('bapteme_date'), f ? 'Baptisée le' : 'Baptisé le', 'date') + champ(k('bapteme_eglise'), 'à (nom de l\'église)') + '</div>' +
+      champ(k('bapteme_paroisse'), 'Nom de la paroisse') +
+      '<div class="deux">' + champ(k('bapteme_cp'), 'Code postal') + champ(k('bapteme_ville'), 'Ville') + '</div>' +
+      champ(k('parents_domicile'), 'Vos parents étaient domiciliés à l\'époque à') +
+      '<h3>État religieux</h3>' + champ(k('religion'), 'Religion') + ouiNon(k('confirme'), f ? 'Confirmée' : 'Confirmé') + ouiNon(k('eucharistie'), f ? 'Admise à l\'Eucharistie (première communion faite)' : 'Admis à l\'Eucharistie (première communion faite)') +
+      champ(k('catechumenat_date'), 'Si vous êtes catéchumène : entrée en catéchuménat le', 'date') + ouiNon(k('mariage_anterieur'), 'Mariage antérieur') +
+      '<h3>Situation</h3>' + ouiNon(k('celibataire'), 'Célibataire') +
+      '<details' + (val(k('conjoint_civil')) || val(k('veuf_de')) || val(k('divorce_de')) ? ' open' : '') + '><summary>Déjà marié' + (f ? 'e' : '') + ' civilement, veu' + (f ? 've' : 'f') + ' ou divorcé' + (f ? 'e' : '') + ' ?</summary>' +
+        champ(k('conjoint_civil'), f ? 'Épouse civile de' : 'Époux civil de', 'text', 'Si vous êtes déjà marié' + (f ? 'e' : '') + ' à la mairie') +
+        champ(k('veuf_de'), f ? 'Veuve de' : 'Veuf de') +
+        '<div class="deux">' + champ(k('veuf_mariage_date'), f ? 'épousé le' : 'épousée le', 'date') + champ(k('veuf_mariage_lieu'), 'à') + '</div>' +
+        '<div class="deux">' + champ(k('veuf_deces_date'), f ? 'décédé le' : 'décédée le', 'date') + champ(k('veuf_deces_lieu'), 'à') + '</div>' +
+        champ(k('divorce_de'), f ? 'Divorcée civile de' : 'Divorcé civil de') +
+        '<div class="deux">' + champ(k('divorce_mariage_date'), f ? 'épousé le' : 'épousée le', 'date') + champ(k('divorce_mairie'), 'à la mairie de') + '</div>' +
+        champ(k('divorce_date'), 'Divorce prononcé le', 'date') + '</details>' +
+      '<h3>Pièces à déposer</h3>' +
+      pieceHtml('naissance_' + p, 'Copie intégrale de l\'acte de naissance, datée de moins de trois mois') +
+      pieceHtml('livret_famille_' + p, 'Facultatif : livret de famille catholique de vos parents, à la page de votre baptême (plusieurs pages possibles)') + '</div>';
+  }
+  function afficherTemoins() {
+    var bloc = function (de, titre) {
+      return '<h3>' + titre + '</h3>' + temoins.map(function (t, i) { return t.de !== de ? '' : '<div class="temoin"><input type="text" placeholder="Prénoms" data-temoin="' + i + '" data-c="prenoms" value="' + e(t.prenoms) + '"' + (d.verrou ? ' disabled' : '') + '>' +
+        '<input type="text" placeholder="Nom" data-temoin="' + i + '" data-c="nom" value="' + e(t.nom) + '"' + (d.verrou ? ' disabled' : '') + '>' + (d.verrou ? '' : '<button type="button" data-retirer="' + i + '" aria-label="Retirer ce témoin">×</button>') + '</div>'; }).join('') +
+        (d.verrou ? '' : '<button type="button" class="bouton clair" data-ajouter="' + de + '">+ Ajouter un témoin</button>');
+    };
+    return '<div class="carte"><h2>Vos témoins</h2><p class="petit">Prénoms et nom de chacun. Vous pouvez en inscrire plus de deux.</p>' + bloc('fiance', 'Témoins du fiancé') + bloc('fiancee', 'Témoins de la fiancée') + '</div>';
+  }
+  function afficher() {
+    var i = d.infos, sansDate = !i.fiance_naissance_date && !i.fiancee_naissance_date;
+    var h = '<div class="carte"><h1>' + (d.couple ? e(d.couple) : 'Votre dossier de mariage') + '</h1>' +
+      (d.verrou ? '<div class="ok">Vos informations ont été vérifiées avec ' + (d.pretre ? e(d.pretre) : 'le prêtre') + ' : elles ne se modifient plus ici. Si vous voyez une erreur, signalez-la en bas de cette page. Vous pouvez toujours déposer vos pièces.</div>'
+        : '<p>Complétez ce qui vous concerne, chacun dans sa partie, et déposez vos actes. Tout s\'enregistre dans votre dossier ; vous pouvez revenir sur cette page autant de fois que nécessaire, avec le même lien.</p>' +
+          (sansDate ? '<div class="info">Commencez par vos dates de naissance : l\'une des deux vous sera demandée à vos prochaines visites, pour protéger vos informations.</div>' : '')) +
+      (d.pretre ? '<p class="petit">Votre dossier est suivi par ' + e(d.pretre) + '.</p>' : '') + '</div>' +
+      '<div class="onglets"><button type="button" data-personne="fiance" class="' + (personne === 'fiance' ? 'actif' : '') + '">Le fiancé<small>' + e(String(val('fiance_prenoms')).split(/[\s,]+/)[0] || '') + '</small></button>' +
+      '<button type="button" data-personne="fiancee" class="' + (personne === 'fiancee' ? 'actif' : '') + '">La fiancée<small>' + e(String(val('fiancee_prenoms')).split(/[\s,]+/)[0] || '') + '</small></button></div>' +
+      afficherPersonne() +
+      '<div class="carte"><h2>Pour vous joindre</h2><div class="deux">' + champ('telephone', 'Téléphone', 'tel') + champ('email', 'E-mail', 'email') + '</div>' + champ('adresse', 'Adresse postale') + '</div>' +
+      afficherTemoins() +
+      '<div class="carte"><h2>Certificat de mariage civil</h2><p class="petit">Si vous êtes déjà mariés à la mairie, ou dès que vous le serez. Les déclarations d\'intention ne se déposent pas ici : vous les remettrez au prêtre.</p>' + pieceHtml('civil') + '</div>' +
+      (d.verrou ? '<div class="carte"><h2>Signaler une erreur</h2><p class="petit">Écrivez ce qui est à corriger : le prêtre fera la modification.</p>' +
+        d.signalements.map(function (s) { return '<div class="info">' + e(s.texte) + '<div class="petit">' + (s.traite ? '✓ Corrigé' : 'Envoyé, en attente') + '</div></div>'; }).join('') +
+        '<textarea id="signal" placeholder="Par exemple : mon deuxième prénom s\'écrit…"></textarea><p><button type="button" class="bouton" id="signaler">Envoyer au prêtre</button></p></div>' : '') +
+      '<div id="z" style="display:none"></div>' +
+      '<p class="petit">🔒 Ces informations et ces documents servent seulement à la préparation de votre mariage ; seuls les prêtres et le secrétariat de la paroisse les voient. Responsable : la paroisse, représentée par le curé — secretariat@croix-glorieuse.org.</p>';
+    var haut = window.scrollY;
+    $('page').innerHTML = h;
+    window.scrollTo(0, haut);
+    $('barre').style.display = d.verrou ? 'none' : 'flex';
+    suivi();
+  }
+  function message(t, classe) { var z = $('z'); if (!z) return; z.className = classe || 'erreur'; z.textContent = t; z.style.display = t ? 'block' : 'none'; if (t) z.scrollIntoView({ block: 'center' }); }
+  function aEnregistrer() { return Object.keys(modifs).length > 0 || (temoins && JSON.stringify(temoins) !== JSON.stringify(d.temoins)); }
+  function suivi(t) { $('suivi').textContent = t || (aEnregistrer() ? 'Modifications à enregistrer' : 'Tout est enregistré'); $('enregistrer').disabled = envoi || !aEnregistrer(); }
+  function programmer() { suivi(); clearTimeout(minuterie); minuterie = setTimeout(enregistrer, 2500); }
+  function enregistrer() {
+    clearTimeout(minuterie);
+    if (envoi || !aEnregistrer() || d.verrou) return;
+    var envoye = modifs, tem = temoins.filter(function (t) { return t.prenoms.trim() || t.nom.trim(); });
+    modifs = {}; envoi = true; suivi('Enregistrement…');
+    appel('public.fiancesEcrire', { infos: envoye, temoins: tem }).then(function (r) {
+      envoi = false; d = r;
+      // ce qui a été tapé pendant l'envoi reste à l'écran ; les témoins vides en cours de saisie aussi
+      var vides = temoins.filter(function (t) { return !t.prenoms.trim() && !t.nom.trim(); });
+      temoins = JSON.parse(JSON.stringify(d.temoins)).concat(vides);
+      suivi(aEnregistrer() ? '' : 'Enregistré ✓');
+      if (d.verrou) afficher();
+    }).catch(function (er) {
+      envoi = false;
+      Object.keys(envoye).forEach(function (k) { if (modifs[k] === undefined) modifs[k] = envoye[k]; });
+      if (er.code === 'VERROU') { modifs = {}; charger(); return; }
+      suivi('Non enregistré'); message(er.message);
+    });
+  }
+  function preparer(f) {   // photo réduite (2000 px, JPEG) pour un envoi rapide depuis un téléphone ; PDF et HEIC tels quels
+    return new Promise(function (ok, ko) {
+      var lire = function (blob, nom, type) {
+        var r = new FileReader();
+        r.onload = function () { ok({ nom: nom, type: type, base64: String(r.result).split(',')[1] }); };
+        r.onerror = function () { ko(new Error('Lecture du fichier impossible.')); };
+        r.readAsDataURL(blob);
+      };
+      if (!/^image\/(jpeg|png|webp)$/i.test(f.type || '')) return lire(f, f.name, f.type || '');
+      var img = new Image(), url = URL.createObjectURL(f);
+      img.onload = function () {
+        var k = Math.min(1, 2000 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        c.toBlob(function (b) { b ? lire(b, f.name.replace(/\.[^.]+$/, '') + '.jpg', 'image/jpeg') : lire(f, f.name, f.type); }, 'image/jpeg', 0.85);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); lire(f, f.name, f.type || ''); };
+      img.src = url;
+    });
+  }
+  function deposer(cle, f) {
+    if (occupe) return;
+    if (f.size > 10 * 1024 * 1024 && !/^image\//.test(f.type || '')) return message('Le fichier est trop lourd (10 Mo maximum).');
+    if (!/pdf|image|heic|heif/i.test((f.type || '') + f.name)) return message('Merci de déposer un PDF ou une photo.');
+    occupe = cle; afficher(); message('');
+    preparer(f).then(function (fichier) { return appel('public.fiancesPiece', { cle: cle, fichier: fichier }); })
+      .then(function (r) { occupe = ''; d.pieces = r.pieces; afficher(); message('Document bien reçu, merci. Le prêtre le vérifiera.', 'ok'); })
+      .catch(function (er) { occupe = ''; afficher(); message(er.message); });
+  }
+  // Un seul écouteur pour toute la page (elle est redessinée à chaque changement d'onglet ou de pièce)
+  $('page').addEventListener('input', function (ev) {
+    var x = ev.target;
+    if (x.dataset.cle) { modifs[x.dataset.cle] = x.value; programmer(); }
+    else if (x.dataset.temoin !== undefined) { temoins[Number(x.dataset.temoin)][x.dataset.c] = x.value; programmer(); }
+  });
+  $('page').addEventListener('change', function (ev) { var x = ev.target; if (x.dataset.piece && x.files && x.files[0]) deposer(x.dataset.piece, x.files[0]); });
+  $('page').addEventListener('click', function (ev) {
+    var x = ev.target.closest('button'); if (!x) return;
+    if (x.dataset.personne) { personne = x.dataset.personne; afficher(); window.scrollTo(0, 0); }
+    else if (x.dataset.choix) { var c = x.dataset.choix; modifs[c] = val(c) === x.dataset.v ? '' : x.dataset.v; afficher(); programmer(); }
+    else if (x.dataset.ajouter) { temoins.push({ de: x.dataset.ajouter, prenoms: '', nom: '' }); afficher(); }
+    else if (x.dataset.retirer !== undefined) { temoins.splice(Number(x.dataset.retirer), 1); afficher(); programmer(); }
+    else if (x.id === 'signaler') {
+      var t = $('signal').value.trim(); if (t.length < 5) return message('Écrivez ce qui est à corriger.');
+      x.disabled = true;
+      appel('public.fiancesSignaler', { texte: t }).then(function (r) { d = r; afficher(); message('Message envoyé au prêtre, merci.', 'ok'); }).catch(function (er) { x.disabled = false; message(er.message); });
+    }
+  });
+  $('enregistrer').addEventListener('click', enregistrer);
+  window.addEventListener('beforeunload', function (ev) { if (d && !d.verrou && aEnregistrer()) { ev.preventDefault(); ev.returnValue = ''; } });
+
+  function demanderDate(r, erreur) {
+    $('etat').style.display = 'none'; $('barre').style.display = 'none';
+    $('page').innerHTML = '<div class="carte"><h1>' + (r.couple ? e(r.couple) : 'Votre dossier de mariage') + '</h1><p>Pour ouvrir votre dossier, indiquez la date de naissance du fiancé ou de la fiancée.</p>' +
+      '<label for="naissance">Date de naissance</label><input type="date" id="naissance" max="2100-12-31">' + (erreur ? '<div class="erreur">' + e(erreur) + '</div>' : '') +
+      '<p><button type="button" class="bouton" id="entrer">Ouvrir notre dossier</button></p><p class="petit">🔒 Cette vérification protège vos informations. Elle vous sera redemandée dans un mois, ou sur un autre appareil.</p></div>';
+    $('entrer').addEventListener('click', function () {
+      var v = $('naissance').value; if (!v) return;
+      $('entrer').disabled = true;
+      appel('public.fiances', { naissance: v }).then(recu).catch(function (er) { demanderDate(r, er.message); });
+    });
+  }
+  function recu(r) {
+    if (!r.acces) return demanderDate(r);
+    d = r; modifs = {}; temoins = JSON.parse(JSON.stringify(d.temoins));
+    $('etat').style.display = 'none'; $('sous').textContent = r.paroisse || $('sous').textContent;
+    afficher();
+  }
+  function charger() { return appel('public.fiances').then(recu).catch(function (er) { $('etat').style.display = 'block'; $('etat').className = 'erreur'; $('etat').textContent = er.message; }); }
+  if (!jeton) { $('etat').className = 'erreur'; $('etat').textContent = 'Lien incomplet. Utilisez le lien reçu de la paroisse.'; return; }
+  charger();
+})();
+</script>
+</body></html>
