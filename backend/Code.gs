@@ -132,6 +132,7 @@ var ROUTES = {
   'modeles':               { fn: function (p, s) { return modelesRoute_(p, s); }, droit: 'dossiers' },
   'dossiers.courrier':     { fn: function (p, s) { return courrierRoute_(p, s); }, droit: 'dossiers' },
   'dossiers.lienFiances':  { fn: function (p, s) { return lienFiancesRoute_(p, s); }, droit: 'dossiers' },
+  'dossiers.pieceFiances': { fn: function (p, s) { return pieceFiancesRoute_(p, s); }, droit: 'dossiers' },
   'dossiers.verrouFiances': { fn: function (p, s) { return verrouFiancesRoute_(p, s); }, droit: 'dossiers' },
   'dossiers.livretModele': { fn: function (p, s) { return livretMariageModeleRoute_(p, s); }, droit: 'dossiers' },
   'dossiers.livretMariage': { fn: function (p, s) { return livretMariageEnvoyerRoute_(p, s); }, droit: 'dossiers' },
@@ -876,6 +877,9 @@ function aFaire_(s) {
         if (rel) l.push({ cle: 'lettres', nombre: rel, texte: rel > 1 ? 'lettres à l\'évêque à relire' : 'lettre à l\'évêque à relire', lien: '/catechumenat?vue=lettres' });
         if (ann) l.push({ cle: 'lettres_presbytere', nombre: ann, texte: ann > 1 ? 'lettres à l\'évêque déposées au presbytère, à confirmer' : 'lettre à l\'évêque déposée au presbytère, à confirmer', lien: '/catechumenat?vue=lettres' });
       } catch (e) {}
+      var aRelancer = liensFiancesARelancer_(ds);   // lien des fiancés envoyé depuis deux semaines, pas ouvert ou incomplet
+      if (aRelancer.length) l.push({ cle: 'fiances', nombre: aRelancer.length, texte: aRelancer.length > 1 ? 'liens des fiancés à relancer (pas ouverts ou incomplets)' : 'lien des fiancés à relancer (' + aRelancer[0].nom + ')',
+        lien: aRelancer.length > 1 ? '/dossiers?type=mariage' : '/dossiers/' + aRelancer[0].id });
       var liv = livretsMariageEnRetard_(ds);
       if (liv.length) l.push({ cle: 'livrets', nombre: liv.length, texte: liv.length > 1 ? 'livrets de messe de mariage pas encore validés' : 'livret de messe de mariage pas encore validé (' + liv[0].nom + ')',
         lien: liv.length > 1 ? '/dossiers?type=mariage' : '/dossiers/' + liv[0].id });

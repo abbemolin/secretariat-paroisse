@@ -1,6 +1,7 @@
 /**
  * Demandes courtes du site (baptême, baptême d'adulte, mariage, première communion, profession de foi, confirmation).
- * Le site demande seulement l'essentiel (nom, e-mail, téléphone, prénom de l'enfant ou des fiancés, date souhaitée, message).
+ * Le site demande seulement l'essentiel (nom, e-mail, téléphone, prénom de l'enfant, date souhaitée, message) ;
+ * pour un mariage : prénom et nom de chacun des fiancés (quatre cases), rangés dans « details ».
  * La demande arrive dans l'onglet « Formulaires » → « Demandes du site » ; le secrétariat envoie ensuite le formulaire complet
  * (bouton prérempli), dont la réponse crée le dossier. Rien ne part tout seul vers la personne.
  * Anti-robots : champ piège (site_web), 20 demandes par heure au plus pour tout le site.
@@ -47,6 +48,15 @@ function recevoirDemandeSite_(p) {
     x.details = JSON.stringify({ prenoms: prenoms, role: ROLES_COR_SITE[p.role] ? p.role : 'membre',
       profil: PROFILS_COR.indexOf(p.profil) > -1 ? p.profil : '', situation: SITUATIONS_COR_SITE.indexOf(p.situation) > -1 ? p.situation : '' });
   }
+  if (cle === 'mariage') {   // prénom et nom de chacun des fiancés ; une page du site pas encore à jour n'envoie que « concerne »
+    var fia = {}, donnes = 0;
+    ['fiance_prenoms', 'fiance_nom', 'fiancee_prenoms', 'fiancee_nom'].forEach(function (k) { fia[k] = t(p[k], 80).replace(/\s+/g, ' '); if (fia[k]) donnes++; });
+    if (donnes === 4) {
+      x.details = JSON.stringify(fia);
+      x.concerne = fia.fiance_prenoms + ' et ' + fia.fiancee_prenoms;
+      if (!x.nom) x.nom = fia.fiance_prenoms + ' ' + fia.fiance_nom + ' et ' + fia.fiancee_prenoms + ' ' + fia.fiancee_nom;
+    } else if (donnes || !x.concerne) throw erreur_('INVALIDE', 'Merci d\'indiquer le prénom et le nom de chacun des fiancés.');
+  }
   if (!x.nom || !x.telephone) throw erreur_('INVALIDE', 'Merci d\'indiquer votre nom et votre téléphone.');
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x.email)) throw erreur_('INVALIDE', 'Adresse e-mail invalide.');
   if (conf.concerne && !x.concerne) throw erreur_('INVALIDE', 'Merci d\'indiquer : ' + conf.concerne.toLowerCase() + '.');
@@ -82,13 +92,15 @@ function mailDemandeSite_(x, conf, nomF) {
   lignes.push('Nom : ' + x.nom, 'Téléphone : ' + x.telephone, 'E-mail : ' + x.email);
   if (conf.date) lignes.push('Date souhaitée : ' + (x.date_souhaitee || '—'));
   if (x.message) lignes.push('', 'Message :', x.message);
-  lignes.push('', '——', 'La demande est aussi dans l\'appli, onglet Formulaires → « Demandes du site », d\'où l\'on envoie le formulaire complet.',
+  lignes.push('', '——', 'La demande est aussi dans l\'appli, onglet Formulaires → « Demandes du site », d\'où l\'on ' + (x.formulaire === 'mariage' ? 'ouvre le dossier (le lien des fiancés part ensuite).' : 'envoie le formulaire complet.'),
     'Répondez simplement à ce mail : la réponse part à ' + x.email + '.');
   GmailApp.sendEmail(CONFIG.ALIAS, sujet, lignes.join('\n'), { name: x.nom + ' (site)', from: o.from, replyTo: x.email });
   rangerContact_(sujet, LIBELLE_CONTACT);
   if (MailApp.getRemainingDailyQuota() < 1) return;
   var quoi = { bapteme: 'de baptême' + (x.concerne ? ' pour ' + x.concerne : ''), catechumene: 'de baptême', mariage: 'de mariage' }[x.formulaire] || '';
-  var t = 'Bonjour,\n\nNous avons bien reçu votre demande ' + quoi + '. Le secrétariat vous enverra prochainement par e-mail le formulaire complet à remplir.\n\n' +
+  var suite = x.formulaire === 'mariage' ? 'La paroisse vous recontactera prochainement ; vous recevrez ensuite par e-mail un lien pour compléter votre dossier.'
+    : 'Le secrétariat vous enverra prochainement par e-mail le formulaire complet à remplir.';
+  var t = 'Bonjour,\n\nNous avons bien reçu votre demande ' + quoi + '. ' + suite + '\n\n' +
     'Pour toute question, il vous suffit de répondre à ce message.';
   GmailApp.sendEmail(x.email, 'Votre demande ' + quoi + ' – paroisse La Croix glorieuse', corpsTexte_(t, 'paroisse'),
     { name: o.name, from: o.from, htmlBody: corpsHtml_(t, 'paroisse') });

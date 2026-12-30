@@ -176,6 +176,36 @@ export function temoinsM1(infos, defauts) {
   return (defauts?.temoins_anciens || []).map((t, k) => ({ de: k % 2 ? 'fiancee' : 'fiance', prenoms: t, nom: '' }))
 }
 
+/**
+ * Ce qu'il manque encore au dossier, d'un coup d'œil : état religieux et baptême ; témoins et pièces
+ * (actes de naissance et de baptême, déclarations d'intention). Le reste du formulaire n'est pas signalé.
+ * Renvoie [{ p: 'fiance' | 'fiancee', quoi, vers: rubrique de l'écran, note }]. Un catéchumène n'a ni baptême ni acte de baptême à fournir.
+ */
+export function manquesM1(d, def) {
+  const i = d.infos || {}, docs = d.documents || {}, m = []
+  const g = (c) => String(valeurM1(i, def, c) ?? '').trim()
+  const temoins = temoinsM1(i, def)
+  for (const [p] of PERSONNES) {
+    const k = (c) => `${p}_${c}`
+    const manque = (quoi, n, note = '') => m.push({ p, quoi, note, vers: typeof n === 'string' ? n : `m1-${p}-${n}` })
+    const catechumene = !!g(k('catechumenat_date'))
+    if (!g(k('religion'))) manque('religion', 9)
+    if (!catechumene) {
+      if (!g(k('bapteme_date'))) manque('date du baptême', 9)
+      if (!(g(k('bapteme_eglise')) || g(k('bapteme_paroisse'))) || !g(k('bapteme_ville'))) manque('église et ville du baptême', 9)
+      if (!g(k('confirme'))) manque('confirmation', 9)
+      if (!g(k('eucharistie'))) manque('eucharistie', 9)
+    }
+    if (!g(k('celibataire'))) manque('célibataire', 7)
+    if (!temoins.some((t) => t.de === p && (String(t.prenoms || '').trim() || String(t.nom || '').trim()))) manque('témoin', 'm1-13')
+    const piece = (cle, quoi, n, note) => { const x = docs[cle] || {}; if (!x.recu) manque(quoi, n, x.a_verifier ? 'déposé, à vérifier' : note) }
+    piece(`naissance_${p}`, 'acte de naissance', 6)
+    if (!catechumene) piece(`bapteme_${p}`, 'acte de baptême', 9, g(k('bapteme_demande')) ? 'demandé' : '')
+    piece(`intention_${p}`, 'déclaration d\'intention', 'm1-4')
+  }
+  return m
+}
+
 // ─────────────────────────── Formulaire imprimable ───────────────────────────
 
 const STYLE = `

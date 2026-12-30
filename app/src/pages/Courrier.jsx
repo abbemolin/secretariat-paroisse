@@ -442,8 +442,9 @@ const ReponseRapide = forwardRef(function ReponseRapide({ fil, onPlus, onEnvoye 
   )
 })
 
-/** Pièce jointe ouverte dans l'appli : PDF (pages dessinées, lisibles aussi sur téléphone) ou image. */
-function ApercuPiece({ piece, onFermer }) {
+/** Pièce jointe ouverte dans l'appli : PDF (pages dessinées, lisibles aussi sur téléphone) ou image.
+ *  actions : boutons ajoutés au pied (pièce d'un dossier à vérifier, par exemple) ; entete : bandeau au-dessus de la pièce ; titre : à la place du nom du fichier. */
+export function ApercuPiece({ piece, onFermer, actions, entete, titre }) {
   const [url] = useState(() => {
     const bin = atob(piece.base64), o = new Uint8Array(bin.length)
     for (let i = 0; i < bin.length; i++) o[i] = bin.charCodeAt(i)
@@ -478,13 +479,15 @@ function ApercuPiece({ piece, onFermer }) {
     return () => { fini = true }
   }, [pdf, url])
   return (
-    <Modale large titre={piece.nom} onFermer={onFermer}
-      pied={<><button className="btn-clair" onClick={onFermer}>Fermer</button><button className="btn-principal" onClick={() => telechargerBase64(piece)}><Download className="h-4 w-4" />Télécharger</button></>}>
+    <Modale large titre={titre || piece.nom} onFermer={onFermer}
+      pied={<><button className={`btn-clair ${actions ? 'mr-auto' : ''}`} onClick={onFermer}>Fermer</button><button className={actions ? 'btn-clair' : 'btn-principal'} onClick={() => telechargerBase64(piece)}><Download className="h-4 w-4" />Télécharger</button>{actions}</>}>
+      {entete}
       {pdf ? <>
         {etat === 'chargement' && <Chargement />}
         {etat === 'erreur' && <p className="text-sm text-nuit-600">Aperçu impossible pour ce PDF. <button className="underline" onClick={() => telechargerBase64(piece)}>Le télécharger</button></p>}
         <div ref={zone} className="mx-auto max-w-[900px]" />
-      </> : <img src={url} alt={piece.nom} className="mx-auto max-h-[75vh] rounded-lg" />}
+      </> : etat === 'erreur' ? <p className="text-sm text-nuit-600">Aperçu impossible pour ce format (photo d'iPhone au format HEIC, par exemple). <button className="underline" onClick={() => telechargerBase64(piece)}>Télécharger la pièce</button></p>
+        : <img src={url} alt={piece.nom} className="mx-auto max-h-[75vh] rounded-lg" onError={() => setEtat('erreur')} />}
     </Modale>
   )
 }

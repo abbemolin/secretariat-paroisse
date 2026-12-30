@@ -372,6 +372,18 @@ for type_, f in FORMULAIRES.items():
         (SITE / slug / "index.html").write_text(page, encoding="utf-8")
         print("✓ site/" + slug + "/")
 
+# ─── Formulaire complet de mariage : retiré. Le dossier s'ouvre depuis la demande du site, puis les fiancés reçoivent leur lien
+#     (fiances.html). L'ancienne adresse reste, avec un mot d'explication, pour qui aurait gardé un vieux lien. ───
+RETIRE = '''<div class="cg-form"><h2 style="font-family:Georgia,serif;color:#521a22;margin-top:0">Demande de mariage</h2>
+<p style="line-height:1.55">Ce formulaire n'est plus utilisé.</p>
+<p style="line-height:1.55"><strong>Vous préparez déjà votre mariage avec la paroisse ?</strong> Utilisez le lien personnel que vous avez reçu par e-mail (bouton « Compléter notre dossier de mariage »). Si vous ne le retrouvez pas, écrivez à <a href="mailto:secretariat@croix-glorieuse.org">secretariat@croix-glorieuse.org</a>.</p>
+<p style="line-height:1.55"><strong>Vous souhaitez vous marier à l'église ?</strong> Faites votre demande sur <a href="https://www.croix-glorieuse.org/mariage/#demande">la page Mariage du site de la paroisse</a>.</p></div>'''
+page_retiree = PAGE.format(titre="Demande de mariage", contenu=RETIRE)
+(sortie / "formulaire-mariage.html").write_text(RETIRE + "\n", encoding="utf-8")
+(sortie.parent / "app" / "public" / "formulaires" / "mariage.html").write_text(page_retiree, encoding="utf-8")
+(SITE / "demande-mariage" / "index.html").write_text(page_retiree, encoding="utf-8")
+print("✓ demande-mariage : page retirée (mot d'explication)")
+
 # ─── Les pages publiques sont aussi servies par l'appli du secrétariat (secretariat.croix-glorieuse.org) ───
 APP_PUBLIC = sortie.parent / "app" / "public"
 for nom in ('premiere-communion', 'profession-de-foi', 'demande-bapteme', 'demande-mariage', 'bapteme-adulte', 'confirmation-adulte', 'certificat-parrain', 'lettre-recommandation', 'confirmation-jeunes', 'depot', 'fiances', 'fraternite', 'rejoindre', 'retraite', 'paiement', 'livres', 'accord-bapteme', 'rendez-vous'):
