@@ -10,7 +10,11 @@ export const URL_MODELE_LIVRET = `${import.meta.env.BASE_URL}modeles/livret-mari
 
 /** Le modèle en service (Drive, sinon celui de l'appli) et le texte du mail. */
 export async function chargerModeleLivret(dossierId) {
-  const r = await api('dossiers.livretModele', dossierId ? { dossierId } : {})
+  const r = await api('dossiers.livretModele', dossierId ? { dossierId } : {}).catch((e) => {
+    // serveur pas encore mis à jour (fichiers .gs à coller dans Apps Script)
+    if (e?.code === 'ACTION_INCONNUE') throw new Error('Le serveur n\'est pas encore à jour : collez LivretMariage.gs et les fichiers modifiés dans Apps Script, puis publiez une nouvelle version.')
+    throw e
+  })
   if (r.modele?.base64) return { ...r, octets: base64EnOctets(r.modele.base64) }
   const rep = await fetch(URL_MODELE_LIVRET)
   if (!rep.ok) throw new Error('Le modèle du livret est introuvable.')
