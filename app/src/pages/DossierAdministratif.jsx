@@ -1,9 +1,10 @@
 import { useMemo, useRef, useState } from 'react'
-import { ArrowLeft, Check, Download, FileText, Loader2, Plus, Printer, Trash2, ScrollText } from 'lucide-react'
-import { api, telechargerBase64 } from '../api.js'
+import { ArrowLeft, Check, CircleAlert, Eye, FileText, Loader2, Plus, Printer, Trash2, ScrollText } from 'lucide-react'
+import { api } from '../api.js'
 import { Modale, useNotif, dateCourte } from '../ui.jsx'
 import { htmlVersPdf } from '../pdf.js'
-import { PERSONNES, RUBRIQUES_DEBUT, RUBRIQUES_FIN, DOCUMENTS_JOINTS, rubriquesPersonne, defautsM1, valeurM1, temoinsM1, htmlM1, valeursImpressionM1, dateLongue } from '../mariageM1.js'
+import { PERSONNES, RUBRIQUES_DEBUT, RUBRIQUES_FIN, DOCUMENTS_JOINTS, rubriquesPersonne, defautsM1, valeurM1, temoinsM1, htmlM1, valeursImpressionM1, dateLongue, manquesM1 } from '../mariageM1.js'
+import { etatPieceFiances } from './PieceDossier.jsx'
 
 const versLocal = (iso) => { const x = new Date(iso); return Number.isNaN(x.getTime()) ? '' : new Date(x.getTime() - x.getTimezoneOffset() * 60000).toISOString().slice(0, 16) }
 export const LIBELLE_M1 = 'Dossier administratif (M 1)'
@@ -11,10 +12,9 @@ export const LIBELLE_M1 = 'Dossier administratif (M 1)'
 /**
  * Dossier administratif en vue du mariage (formulaire M 1) : écran de saisie dans l'ordre du formulaire,
  * rubriques 1 à 15, fiancé puis fiancée. Les valeurs sont celles du dossier (enregistrement automatique de la page).
- * props : d (dossier lu), b (brouillon), setB, lecture, ctx { reglages, utilisateurs }, changerDate, basculerDoc, avantAction, onArchive, onFermer, onDemandeActe, etat
+ * props : d (dossier lu), b (brouillon), setB, lecture, ctx { reglages, utilisateurs }, changerDate, basculerDoc, avantAction, onArchive, onFermer, onDemandeActe, onVoirPiece, etat
  */
-export default function DossierAdministratif({ d, b, setB, lecture, ctx, changerDate, basculerDoc, avantAction, onArchive, onFermer, onDemandeActe, etat }) {
-  const notifier = useNotif()
+export default function DossierAdministratif({ d, b, setB, lecture, ctx, changerDate, basculerDoc, avantAction, onArchive, onFermer, onDemandeActe, onVoirPiece, etat }) {
   const dossier = { ...d, ...b }
   const def = useMemo(() => defautsM1({ ...d, ...b }, ctx), [d, b, ctx])
   const [personne, setPersonne] = useState('fiance')
@@ -24,6 +24,9 @@ export default function DossierAdministratif({ d, b, setB, lecture, ctx, changer
   const temoins = temoinsM1(b.infos, def)
   const majTemoins = (liste) => maj('temoins_liste', liste)
   const aller = (id) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  // Ce qui manque (état religieux et baptême, témoins, pièces) : un clic mène à la rubrique
+  const manques = useMemo(() => manquesM1({ ...d, ...b }, def), [d, b, def])
+  const allerManque = (x) => { setPersonne(x.p); setTimeout(() => aller(x.vers), 60) }
 
   const Champ = (c) => {
     if (c.type === 'doc') {
@@ -94,8 +97,8 @@ export default function DossierAdministratif({ d, b, setB, lecture, ctx, changer
       <div key={cle} className="mb-3 rounded-lg bg-or-50 px-3 py-2 text-sm">
         <div className="mb-1 font-medium text-or-600">{titre}</div>
         {liste.map((p) => (
-          <button key={p.id} type="button" className="mr-2 inline-flex items-center gap-1 text-nuit hover:underline" onClick={async () => { try { telechargerBase64(await api('documents.telecharger', { id: p.id })) } catch (e) { notifier(e.message, 'erreur') } }}>
-            <Download className="h-3.5 w-3.5" />{dateCourte(p.date)}</button>
+          <button key={p.id} type="button" className="mr-3 inline-flex items-center gap-1 text-nuit hover:underline" title="Ouvrir la pièce pour la vérifier" onClick={() => onVoirPiece(p)}>
+            <Eye className="h-3.5 w-3.5" />{dateCourte(p.date)}{etatPieceFiances(p) && <span className={`pastille ml-0.5 py-0 text-xs ${etatPieceFiances(p)[1]}`}>{etatPieceFiances(p)[0]}</span>}</button>
         ))}
       </div>
     )
@@ -119,6 +122,30 @@ export default function DossierAdministratif({ d, b, setB, lecture, ctx, changer
         </div>
       </div>
       {lecture && <p className="rounded-lg bg-nuit-50 px-3 py-2 text-sm text-nuit-600">Lecture seule : vous ne pouvez pas modifier ce dossier.</p>}
+
+      {manques.length === 0
+        ? <p className="flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-800"><Check className="h-4 w-4 shrink-0" />Baptême, état religieux, témoins et pièces : il ne manque rien.</p>
+        : (
+          <details open className="carte border-amber-200 bg-amber-50/60 p-3">
+            <summary className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-amber-900"><CircleAlert className="h-4 w-4 shrink-0" />Ce qui manque · {manques.length} élément{manques.length > 1 ? 's' : ''}</summary>
+            <div className="mt-2 grid gap-3 sm:grid-cols-2">
+              {PERSONNES.map(([p, l]) => {
+                const liste = manques.filter((x) => x.p === p)
+                return (
+                  <div key={p}>
+                    <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-nuit-600">{l}</div>
+                    {liste.length === 0 ? <span className="text-sm text-emerald-700">Rien ne manque.</span> : (
+                      <div className="flex flex-wrap gap-1.5">
+                        {liste.map((x) => <button key={x.quoi} type="button" onClick={() => allerManque(x)} className="pastille border border-amber-200 bg-white px-2.5 py-1 text-xs text-nuit hover:border-or">{x.quoi}{x.note && <span className="ml-1 text-amber-800">· {x.note}</span>}</button>)}
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+            <p className="mt-2 text-xs text-nuit-600/70">Sont signalés : la religion, le baptême, la confirmation, l'eucharistie, « célibataire », un témoin pour chacun, les actes de naissance et de baptême, les déclarations d'intention.</p>
+          </details>
+        )}
 
       {rubrique(RUBRIQUES_DEBUT[0], 'm1-1', <>
         <div className="mb-3 rounded-lg bg-nuit-50 px-3 py-2 text-sm">
@@ -200,7 +227,7 @@ function ApercuM1({ dossier, ctx, lecture, onFermer, onArchive }) {
   async function ranger() {
     setTravail(true)
     try {
-      const { base64 } = await htmlVersPdf(html)
+      const { base64 } = await htmlVersPdf(html, { texte: true })   // vrai texte : sélectionnable et léger
       onArchive(await api('dossiers.archiver', { dossierId: dossier.id, libelle: LIBELLE_M1, pdf: base64 }))
       notifier('Dossier administratif rangé dans les pièces du dossier')
     } catch (e) { notifier(e.message, 'erreur') } finally { setTravail(false) }

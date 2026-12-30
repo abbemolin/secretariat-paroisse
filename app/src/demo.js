@@ -151,7 +151,9 @@ const etat = {
     { id: 'd4', type: 'mariage', etat: 'ouvert', cree_le: jour(-200), source: 'Formulaire du site', email: 'sophie.klein@example.fr', telephone: '06 98 76 54 32', date_celebration: jour(23, 15), evenement_id: 'e7', responsable: 'u1', maj_le: jour(-5),
       infos: { fiancee_prenoms: 'Sophie', fiancee_nom: 'Klein', fiance_prenoms: 'Antoine', fiance_nom: 'Muller', email: 'sophie.klein@example.fr', telephone: '06 98 76 54 32', lieu_celebration: 'Église' },
       etapes: { recue: { fait: true, date: jour(-200), par: 'Formulaire' }, rdv: { fait: true, date: jour(-180), par: 'abbé Florent Molin' }, preparation: { fait: true, date: jour(-60), par: 'abbé Florent Molin' } },
-      documents: { bapteme_fiancee: { recu: true }, intention_fiancee: { recu: true }, intention_fiance: { recu: true } }, rencontres: [], pieces: [], fils: [], historique: [] }
+      documents: { bapteme_fiancee: { recu: true }, intention_fiancee: { recu: true }, intention_fiance: { recu: true }, naissance_fiancee: { a_verifier: true, date: jour(-2) } }, rencontres: [],
+      pieces: [{ id: 'pf1', nom: 'acte.jpg', libelle: 'Acte de naissance – fiancée (déposé par les fiancés)', fiances: 'naissance_fiancee', a_verifier: true, date: jour(-2), par: 'Lien des fiancés', genere: false }], fils: [], historique: [],
+      fiances: { lien: 'https://secretariat.croix-glorieuse.org/fiances/?f=demonstration', cree_le: jour(-20), envoye_le: jour(-20), derniere_visite: jour(-2), modifie_le: jour(-2), verrou: false, signalements: [], refus: {} } }
   ]
 }
 
@@ -192,7 +194,30 @@ function pub(u) {
 }
 const alertesDemo = (d) => { const i = d.infos, a = []; if (!['confirmand', 'confirmation_jeune', 'catechumene'].includes(d.type)) return a; if (i.bapteme_inconnu === 'oui' && !i.bapteme_date && !i.bapteme_paroisse) a.push('bapteme_a_trouver'); if (i.autre_confession === 'oui') a.push('autre_confession'); if (d.type === 'catechumene' && i.en_attente === 'oui' && !i.annee_sacrements) a.push('en_attente'); if (d.type === 'confirmand' && i.naissance_date && (Date.now() - new Date(i.naissance_date)) / 3.156e10 < 18) a.push('mineur'); return a }
 const resume = (d) => ({ ...d, alertes: alertesDemo(d), autre_confession: d.infos.autre_confession || '', nom: nomDe(d), preparation: d.infos.preparation === 'Autre école' ? d.infos.ecole_autre : d.infos.preparation || '', etapes: Object.keys(d.etapes).filter((k) => d.etapes[k]?.fait), documents: Object.keys(d.documents).filter((k) => d.documents[k]?.recu), date_souhaitee: d.infos.date_souhaitee || '', annee: d.infos.annee_sacrements || d.infos.annee_scolaire || '', liste: d.type === 'catechumene' ? { prenom_bapteme: d.infos.prenom_bapteme || '', parrain: d.infos.parrain_marraine || '', accompagnateur: d.infos.accompagnateurs || '', lieu: [d.infos.lieu_celebration, d.infos.commune_celebration].filter(Boolean).join(', ') } : undefined })
-const complet = (d) => ({ ...d, rdv: d.type === 'premiere_communion' ? rdvEtat().rdvs.find((x) => x.dossier_id === d.id) || null : null, alertes: alertesDemo(d), nom: nomDe(d), historique: [...d.historique].reverse(), fils: d.fils.map((id) => etat.fils.find((f) => f.id === id)).filter(Boolean).map((f) => ({ id: f.id, sujet: f.sujet, date: f.date })) })
+// Lien des fiancés : ce qu'il leur reste à donner (même règle que le serveur, Fiances.gs)
+function manquesFiancesDemo(d) {
+  const i = d.infos || {}, m = []
+  for (const p of ['fiance', 'fiancee']) {
+    const g = (c) => String(i[`${p}_${c}`] ?? '').trim(), manque = (quoi) => m.push({ de: p, quoi })
+    if (!g('religion')) manque('religion')
+    if (!g('catechumenat_date')) {
+      if (!g('bapteme_date')) manque('date du baptême')
+      if (!(g('bapteme_eglise') || g('bapteme_paroisse')) || !g('bapteme_ville')) manque('église et ville du baptême')
+      if (!g('confirme')) manque('confirmation (oui ou non)')
+      if (!g('eucharistie')) manque('première communion (oui ou non)')
+    }
+    if (!g('celibataire')) manque('célibataire (oui ou non)')
+    if (!(i.temoins_liste || []).some((t) => t.de === p)) manque('au moins un témoin')
+    if (!d.documents?.[`naissance_${p}`]?.recu && !(d.pieces || []).some((x) => x.fiances === `naissance_${p}` && !x.refusee)) manque('acte de naissance')
+  }
+  return m
+}
+const fiancesDemo = (d) => {
+  if (!d.fiances) return d.fiances
+  const manques = manquesFiancesDemo(d), depuis = new Date(d.fiances.relance_le || d.fiances.envoye_le || Date.now()).getTime()
+  return { ...d.fiances, manques, a_relancer: !!d.fiances.envoye_le && !d.fiances.verrou && Date.now() - depuis > 14 * 86400000 && (!d.fiances.derniere_visite || manques.length > 0) }
+}
+const complet = (d) => ({ ...d, fiances: fiancesDemo(d), rdv: d.type === 'premiere_communion' ? rdvEtat().rdvs.find((x) => x.dossier_id === d.id) || null : null, alertes: alertesDemo(d), nom: nomDe(d), historique: [...d.historique].reverse(), fils: d.fils.map((id) => etat.fils.find((f) => f.id === id)).filter(Boolean).map((f) => ({ id: f.id, sujet: f.sujet, date: f.date })) })
 function nomDe(d) {
   const i = d.infos, np = (p, n) => [p, String(n || '').toUpperCase()].filter(Boolean).join(' ')
   if (['bapteme', 'bapteme_ailleurs', 'premiere_communion', 'profession_foi', 'confirmation_jeune'].includes(d.type)) return np(i.enfant_prenoms, i.enfant_nom)
@@ -302,7 +327,13 @@ export async function demoApi(action, p) {
       if (p.effacer) delete d.brouillons[p.modele]; else d.brouillons[p.modele] = { objet: p.objet, corps: p.corps, destinataire: p.destinataire, signataire: p.signataire, maj_le: new Date().toISOString(), maj_par: moi.nom }
       return { brouillons: d.brouillons } }
     case 'dossiers.lienFiances': { const d = etat.dossiers.find((x) => x.id === p.id)
-      d.fiances = { lien: 'https://secretariat.croix-glorieuse.org/fiances/?f=demonstration', cree_le: new Date().toISOString(), verrou: false, signalements: [], ...(d.fiances || {}), ...(p.envoye ? { envoye_le: new Date().toISOString() } : {}) }
+      d.fiances = { lien: 'https://secretariat.croix-glorieuse.org/fiances/?f=demonstration', cree_le: new Date().toISOString(), verrou: false, signalements: [], ...(d.fiances || {}), ...(p.envoye ? { envoye_le: new Date().toISOString() } : {}), ...(p.relance ? { relance_le: new Date().toISOString() } : {}) }
+      return demoApi('dossiers.lire', { id: p.id }) }
+    case 'dossiers.pieceFiances': { const d = etat.dossiers.find((x) => x.id === p.id), piece = d.pieces.find((x) => x.id === p.piece)
+      d.fiances = { ...d.fiances, refus: { ...(d.fiances?.refus || {}) } }; d.documents = { ...d.documents }
+      if (p.decision === 'recu') { Object.assign(piece, { a_verifier: false, verifiee: { le: new Date().toISOString(), par: moi.nom } }); delete piece.refusee; d.documents[piece.fiances] = { recu: true, date: new Date().toISOString() }; delete d.fiances.refus[piece.fiances] }
+      else { Object.assign(piece, { a_verifier: false, refusee: { motif: p.motif, le: new Date().toISOString(), par: moi.nom } }); d.fiances.refus[piece.fiances] = { motif: p.motif }; delete d.documents[piece.fiances] }
+      d.historique.push({ date: new Date().toISOString(), par: moi.nom, texte: p.decision === 'recu' ? 'Pièce vérifiée' : 'Pièce à refaire – ' + p.motif })
       return demoApi('dossiers.lire', { id: p.id }) }
     case 'dossiers.verrouFiances': { const d = etat.dossiers.find((x) => x.id === p.id)
       if (p.signalement) d.fiances.signalements = d.fiances.signalements.map((s) => (s.date === p.signalement ? { ...s, traite_le: new Date().toISOString() } : s))
@@ -430,7 +461,7 @@ export async function demoApi(action, p) {
       throw new Error('Démo : rien n\'est enregistré dans Google Contacts.')
     case 'mail.envoiGroupe': return { nb: 24, quota: 96 }
     case 'mail.piecejointe': return { nom: 'certificat.pdf', type: 'application/pdf', base64: 'JVBERi0xLjQKMSAwIG9iajw8L1R5cGUvQ2F0YWxvZy9QYWdlcyAyIDAgUj4+ZW5kb2JqCjIgMCBvYmo8PC9UeXBlL1BhZ2VzL0tpZHNbMyAwIFJdL0NvdW50IDE+PmVuZG9iagozIDAgb2JqPDwvVHlwZS9QYWdlL1BhcmVudCAyIDAgUi9NZWRpYUJveFswIDAgMzAwIDIwMF0vQ29udGVudHMgNCAwIFIvUmVzb3VyY2VzPDwvRm9udDw8L0YxIDUgMCBSPj4+Pj4+ZW5kb2JqCjQgMCBvYmo8PC9MZW5ndGggNTI+PnN0cmVhbQpCVCAvRjEgMTggVGYgNDAgMTAwIFRkIChDZXJ0aWZpY2F0IGRlIGJhcHRlbWUpIFRqIEVUCmVuZHN0cmVhbSBlbmRvYmoKNSAwIG9iajw8L1R5cGUvRm9udC9TdWJ0eXBlL1R5cGUxL0Jhc2VGb250L0hlbHZldGljYT4+ZW5kb2JqCnRyYWlsZXI8PC9Sb290IDEgMCBSPj4KJSVFT0Y=' }
-    case 'documents.telecharger': return { nom: 'exemple.txt', type: 'text/plain', base64: btoa('Fichier de demonstration') }
+    case 'documents.telecharger': return { nom: 'piece-de-demonstration.svg', type: 'image/svg+xml', base64: btoa('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800"><rect width="600" height="800" fill="#fbf8f2" stroke="#b9a58c" stroke-width="4"/><text x="300" y="120" font-family="Georgia,serif" font-size="30" text-anchor="middle" fill="#521a22">Piece de demonstration</text><g stroke="#cdbfae" stroke-width="2">' + [200, 250, 300, 350, 400, 450, 500, 550, 600].map((y) => '<line x1="70" x2="530" y1="' + y + '" y2="' + y + '"/>').join('') + '</g></svg>') }
     case 'agenda.evenements': return etat.evenements.filter((e) => e.debut < p.fin && e.fin > p.debut).sort((a, b) => a.debut.localeCompare(b.debut))
     case 'agenda.creer': { const e = { ...p, id: 'e' + Date.now(), recurrent: false, dossier: '' }; etat.evenements.push(e); return e }
     case 'agenda.modifier': { const e = etat.evenements.find((x) => x.id === p.id); Object.assign(e, p); if (e.dossier) etat.dossiers.find((d) => d.id === e.dossier).date_celebration = p.debut; return e }
@@ -549,7 +580,8 @@ export async function demoApi(action, p) {
     case 'dossiers.modifier': {
       const d = etat.dossiers.find((x) => x.id === p.id)
       const avant = d.date_celebration
-      Object.assign(d, p, { maj_le: new Date().toISOString() })
+      const { modifs: _modifs, ...entier } = p   // la démonstration applique les objets complets
+      Object.assign(d, entier, { maj_le: new Date().toISOString() })
       if (d.date_celebration !== avant) {
         etat.evenements = etat.evenements.filter((e) => e.dossier !== d.id)
         if (d.date_celebration && d.etat !== 'annule') { const e = { id: 'e' + Date.now(), titre: TITRES[d.type], lieu: d.infos.lieu_celebration || '', description: '', journee: false, debut: d.date_celebration, fin: new Date(new Date(d.date_celebration).getTime() + 3600000).toISOString(), recurrent: false, dossier: d.id }; etat.evenements.push(e); d.evenement_id = e.id }

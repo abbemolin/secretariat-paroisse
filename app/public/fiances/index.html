@@ -50,6 +50,9 @@ details{border-top:1px solid #f0e6dc;margin-top:12px;padding-top:8px}summary{cur
 .barre{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #eadfd6;padding:10px 16px;display:flex;align-items:center;gap:12px;justify-content:center}
 .barre span{font-size:14px;color:#7a6a64}
 input[type=file]{display:none}
+.reste{margin:6px 0 0;padding-left:18px}.reste li{margin:4px 0}
+.lien{border:0;background:none;padding:0;font:inherit;font-weight:bold;color:#521a22;text-decoration:underline;cursor:pointer}
+.refus{margin:-2px 0 12px;font-size:14.5px;line-height:1.45}
 </style></head>
 <body>
 <div class="entete"><img src="../logo-128.png" alt=""><div><b>Votre dossier de mariage</b><span id="sous">Paroisse personnelle La Croix glorieuse</span></div></div>
@@ -89,9 +92,10 @@ input[type=file]{display:none}
   function pieceHtml(cle, consigne) {
     var x = d.pieces[cle];
     var etat = x.etat === 'recu' ? '<span class="recu">✓ Reçu</span>' : x.etat === 'depose' ? '<span class="recu">✓ Déposé' + (x.nombre > 1 ? ' (' + x.nombre + ')' : '') + '</span>' : '';
-    var bouton = x.etat === 'recu' ? '' : '<label class="bouton' + (x.etat === 'depose' ? ' clair' : '') + '" for="f-' + cle + '">' + (occupe === cle ? 'Envoi…' : x.etat === 'depose' ? (x.plusieurs ? 'Ajouter une page' : 'Remplacer') : 'Déposer') + '</label>' +
+    var bouton = x.etat === 'recu' ? '' : '<label class="bouton' + (x.etat === 'depose' ? ' clair' : '') + '" for="f-' + cle + '">' + (occupe === cle ? 'Envoi…' : x.etat === 'depose' ? (x.plusieurs ? 'Ajouter une page' : 'Remplacer') : x.refus ? 'Déposer à nouveau' : 'Déposer') + '</label>' +
       '<input type="file" id="f-' + cle + '" data-piece="' + cle + '" accept="application/pdf,image/*,.heic,.heif">';
-    return '<div class="piece"><span class="nom">' + e(x.libelle) + (consigne ? '<small>' + consigne + '</small>' : '') + '</span>' + etat + bouton + '</div>';
+    return '<div class="piece"><span class="nom">' + e(x.libelle) + (consigne ? '<small>' + consigne + '</small>' : '') + '</span>' + etat + bouton + '</div>' +
+      (x.refus ? '<div class="erreur refus"><strong>À refaire.</strong> ' + e(x.refus) + '<br>Merci de déposer cette pièce à nouveau.</div>' : '');
   }
   function afficherPersonne() {
     var p = personne, f = p === 'fiancee', k = function (c) { return p + '_' + c; };
@@ -131,12 +135,24 @@ input[type=file]{display:none}
     };
     return '<div class="carte"><h2>Vos témoins</h2><p class="petit">Prénoms et nom de chacun. Vous pouvez en inscrire plus de deux.</p>' + bloc('fiance', 'Témoins du fiancé') + bloc('fiancee', 'Témoins de la fiancée') + '</div>';
   }
+  // « Il vous reste… » : état religieux et baptême, témoins, actes de naissance (mis à jour à chaque enregistrement)
+  function resteHtml() {
+    var m = d.manques || [];
+    if (!m.length) return '<div class="ok">✓ Baptême, état religieux, témoins et actes de naissance : il ne manque rien. Merci !</div>';
+    var de = function (p, titre) {
+      var l = m.filter(function (x) { return x.de === p; }).map(function (x) { return e(x.quoi); });
+      return l.length ? '<li><button type="button" class="lien" data-personne="' + p + '">' + titre + '</button> : ' + l.join(', ') + '</li>' : '';
+    };
+    return '<div class="info"><strong>Il vous reste à compléter</strong><ul class="reste">' + de('fiance', 'Le fiancé') + de('fiancee', 'La fiancée') + '</ul></div>';
+  }
+  function majReste() { var z = $('reste'); if (z && d) z.innerHTML = d.verrou ? '' : resteHtml(); }
   function afficher() {
     var i = d.infos, sansDate = !i.fiance_naissance_date && !i.fiancee_naissance_date;
     var h = '<div class="carte"><h1>' + (d.couple ? e(d.couple) : 'Votre dossier de mariage') + '</h1>' +
       (d.verrou ? '<div class="ok">Vos informations ont été vérifiées avec ' + (d.pretre ? e(d.pretre) : 'le prêtre') + ' : elles ne se modifient plus ici. Si vous voyez une erreur, signalez-la en bas de cette page. Vous pouvez toujours déposer vos pièces.</div>'
         : '<p>Complétez ce qui vous concerne, chacun dans sa partie, et déposez vos actes. Tout s\'enregistre dans votre dossier ; vous pouvez revenir sur cette page autant de fois que nécessaire, avec le même lien.</p>' +
           (sansDate ? '<div class="info">Commencez par vos dates de naissance : l\'une des deux vous sera demandée à vos prochaines visites, pour protéger vos informations.</div>' : '')) +
+      '<div id="reste">' + (d.verrou ? '' : resteHtml()) + '</div>' +
       (d.pretre ? '<p class="petit">Votre dossier est suivi par ' + e(d.pretre) + '.</p>' : '') + '</div>' +
       '<div class="onglets"><button type="button" data-personne="fiance" class="' + (personne === 'fiance' ? 'actif' : '') + '">Le fiancé<small>' + e(String(val('fiance_prenoms')).split(/[\s,]+/)[0] || '') + '</small></button>' +
       '<button type="button" data-personne="fiancee" class="' + (personne === 'fiancee' ? 'actif' : '') + '">La fiancée<small>' + e(String(val('fiancee_prenoms')).split(/[\s,]+/)[0] || '') + '</small></button></div>' +
@@ -170,7 +186,7 @@ input[type=file]{display:none}
       var vides = temoins.filter(function (t) { return !t.prenoms.trim() && !t.nom.trim(); });
       temoins = JSON.parse(JSON.stringify(d.temoins)).concat(vides);
       suivi(aEnregistrer() ? '' : 'Enregistré ✓');
-      if (d.verrou) afficher();
+      if (d.verrou) afficher(); else majReste();
     }).catch(function (er) {
       envoi = false;
       Object.keys(envoye).forEach(function (k) { if (modifs[k] === undefined) modifs[k] = envoye[k]; });
@@ -205,7 +221,7 @@ input[type=file]{display:none}
     if (!/pdf|image|heic|heif/i.test((f.type || '') + f.name)) return message('Merci de déposer un PDF ou une photo.');
     occupe = cle; afficher(); message('');
     preparer(f).then(function (fichier) { return appel('public.fiancesPiece', { cle: cle, fichier: fichier }); })
-      .then(function (r) { occupe = ''; d.pieces = r.pieces; afficher(); message('Document bien reçu, merci. Le prêtre le vérifiera.', 'ok'); })
+      .then(function (r) { occupe = ''; d.pieces = r.pieces; if (r.manques) d.manques = r.manques; afficher(); message('Document bien reçu, merci. Le prêtre le vérifiera.', 'ok'); })
       .catch(function (er) { occupe = ''; afficher(); message(er.message); });
   }
   // Un seul écouteur pour toute la page (elle est redessinée à chaque changement d'onglet ou de pièce)

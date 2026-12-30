@@ -13,6 +13,7 @@
 var FIANCES_SESSION_JOURS = 30;
 var FIANCES_MAX = 10 * 1024 * 1024;
 var FIANCES_TEMOINS_MAX = 12;
+var FIANCES_RELANCE_JOURS = 14;   // lien pas ouvert ou incomplet : ligne « à relancer » dans « À traiter »
 var FIANCES_PERSONNES = { fiance: 'fiancé', fiancee: 'fiancée' };
 /** Champs que chaque fiancé peut modifier (préfixés fiance_ / fiancee_ dans le dossier). */
 var FIANCES_CHAMPS = {
@@ -42,7 +43,8 @@ function fiancesVue_(don) {
   var f = don.fiances;
   if (!f || !f.jeton) return null;
   return { lien: urlFiances_(f.jeton), cree_le: f.cree_le || '', envoye_le: f.envoye_le || '', verrou: !!f.verrou, verrou_le: f.verrou_le || '', verrou_par: f.verrou_par || '',
-    derniere_visite: f.derniere_visite || '', modifie_le: f.modifie_le || '', signalements: f.signalements || [] };
+    derniere_visite: f.derniere_visite || '', modifie_le: f.modifie_le || '', signalements: f.signalements || [],
+    relance_le: f.relance_le || '', refus: f.refus || {}, manques: fiancesManques_(don), a_relancer: fiancesARelancer_(don, aujourdhui_()) };
 }
 
 function exigerMariage_(d) { if (d.type !== 'mariage') throw erreur_('INVALIDE', 'Le lien des fiancés n\'existe que pour un dossier de mariage.'); }
@@ -55,9 +57,10 @@ function lienFiancesRoute_(p, s) {
     don.fiances = don.fiances || {};
     if (neuf) { don.fiances.jeton = jeton_(); don.fiances.cree_le = maintenant_(); don.fiances.par = s.nom; }
     if (p.envoye) don.fiances.envoye_le = maintenant_();
+    if (p.relance) don.fiances.relance_le = maintenant_();   // le mail de relance vient de partir
     d.donnees = JSON.stringify(don);
     if (neuf) ajouterHistorique_(d, s.nom, 'Lien des fiancés créé');
-    if (neuf || p.envoye) ecrireLigne_('Dossiers', d);
+    if (neuf || p.envoye || p.relance) ecrireLigne_('Dossiers', d);
     return dossierComplet_(d);
   });
 }
@@ -76,6 +79,80 @@ function verrouFiancesRoute_(p, s) {
       d.donnees = JSON.stringify(don);
       ajouterHistorique_(d, s.nom, p.verrou ? 'Lien des fiancés : informations verrouillées' : 'Lien des fiancés : informations rouvertes');
     }
+    ecrireLigne_('Dossiers', d);
+    return dossierComplet_(d);
+  });
+}
+
+/**
+ * Ce qu'il reste aux fiancés à donner par leur lien : état religieux et informations du baptême, témoins, actes de naissance.
+ * Renvoie [{ de: 'fiance' | 'fiancee', quoi }] (vide : tout y est). Un catéchumène n'a pas de baptême à renseigner.
+ */
+function fiancesManques_(don) {
+  var i = don.infos || {}, docs = don.documents || {}, pieces = don.pieces || [], m = [];
+  var temoins = temoinsFiances_(i.temoins_liste);
+  Object.keys(FIANCES_PERSONNES).forEach(function (p) {
+    var g = function (c) { return String(i[p + '_' + c] == null ? '' : i[p + '_' + c]).trim(); };
+    var manque = function (quoi) { m.push({ de: p, quoi: quoi }); };
+    if (!g('religion')) manque('religion');
+    if (!g('catechumenat_date')) {
+      if (!g('bapteme_date')) manque('date du baptême');
+      if (!(g('bapteme_eglise') || g('bapteme_paroisse')) || !g('bapteme_ville')) manque('église et ville du baptême');
+      if (!g('confirme')) manque('confirmation (oui ou non)');
+      if (!g('eucharistie')) manque('première communion (oui ou non)');
+    }
+    if (!g('celibataire')) manque('célibataire (oui ou non)');
+    if (!temoins.some(function (t) { return t.de === p; })) manque('au moins un témoin');
+    var cle = 'naissance_' + p;
+    if (!(docs[cle] || {}).recu && !pieces.some(function (x) { return x.fiances === cle && !x.refusee; })) manque('acte de naissance');
+  });
+  return m;
+}
+/** Lien envoyé depuis FIANCES_RELANCE_JOURS jours (ou relancé depuis autant), informations non verrouillées, et jamais ouvert ou encore incomplet. */
+function fiancesARelancer_(don, auj) {
+  var f = don.fiances;
+  if (!f || !f.jeton || !f.envoye_le || f.verrou) return false;
+  var depuis = dateDecalee_(String(f.relance_le || f.envoye_le).slice(0, 10), 0, FIANCES_RELANCE_JOURS);
+  if (!depuis || auj < depuis) return false;
+  return !f.derniere_visite || fiancesManques_(don).length > 0;
+}
+function liensFiancesARelancer_(dossiers) {
+  var auj = aujourdhui_();
+  return (dossiers || []).filter(function (d) { return d.type === 'mariage' && d.etat === 'ouvert' && fiancesARelancer_(json2_(d.donnees, {}), auj); });
+}
+
+/**
+ * Secrétariat : décision sur une pièce déposée par les fiancés. p = { id, piece (id du fichier), decision: 'recu' | 'refaire', motif }.
+ * « Reçu » coche le document ; « À refaire » garde la pièce dans le dossier, note le motif (montré aux fiancés dans leur lien) et retire « à vérifier ».
+ */
+function pieceFiancesRoute_(p, s) {
+  return verrou_(function () {
+    var d = trouverDossier_(p.id); exigerMariage_(d);
+    var don = json2_(d.donnees, {}), piece = (don.pieces || []).filter(function (x) { return x.id === p.piece && x.fiances; })[0];
+    if (!piece) throw erreur_('INTROUVABLE', 'Pièce introuvable.');
+    var conf = FIANCES_PIECES[piece.fiances] || {};
+    don.documents = don.documents || {}; don.fiances = don.fiances || {}; don.fiances.refus = don.fiances.refus || {};
+    if (p.decision === 'recu') {
+      piece.a_verifier = false; piece.verifiee = { le: maintenant_(), par: s.nom }; delete piece.refusee;
+      if (conf.doc) don.documents[conf.doc] = { recu: true, date: maintenant_() };
+      delete don.fiances.refus[piece.fiances];
+      d.donnees = JSON.stringify(don);
+      ajouterHistorique_(d, s.nom, 'Pièce vérifiée : ' + (conf.libelle || piece.libelle));
+    } else if (p.decision === 'refaire') {
+      var motif = String(p.motif || '').replace(/\r/g, '').trim().slice(0, 300);
+      if (!motif) throw erreur_('INVALIDE', 'Indiquez ce qui ne va pas.');
+      piece.a_verifier = false; delete piece.verifiee; piece.refusee = { motif: motif, le: maintenant_(), par: s.nom };
+      var restantes = don.pieces.filter(function (x) { return x.fiances === piece.fiances && !x.refusee; });
+      // Les fiancés voient le motif dans leur lien, sauf s'ils ont déjà déposé une autre version de cette pièce (pièce unique)
+      if (conf.plusieurs || !restantes.length) don.fiances.refus[piece.fiances] = { motif: motif, date: maintenant_() };
+      if (conf.doc) {
+        if (!restantes.length) delete don.documents[conf.doc];   // plus rien de valable : ni « reçu » ni « à vérifier »
+        else if (!(don.documents[conf.doc] || {}).recu && !restantes.some(function (x) { return x.a_verifier; })) delete don.documents[conf.doc];
+      }
+      d.donnees = JSON.stringify(don);
+      ajouterHistorique_(d, s.nom, 'Pièce à refaire : ' + (conf.libelle || piece.libelle) + ' – ' + motif);
+    } else throw erreur_('INVALIDE', 'Décision inconnue.');
+    d.maj_le = maintenant_(); d.maj_par = s.nom;
     ecrireLigne_('Dossiers', d);
     return dossierComplet_(d);
   });
@@ -117,12 +194,13 @@ function fiancesVuePublique_(d, session) {
   var etatPieces = {};
   Object.keys(FIANCES_PIECES).forEach(function (cle) {
     var conf = FIANCES_PIECES[cle], doc = conf.doc ? docs[conf.doc] || {} : {};
-    etatPieces[cle] = { libelle: conf.libelle, plusieurs: !!conf.plusieurs, nombre: pieces.filter(function (x) { return x.fiances === cle; }).length,
-      etat: doc.recu ? 'recu' : (doc.a_verifier || pieces.some(function (x) { return x.fiances === cle; })) ? 'depose' : '' };
+    var bonnes = pieces.filter(function (x) { return x.fiances === cle && !x.refusee; }), refus = (f.refus || {})[cle];
+    etatPieces[cle] = { libelle: conf.libelle, plusieurs: !!conf.plusieurs, nombre: bonnes.length, refus: refus && !doc.recu ? refus.motif : '',
+      etat: doc.recu ? 'recu' : (doc.a_verifier || bonnes.length) ? 'depose' : '' };
   });
   var resp = d.responsable ? lignes_('Utilisateurs').filter(function (u) { return u.id === d.responsable; })[0] : null;
   return { acces: true, session: session, paroisse: reglages_().paroisse, couple: prenomsFiances_(i), verrou: !!f.verrou, pretre: resp ? resp.nom : '',
-    infos: infos, temoins: temoinsFiances_(i.temoins_liste), pieces: etatPieces,
+    infos: infos, temoins: temoinsFiances_(i.temoins_liste), pieces: etatPieces, manques: fiancesManques_(don),
     signalements: (f.signalements || []).map(function (x) { return { date: x.date, texte: x.texte, traite: !!x.traite_le }; }) };
 }
 function temoinsFiances_(liste) {
@@ -221,14 +299,15 @@ function actionFiancesPublic_(action, p) {
     if (octets.length > FIANCES_MAX) throw erreur_('INVALIDE', 'Le fichier est trop lourd (10 Mo maximum).');
     var nomF = String(fi.nom || 'piece').slice(0, 120), ext = ((nomF.match(/\.([a-z0-9]{2,5})$/i) || [])[1] || '').toLowerCase(), typeF = String(fi.type || '').toLowerCase();
     if (!/^(application\/pdf|image\/)/.test(typeF) && ['pdf', 'jpg', 'jpeg', 'png', 'heic', 'heif', 'webp'].indexOf(ext) === -1) throw erreur_('INVALIDE', 'Merci de déposer un PDF ou une photo.');
-    var deja = (don.pieces || []).filter(function (x) { return x.fiances === p.cle; }).length;
-    if (deja >= (conf.plusieurs ? 8 : 4)) throw erreur_('INVALIDE', 'Cette pièce a déjà été déposée plusieurs fois. Contactez la paroisse si besoin.');
+    var toutes = (don.pieces || []).filter(function (x) { return x.fiances === p.cle; }), deja = toutes.length;
+    if (toutes.filter(function (x) { return !x.refusee; }).length >= (conf.plusieurs ? 8 : 4) || deja >= 20) throw erreur_('INVALIDE', 'Cette pièce a déjà été déposée plusieurs fois. Contactez la paroisse si besoin.');
     var fichier = dossierDriveDe_(d).createFile(Utilities.newBlob(octets, typeF || 'application/octet-stream',
       nomFichierDossier_(d, conf.libelle + (deja ? ' ' + (deja + 1) : ''), ext || (typeF === 'application/pdf' ? 'pdf' : 'jpg'))));
     var d2 = verrou_(function () {
       var x = trouverDossier_(d.id), dn = json2_(x.donnees, {});
       dn.pieces = (dn.pieces || []).concat([{ id: fichier.getId(), nom: fichier.getName(), libelle: conf.libelle + ' (déposé par les fiancés)', doc: '', fiances: p.cle,
         a_verifier: true, date: maintenant_(), par: 'Lien des fiancés', genere: false }]);
+      if (dn.fiances && dn.fiances.refus) delete dn.fiances.refus[p.cle];   // la pièce refaite remplace celle qui était « à refaire »
       if (conf.doc) {   // la case « reçu » reste au prêtre : la pièce arrive « à vérifier »
         dn.documents = dn.documents || {};
         if (!(dn.documents[conf.doc] && dn.documents[conf.doc].recu)) dn.documents[conf.doc] = { a_verifier: true, date: maintenant_() };

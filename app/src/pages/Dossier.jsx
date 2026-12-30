@@ -13,11 +13,14 @@ import Courriers from './Courriers.jsx'
 import LivretMariage from './LivretMariage.jsx'
 import DossierAdministratif from './DossierAdministratif.jsx'
 import LienFiances from './LienFiances.jsx'
+import { modifsDossier, appliquerModifs, aucuneModif } from '../modifsDossier.js'
+import PieceDossier, { etatPieceFiances } from './PieceDossier.jsx'
+import { manquesM1 } from '../mariageM1.js'
 import { variablesActeBapteme, destinataireActeBapteme, PERSONNES } from '../mariageM1.js'
 import { htmlVersPdf } from '../pdf.js'
 import { useActualisation } from '../actualisation.js'
 import { creerExtrait, PadSignature, chargerSceau } from './Extraits.jsx'
-import { PenLine, RefreshCw, HeartHandshake, Link2, Smartphone, Copy, QrCode, BookOpen, ClipboardList } from 'lucide-react'
+import { PenLine, RefreshCw, HeartHandshake, Link2, Smartphone, Copy, QrCode, BookOpen, ClipboardList, Eye } from 'lucide-react'
 import qrcode from '../qrcode.js'
 import { MailLienRdv } from './RendezVous.jsx'
 
@@ -42,6 +45,7 @@ export default function Dossier() {
   const [registre, setRegistre] = useState(false)
   const [courriers, setCourriers] = useState(false)   // true, ou la clé du modèle à ouvrir directement (lettre en brouillon)
   const [mail, setMail] = useState(null)
+  const [voirPiece, setVoirPiece] = useState(null)   // pièce ouverte dans l'appli
   const [livret, setLivret] = useState(false)   // livret de messe de mariage à envoyer aux fiancés
   const [administratif, setAdministratif] = useState(false)   // mariage : écran « Dossier administratif » (formulaire M 1)
   const [acte, setActe] = useState(null)        // mariage : fiancé dont on demande l'acte de baptême ('fiance' | 'fiancee')
@@ -62,11 +66,25 @@ export default function Dossier() {
   }, [id])
   // Enregistrement automatique : 1 s après la dernière modification
   const lecture = !!d && !app.ecrit('dossiers', d.type)
-  const etatAuto = useAutoEnregistrement(lecture ? null : b, d && champsEditables(d), async (val) => {
-    const x = await api('dossiers.modifier', { id: d.id, ...val })
+  // Seuls les champs changés ici sont envoyés (modifs) : ce que les fiancés ont saisi par leur lien pendant ce temps est gardé.
+  // Les objets complets suivent pour un serveur pas encore à jour, qui ignore « modifs ».
+  const dActuel = useRef(null); dActuel.current = d
+  async function envoyerModifs(val) {
+    const modifs = modifsDossier(champsEditables(dActuel.current), val)
+    if (aucuneModif(modifs)) return dActuel.current
+    const x = await api('dossiers.modifier', { id: dActuel.current.id, modifs, ...val })
     setD(x)
-    if (JSON.stringify(bActuel.current) === JSON.stringify(val)) setB(champsEditables(x))
-  })
+    // ce qui a été saisi pendant l'envoi est reporté sur l'état renvoyé par le serveur
+    const cur = bActuel.current, neuf = champsEditables(x)
+    setB(JSON.stringify(cur) === JSON.stringify(val) ? neuf : appliquerModifs(neuf, modifsDossier(val, cur)))
+    return x
+  }
+  const etatAuto = useAutoEnregistrement(lecture ? null : b, d && champsEditables(d), envoyerModifs)
+  // Dossier renvoyé par le serveur après une action (pièce vérifiée…) : ce qui est saisi ici et pas encore enregistré est gardé
+  const recevoir = (x) => {
+    const enCours = modifsDossier(champsEditables(dActuel.current), bActuel.current)
+    setD(x); setB(appliquerModifs(champsEditables(x), enCours))
+  }
   // « Créer et écrire la lettre » (Nouveau dossier) : la lettre s'ouvre dès l'arrivée dans le dossier
   const [params, setParams] = useSearchParams()
   useEffect(() => {
@@ -78,7 +96,6 @@ export default function Dossier() {
   useEffect(() => { api('promotions.liste').then(setPromotions).catch(() => {}) }, [])
   const modifie = useMemo(() => d && b && JSON.stringify(champsEditables(d)) !== JSON.stringify(b), [d, b])
   // Actualisation automatique : seulement si rien n'est en cours de modification ici
-  const dActuel = useRef(null); dActuel.current = d
   useActualisation(() => {
     if (!dActuel.current || sauvegarde) return
     const avant = JSON.stringify(bActuel.current)
@@ -91,6 +108,7 @@ export default function Dossier() {
   if (!d || !b) return <Chargement />
   const t = TYPES[d.type]
   const dossierCourant = { ...d, ...b, nom: d.nom }
+  const nbManques = t.administratif ? manquesM1(dossierCourant).length : 0
 
   function supprimerDossier() {
     const cible = d.id
@@ -99,7 +117,7 @@ export default function Dossier() {
   }
   async function enregistrer() {
     setSauvegarde(true)
-    try { const x = await api('dossiers.modifier', { id: d.id, ...b }); setD(x); setB(champsEditables(x)); notifier('Dossier enregistré'); return x }
+    try { const x = await envoyerModifs(b); notifier('Dossier enregistré'); return x }
     catch (e) { notifier(e.message, 'erreur'); throw e } finally { setSauvegarde(false) }
   }
   const avantAction = async () => (modifie ? enregistrer() : d)
@@ -164,7 +182,7 @@ export default function Dossier() {
     const v = variablesActeBapteme(dossierCourant, p)
     await ouvrirMail({ a: '', sujet: `Demande d'acte de baptême en vue du mariage – ${v.bapt_nom_complet}`,
       corps: `Monsieur le Curé,\n\nJe prépare au mariage ${PERSONNES.map(([q]) => variablesActeBapteme(dossierCourant, q).bapt_nom_complet).join(' et ')}${v.mariage_prevu}. Je vous serais reconnaissant de bien vouloir m'adresser l'acte de baptême, avec ses mentions marginales, de :\n\n${v.bapt_nom_complet},\n${v.bapt_naissance},\n${v.bapt_parents},\n${v.bapt_bapteme}.\n\nAvec l'assurance de nos prières à toutes vos intentions,`,
-      apres: async () => { await api('dossiers.modifier', { id: d.id, infos: { ...bActuel.current.infos, [`${p}_bapteme_demande`]: true } }) } })
+      apres: async () => { await api('dossiers.modifier', { id: d.id, modifs: { infos: { [`${p}_bapteme_demande`]: true } }, infos: { ...bActuel.current.infos, [`${p}_bapteme_demande`]: true } }) } })
   }
   function mailActeBapteme() {
     const i = b.infos, prenom = i.prenoms || i.enfant_prenoms || ''
@@ -213,7 +231,7 @@ export default function Dossier() {
             <button key={cle} className="pastille gap-1.5 bg-amber-100 text-amber-900" title="Reprendre la lettre" onClick={async () => { await avantAction(); setCourriers(cle) }}>
               <PenLine className="h-3.5 w-3.5" />Lettre en brouillon · {dateRelative(x.maj_le)} · {x.maj_par}</button>
           ))}
-          {t.administratif && <button className="btn-principal" title="Formulaire M 1 : à remplir avec les fiancés, puis à imprimer" onClick={() => setAdministratif(true)}><ClipboardList className="h-4 w-4" />Dossier administratif</button>}
+          {t.administratif && <button className="btn-principal" title="Formulaire M 1 : à remplir avec les fiancés, puis à imprimer" onClick={() => setAdministratif(true)}><ClipboardList className="h-4 w-4" />Dossier administratif{nbManques > 0 && <span className="pastille ml-1 bg-white/20 px-1.5 py-0 text-xs" title={`${nbManques} élément${nbManques > 1 ? 's' : ''} à compléter (baptême, état religieux, témoins, pièces)`}>{nbManques}</span>}</button>}
           {d.type === 'mariage' && <button className="btn-clair" title="Envoyer le livret de messe aux fiancés" onClick={async () => { await avantAction(); setLivret(true) }}><BookOpen className="h-4 w-4" />Livret de messe</button>}
           <button className="btn-clair" onClick={async () => { await avantAction(); setCourriers(true) }}><FileSignature className="h-4 w-4" />Courriers</button>
           <button className="btn-danger" title="Supprimer le dossier" onClick={supprimerDossier}><Trash2 className="h-4 w-4" /><span className="hidden sm:inline">Supprimer</span></button></>}
@@ -305,7 +323,10 @@ export default function Dossier() {
                     <li key={doc.cle} className="flex items-center gap-2 rounded-lg px-1 py-1 text-sm hover:bg-nuit-50/50">
                       <button onClick={() => basculerDoc(doc)} className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border ${recu ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-nuit-100'}`}>{recu && <Check className="h-3 w-3" />}</button>
                       <span className={`min-w-0 flex-1 ${recu ? 'text-nuit-600/70' : ''}`}>{doc.label}</span>
-                      {!recu && b.documents[doc.cle]?.a_verifier && <span className="pastille shrink-0 bg-amber-50 text-amber-900" title="Pièce déposée par les fiancés : regardez-la dans les pièces, puis cochez « reçu »">à vérifier</span>}
+                      {!recu && b.documents[doc.cle]?.a_verifier && (() => {
+                        const piece = d.pieces.slice().reverse().find((p) => p.fiances === doc.cle && p.a_verifier)
+                        return <button className="pastille shrink-0 bg-amber-50 text-amber-900 hover:bg-amber-100" title="Pièce déposée par les fiancés : ouvrez-la pour la vérifier" onClick={() => piece && setVoirPiece(piece)}><Eye className="mr-1 h-3 w-3" />à vérifier</button>
+                      })()}
                       <button className="btn-icone p-1" title="Joindre le document" onClick={() => choisirFichier(doc)}>{envoiPiece === doc.cle ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}</button>
                     </li>
                   )
@@ -388,7 +409,9 @@ export default function Dossier() {
                   {d.pieces.slice().reverse().map((p) => (
                     <li key={p.id} className="flex items-center gap-2 py-1.5">
                       <FileText className={`h-4 w-4 shrink-0 ${p.genere ? 'text-or' : 'text-nuit-600/75'}`} />
-                      <span className="min-w-0 flex-1"><span className="block truncate">{p.libelle}</span><span className="text-xs text-nuit-600/75">{dateCourte(p.date)} · {p.par}</span></span>
+                      <button className="min-w-0 flex-1 text-left hover:text-or-600" title="Ouvrir la pièce" onClick={() => setVoirPiece(p)}><span className="block truncate">{p.libelle}</span><span className="text-xs text-nuit-600/75">{dateCourte(p.date)} · {p.par}</span></button>
+                      {etatPieceFiances(p) && <span className={`pastille shrink-0 ${etatPieceFiances(p)[1]}`}>{etatPieceFiances(p)[0]}</span>}
+                      <button aria-label="Voir" title="Voir la pièce" className="btn-icone p-1" onClick={() => setVoirPiece(p)}><Eye className="h-4 w-4" /></button>
                       <button aria-label="Télécharger" title="Télécharger" className="btn-icone p-1" onClick={async () => { try { telechargerBase64(await api('documents.telecharger', { id: p.id })) } catch (e) { notifier(e.message, 'erreur') } }}><Download className="h-4 w-4" /></button>
                     </li>
                   ))}
@@ -428,11 +451,12 @@ export default function Dossier() {
         if (apres) { try { await apres() } catch { /* le mail est parti ; l'état se rattrape à la prochaine lecture */ } }
         const x = await api('dossiers.lire', { id: d.id }); setD(x); setB(champsEditables(x))
       }} />}
+      {voirPiece && <PieceDossier d={{ ...d, infos: b.infos }} piece={d.pieces.find((p) => p.id === voirPiece.id) || voirPiece} lecture={lecture} onFermer={() => setVoirPiece(null)} onMaj={recevoir} ouvrirMail={ouvrirMail} />}
       {administratif && (
         <div className="fixed inset-0 z-40 overflow-y-auto bg-parchemin">
           <div className="mx-auto max-w-4xl px-3 pb-24 pt-3 sm:px-5">
             <DossierAdministratif d={d} b={b} setB={setB} lecture={lecture} ctx={{ reglages: app.reglages, utilisateurs: app.utilisateurs }} etat={etatAuto === 'erreur' ? 'erreur' : modifie || sauvegarde ? 'encours' : etatAuto}
-              changerDate={changerDate} basculerDoc={basculerDoc} avantAction={avantAction} onFermer={() => setAdministratif(false)} onDemandeActe={setActe}
+              changerDate={changerDate} basculerDoc={basculerDoc} avantAction={avantAction} onFermer={() => setAdministratif(false)} onDemandeActe={setActe} onVoirPiece={setVoirPiece}
               onArchive={(x) => { setD(x); setB(champsEditables(x)) }} />
           </div>
         </div>

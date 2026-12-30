@@ -211,11 +211,15 @@ function Demandes({ demandes, catalogue, setData, onEnvoyer }) {
   const app = useApp()
   const nav = useNavigate()
   const [ouvrir, setOuvrir] = useState(null)   // mariage : demande dont on ouvre le dossier (le lien des fiancés remplace le formulaire complet)
-  /** Ce que la demande du site apporte au dossier de mariage ; les prénoms sont à vérifier (on ne sait pas lequel est le fiancé). */
+  /** Ce que la demande du site apporte au dossier de mariage : prénom et nom de chacun (quatre cases du site).
+   *  Ancienne demande (une seule case « Prénoms des fiancés ») : les prénoms sont à vérifier, on ne sait pas lequel est le fiancé. */
   const infosMariage = (x) => {
+    const det = x.details || {}
     const [un, deux] = String(x.concerne || '').split(/\s+(?:et|&|\+)\s+|\s*[,/]\s*/i).map((s) => s.trim()).filter(Boolean)
     const iso = /^\d{4}-\d{2}-\d{2}$/.test(x.date_souhaitee || '')
-    return { fiancee_prenoms: un || '', fiance_prenoms: deux || '', telephone: x.telephone || '', email: x.email || '', date_souhaitee: iso ? x.date_souhaitee : '',
+    const noms = det.fiance_prenoms ? { fiance_prenoms: det.fiance_prenoms, fiance_nom: det.fiance_nom || '', fiancee_prenoms: det.fiancee_prenoms || '', fiancee_nom: det.fiancee_nom || '' }
+      : { fiancee_prenoms: un || '', fiance_prenoms: deux || '' }
+    return { ...noms, telephone: x.telephone || '', email: x.email || '', date_souhaitee: iso ? x.date_souhaitee : '',
       message: [x.message, !iso && x.date_souhaitee ? `Date souhaitée : ${x.date_souhaitee}` : ''].filter(Boolean).join('\n') }
   }
   async function versCor(x) {
@@ -242,7 +246,7 @@ function Demandes({ demandes, catalogue, setData, onEnvoyer }) {
                 <div className="flex flex-wrap items-start gap-2">
                   <div className="min-w-0 flex-1">
                     <div className="text-xs font-semibold uppercase tracking-wide text-or-700">{x.formulaire_nom}</div>
-                    <div className="text-base font-medium">{cor ? `${det.prenoms || ''} ${x.nom}` : x.concerne ? <>{x.concerne} <span className="font-normal text-nuit-600">– {x.nom}</span></> : x.nom}</div>
+                    <div className="text-base font-medium">{cor ? `${det.prenoms || ''} ${x.nom}` : det.fiance_prenoms ? `${det.fiance_prenoms} ${det.fiance_nom} & ${det.fiancee_prenoms} ${det.fiancee_nom}` : x.concerne ? <>{x.concerne} <span className="font-normal text-nuit-600">– {x.nom}</span></> : x.nom}</div>
                     {cor && <div className="text-xs text-nuit-600">{[det.profil, det.situation].filter(Boolean).join(' · ')}</div>}
                     <div className="text-xs text-nuit-600/75">Reçue le {dateCourte(x.recu_le)} à {heure(x.recu_le)}{x.page && ` · page ${x.page}`}</div>
                   </div>

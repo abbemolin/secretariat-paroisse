@@ -221,13 +221,23 @@ function modifierDossier_(p, s) {
     var avant = { date: d.date_celebration, lieu: (don.infos || {}).lieu_celebration, etat: d.etat, resp: d.responsable };
     var etapesAvant = don.etapes || {};
 
-    ['infos', 'etapes', 'documents', 'rencontres'].forEach(function (k) { if (p[k] !== undefined) don[k] = p[k]; });
-    if (p.etat !== undefined) {
-      if (['ouvert', 'clos', 'annule'].indexOf(p.etat) === -1) throw erreur_('INVALIDE', 'État inconnu.');
-      d.etat = p.etat;
+    // p.modifs : modifications champ par champ ({ infos: { cle: valeur | null }, etapes, documents, rencontres, etat, responsable, date_celebration }).
+    // Seul ce que l'utilisateur a changé est écrit : ce que les fiancés (ou un collègue) ont modifié entre-temps n'est pas effacé.
+    // L'appli envoie aussi les objets complets, pour un serveur qui ne connaîtrait pas encore p.modifs ; ils sont alors ignorés.
+    var m = p.modifs && typeof p.modifs === 'object' ? p.modifs : null, q = m || p;
+    ['infos', 'etapes', 'documents'].forEach(function (k) {
+      if (!m) { if (p[k] !== undefined) don[k] = p[k]; return; }
+      if (!m[k]) return;
+      don[k] = don[k] || {};
+      Object.keys(m[k]).forEach(function (c) { if (m[k][c] === null) delete don[k][c]; else don[k][c] = m[k][c]; });
+    });
+    if (q.rencontres !== undefined) don.rencontres = q.rencontres;
+    if (q.etat !== undefined) {
+      if (['ouvert', 'clos', 'annule'].indexOf(q.etat) === -1) throw erreur_('INVALIDE', 'État inconnu.');
+      d.etat = q.etat;
     }
-    if (p.responsable !== undefined) d.responsable = p.responsable;
-    if (p.date_celebration !== undefined) d.date_celebration = p.date_celebration;
+    if (q.responsable !== undefined) d.responsable = q.responsable;
+    if (q.date_celebration !== undefined) d.date_celebration = q.date_celebration;
     d.nom = nomDossier_(d.type, don.infos) || d.nom;
     d.email = (don.infos || {}).email || d.email;
     d.telephone = (don.infos || {}).telephone || d.telephone;
