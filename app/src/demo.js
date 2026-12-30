@@ -297,7 +297,10 @@ export async function demoApi(action, p) {
         { cle: 'aptitude', titre: 'Certificat d\'aptitude (parrain / marraine)', objet: 'Certificat d\'aptitude à la charge de {charge}', corps: 'Je soussigné, {signataire}, {fonction} de la {paroisse}, certifie que\n\n{nom_complet}, né(e) le {ne_le}{ne_a},\n\nremplit les conditions requises par le droit de l\'Église (canon 874) pour exercer la charge de {charge}{en_vue}.' },
         { cle: 'recommandation', titre: 'Lettre de recommandation', objet: 'Lettre de recommandation – {recommande}', corps: 'Madame, Monsieur,\n\nJe soussigné, {signataire}, {fonction} de la {paroisse}, recommande volontiers {recommande}{pour_motif}.\n\n[À compléter : depuis quand je connais la personne, sa participation à la vie de la paroisse, ce qui motive ma recommandation.]\n\nJe vous remercie de l\'attention que vous porterez à sa demande.' },
         { cle: 'lettre', titre: 'Lettre libre à en-tête', objet: '', corps: 'Madame, Monsieur,\n\n\n\nAvec l\'assurance de nos prières à toutes vos intentions,' }] }
-    case 'dossiers.courrier': return demoApi('dossiers.lire', { id: p.dossierId })
+    case 'dossiers.brouillonCourrier': { const d = etat.dossiers.find((x) => x.id === p.dossierId); d.brouillons = { ...d.brouillons }
+      if (p.effacer) delete d.brouillons[p.modele]; else d.brouillons[p.modele] = { objet: p.objet, corps: p.corps, destinataire: p.destinataire, signataire: p.signataire, maj_le: new Date().toISOString(), maj_par: moi.nom }
+      return { brouillons: d.brouillons } }
+    case 'dossiers.courrier': { const d = etat.dossiers.find((x) => x.id === p.dossierId); if (d?.brouillons) { d.brouillons = { ...d.brouillons }; delete d.brouillons[p.modele] } return demoApi('dossiers.lire', { id: p.dossierId }) }
     case 'registres': {
       if (p.dossier) return { registre: 'baptemes', nom_registre: 'Baptêmes', annee: String(new Date().getFullYear()), numero: '15' }
       if (p.inscrire) return demoApi('dossiers.lire', { id: p.inscrire.id })

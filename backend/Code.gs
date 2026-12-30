@@ -130,6 +130,7 @@ var ROUTES = {
   'statistiques':          { fn: function (p, s) { return statistiquesRoute_(p, s); }, droit: 'utilisateurs' },
   'modeles':               { fn: function (p, s) { return modelesRoute_(p, s); }, droit: 'dossiers' },
   'dossiers.courrier':     { fn: function (p, s) { return courrierRoute_(p, s); }, droit: 'dossiers' },
+  'dossiers.brouillonCourrier': { fn: function (p, s) { return brouillonCourrierRoute_(p, s); }, droit: 'dossiers' },
   'sauvegardes':           { fn: function (p, s) { return sauvegardesRoute_(p, s); }, droit: 'utilisateurs' },
   'recherche':             { fn: function (p, s) { return rechercheGlobale_(p, s); } },
 

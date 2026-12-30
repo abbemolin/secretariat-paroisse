@@ -39,7 +39,34 @@ function modelesRoute_(p, s) {
 function signaturesListe_() {
   try { return json2_(props_().getProperty('SIGNATURES'), SIGNATURES_DEFAUT).map(function (x) { return { cle: x.cle, nom: x.nom, fonction: x.fonction }; }); } catch (e) { return []; }
 }
-/** Archive le PDF dans le dossier ; avec p.a, l'envoie aussi par mail en pièce jointe. */
+/**
+ * Brouillon d'un courrier, gardé dans le dossier (un par modèle) : l'appli l'enregistre pendant la frappe,
+ * tous ceux qui peuvent modifier le dossier le reprennent ; il est effacé quand la lettre signée est rangée (courrierRoute_).
+ */
+function brouillonCourrierRoute_(p, s) {
+  if (!p.dossierId || !MODELES_DEFAUT.some(function (m) { return m.cle === p.modele; })) throw erreur_('PARAMETRE', 'Brouillon incomplet.');
+  return verrou_(function () {
+    var d = trouverDossier_(p.dossierId);
+    var don = json2_(d.donnees, {});
+    don.brouillons = don.brouillons || {};
+    if (p.effacer) delete don.brouillons[p.modele];
+    else don.brouillons[p.modele] = {
+      objet: String(p.objet || '').slice(0, 300), corps: String(p.corps || '').slice(0, 20000), destinataire: String(p.destinataire || '').slice(0, 600),
+      signataire: String(p.signataire || '').slice(0, 40), maj_le: maintenant_(), maj_par: s.nom
+    };
+    d.donnees = JSON.stringify(don);
+    ecrireLigne_('Dossiers', d);
+    return { brouillons: don.brouillons };
+  });
+}
+/** Retire le brouillon d'un modèle des données du dossier (sans écrire la ligne : l'appelant l'enregistre). */
+function retirerBrouillon_(d, modele) {
+  var don = json2_(d.donnees, {});
+  if (!modele || !don.brouillons || !don.brouillons[modele]) return;
+  delete don.brouillons[modele];
+  d.donnees = JSON.stringify(don);
+}
+/** Archive le PDF dans le dossier ; avec p.a, l'envoie aussi par mail en pièce jointe. Le brouillon du modèle (p.modele) est effacé. */
 /** Certificat parrain/marraine, lettre de recommandation : le courrier signé coche « signé » (0), puis « envoyé » (1). */
 var ETAPES_COURRIER = { parrainage: [['certificat', 'Certificat signé'], ['envoye', 'Certificat envoyé']], recommandation: [['lettre', 'Lettre signée'], ['envoye', 'Lettre envoyée']] };
 function cocherEtapeCourrier_(id, n, s) {
@@ -56,6 +83,7 @@ function courrierRoute_(p, s) {
     var d = trouverDossier_(p.dossierId);
     var blob = Utilities.newBlob(Utilities.base64Decode(p.pdf), 'application/pdf', nomFichierDossier_(d, p.libelle || 'Courrier', 'pdf'));
     var f = dossierDriveDe_(d).createFile(blob);
+    retirerBrouillon_(d, p.modele);
     enregistrerPiece_(d, f, p.libelle || 'Courrier', '', s, true);
     cocherEtapeCourrier_(d.id, 0, s);
     return { d: d, fichier: f };
