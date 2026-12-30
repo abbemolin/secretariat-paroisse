@@ -101,7 +101,7 @@ export const TYPES = {
     etapes: [T('recue', 'Demande reçue'), T('rencontre', 'Rencontre', 'texte', { optionnel: () => true }), T('lettre', 'Lettre signée'), T('envoye', 'Lettre envoyée')],
     sections: [
       { titre: 'Demandeur', champs: [T('prenoms', 'Prénoms'), T('nom', 'Nom'), T('adresse', 'Adresse'), T('telephone', 'Téléphone', 'tel'), T('email', 'E-mail', 'email')] },
-      { titre: 'Objet', champs: [T('motif', 'Pour', 'choix', { choix: ['', 'École catholique', 'Emploi ou bénévolat', 'Vie religieuse, séminaire', 'Foyer étudiant', 'Autre'] }), T('motif_autre', 'Précision')] },
+      { titre: 'Objet', champs: [T('motif', 'Pour', 'choix', { choix: ['', 'École catholique', 'Emploi ou bénévolat', 'Études', 'Logement', 'Vie religieuse, séminaire', 'Foyer étudiant', 'Autre paroisse', 'Autre'] }), T('motif_autre', 'Précision')] },
       { titre: 'Enfant (inscription dans une école)', champs: [T('enfant_prenoms', 'Prénoms'), T('enfant_nom', 'Nom'), T('classe', 'Classe demandée')] },
       { titre: 'Destinataire', champs: [T('destinataire_organisme', 'Établissement ou organisme'), T('destinataire_personne', 'À l\'attention de'), T('destinataire_adresse', 'Adresse ou mail où envoyer la lettre', 'paragraphe')] },
       MESSAGE
@@ -109,6 +109,8 @@ export const TYPES = {
     documents: [],
     generer: [],
     courrier: 'recommandation',
+    // « Nouveau dossier » : de quoi écrire la lettre tout de suite (bouton « Créer et écrire la lettre »)
+    creation: ['prenoms', 'nom', 'email', 'motif', 'motif_autre', 'destinataire_organisme', 'destinataire_personne'],
     sansDate: true,   // pas de date de célébration ni d'agenda pour ce dossier
     reponses: []
   },

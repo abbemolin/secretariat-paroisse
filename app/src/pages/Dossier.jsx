@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ArrowLeft, Check, Upload, Loader2, Mail, Printer, FileText, Download, ExternalLink, Globe, Plus, Trash2, History, Send, Church, FileSignature } from 'lucide-react'
 import { api, fichierEnBase64, telechargerBase64, enCache, vignetteImage } from '../api.js'
 import { useApp } from '../App.jsx'
@@ -59,6 +59,13 @@ export default function Dossier() {
     setD(x)
     if (JSON.stringify(bActuel.current) === JSON.stringify(val)) setB(champsEditables(x))
   })
+  // « Créer et écrire la lettre » (Nouveau dossier) : la lettre s'ouvre dès l'arrivée dans le dossier
+  const [params, setParams] = useSearchParams()
+  useEffect(() => {
+    if (params.get('courrier') !== '1' || !d || d.id !== id) return
+    if (!lecture) setCourriers(true)
+    setParams({}, { replace: true })
+  }, [d, id])   // eslint-disable-line react-hooks/exhaustive-deps
   const [promotions, setPromotions] = useState({})
   useEffect(() => { api('promotions.liste').then(setPromotions).catch(() => {}) }, [])
   const modifie = useMemo(() => d && b && JSON.stringify(champsEditables(d)) !== JSON.stringify(b), [d, b])
