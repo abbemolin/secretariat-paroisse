@@ -34,7 +34,8 @@ function modelesRoute_(p, s) {
     props_().setProperty('MODELES', JSON.stringify(stock));
     journaliser_(s, 'Modèles de courriers modifiés', '');
   }
-  return { modeles: modeles_(), signatures: signaturesListe_() };
+  if (p.livret || p.livretFichier) livretMariageEcrire_(p, s);   // livret de messe de mariage (LivretMariage.gs)
+  return { modeles: modeles_(), signatures: signaturesListe_(), livret_mariage: livretMariageReglages_() };
 }
 function signaturesListe_() {
   try { return json2_(props_().getProperty('SIGNATURES'), SIGNATURES_DEFAUT).map(function (x) { return { cle: x.cle, nom: x.nom, fonction: x.fonction }; }); } catch (e) { return []; }

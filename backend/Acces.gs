@@ -148,8 +148,9 @@ function verifierAcces_(action, p, s, route) {
   var onglet = ONGLET_ROUTE_[action];
   if (onglet) { if (!ongletPermis_(s, onglet)) throw interdit_('Vous n\'avez pas accès à l\'onglet « ' + onglet + ' » des réglages.'); return; }
   if (action === 'modeles') {
-    if (p.ecrire && !ongletPermis_(s, 'Modèles')) throw interdit_('Vous n\'avez pas accès à l\'onglet « Modèles » des réglages.');
-    if (!p.ecrire && !peutLire_(s, 'dossiers')) throw interdit_();
+    var ecritModeles = p.ecrire || p.livret || p.livretFichier;
+    if (ecritModeles && !ongletPermis_(s, 'Modèles')) throw interdit_('Vous n\'avez pas accès à l\'onglet « Modèles » des réglages.');
+    if (!ecritModeles && !peutLire_(s, 'dossiers')) throw interdit_();
     return;
   }
   // signature

@@ -172,7 +172,9 @@ export const TYPES = {
     nom: 'Mariage', pluriel: 'Mariages', couleur: '#c2577a',
     etapes: [
       T('recue', 'Demande reçue'), T('rdv', 'Premier rendez-vous avec le prêtre'), T('preparation', 'Préparation (CPM / sessions)'),
-      T('canonique', 'Dossier canonique'), T('bans', 'Publication des bans'), T('celebration', 'Célébration'),
+      T('canonique', 'Dossier canonique'), T('bans', 'Publication des bans'),
+      // livret de messe : « envoyé » se coche tout seul à l'envoi (bouton « Livret de messe »), « validé » après relecture du livret renvoyé
+      T('livret_envoye', 'Livret de messe envoyé'), T('livret_valide', 'Livret de messe validé'), T('celebration', 'Célébration'),
       T('registre', 'Inscription au registre'), T('notifications', 'Notifications aux paroisses de baptême')
     ],
     sections: [

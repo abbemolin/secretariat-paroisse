@@ -600,7 +600,7 @@ export function ApercuSignature({ sig, reglages }) {
  * Rédaction d'un mail : nouveau, réponse, ou depuis un dossier.
  * props : mode ('nouveau' | 'repondre' | 'tous'), fil, dossier, a, sujet, corps, reponse (clé de réponse type), contexte
  */
-export function Redaction({ mode, fil, dossier, a: aInit = '', sujet: sujetInit = '', corps: corpsInit = '', reponse, contexte = {}, onFermer, onEnvoye, envoiPersonnalise, noteJointe, destinataires, bouton, boutons: boutonsInit }) {
+export function Redaction({ mode, fil, dossier, a: aInit = '', sujet: sujetInit = '', corps: corpsInit = '', reponse, contexte = {}, onFermer, onEnvoye, envoiPersonnalise, noteJointe, destinataires, bouton, boutons: boutonsInit, signature: signatureInit }) {
   const boutons = boutonsInit || (bouton ? [bouton] : [])
   const { utilisateur, signatures, reponses, reglages } = useApp()
   const dernier = fil?.messages?.[fil.messages.length - 1]
@@ -610,7 +610,8 @@ export function Redaction({ mode, fil, dossier, a: aInit = '', sujet: sujetInit 
   const [cc, setCc] = useState('')
   const [sujet, setSujet] = useState(modele ? remplirModele(modele.sujet, ctx) : sujetInit)
   const [corps, setCorps] = useState(modele ? remplirModele(modele.corps, ctx) : corpsInit)
-  const [signature, setSignature] = useState(utilisateur.signature || signatures[0]?.cle || '')
+  // signatureInit : signature proposée d'office (livret de mariage : le curé)
+  const [signature, setSignature] = useState((signatureInit && signatures.some((s) => s.cle === signatureInit) ? signatureInit : '') || utilisateur.signature || signatures[0]?.cle || '')
   const [fichiers, setFichiers] = useState([])
   const [docs, setDocs] = useState([])
   const [choixDoc, setChoixDoc] = useState(false)

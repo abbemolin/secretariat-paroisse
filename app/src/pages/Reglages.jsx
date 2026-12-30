@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react'
-import { Loader2, Plus, Trash2, RotateCcw, Wand2, AlertTriangle, CheckCircle2, Download, GraduationCap } from 'lucide-react'
-import { api, fichierEnBase64 } from '../api.js'
+import { Loader2, Plus, Trash2, RotateCcw, Wand2, AlertTriangle, CheckCircle2, Download, GraduationCap, Upload } from 'lucide-react'
+import { api, fichierEnBase64, telechargerBase64 } from '../api.js'
 import { chargerSceau, oublierSceau } from './Extraits.jsx'
 import { useApp } from '../App.jsx'
 import { Chargement, Erreur, useCharger, useNotif, useConfirmer, dateHeure, Interrupteur, nb } from '../ui.jsx'
 import { ApercuSignature } from './Courrier.jsx'
 import { VARIABLES_COURRIER, PAGE_BLANCHE } from './Courriers.jsx'
+import { chargerModeleLivret } from './LivretMariage.jsx'
+import { TYPE_DOCX, remplirLivret, octetsEnBase64 } from '../livretMariage.js'
 import { ONGLETS_REGLAGES, ongletPermis } from '../acces.js'
 import NewsletterReglages from './NewsletterReglages.jsx'
 import LiturgieReglages from './LiturgieReglages.jsx'
@@ -201,12 +203,16 @@ function Modeles() {
   const { data, chargement, erreur } = useCharger(() => api('modeles'), [])
   const [liste, setListe] = useState(null)
   const [envoi, setEnvoi] = useState(false)
-  useEffect(() => { if (data) setListe(data.modeles) }, [data])
+  const [livret, setLivret] = useState(null)   // livret de messe de mariage : modèle Word et texte du mail
+  useEffect(() => { if (data) { setListe(data.modeles); setLivret(data.livret_mariage || null) } }, [data])
   if (chargement || !liste) return <><Erreur erreur={erreur} />{!erreur && <Chargement />}</>
   const maj = (i, k, v) => setListe(liste.map((m, j) => (j === i ? { ...m, [k]: v } : m)))
   async function enregistrer(retablir) {
     setEnvoi(true)
-    try { const r = await api('modeles', { ecrire: retablir ? [{ cle: retablir, retablir: true }] : liste }); setListe(r.modeles); notifier(retablir ? 'Texte d\'origine rétabli' : 'Modèles enregistrés') }
+    try {
+      const r = await api('modeles', { ecrire: retablir ? [{ cle: retablir, retablir: true }] : liste, livret: !retablir && livret ? { objet: livret.objet, corps: livret.corps } : undefined })
+      setListe(r.modeles); if (!retablir) setLivret(r.livret_mariage || null); notifier(retablir ? 'Texte d\'origine rétabli' : 'Modèles enregistrés')
+    }
     catch (e) { notifier(e.message, 'erreur') } finally { setEnvoi(false) }
   }
   return (
@@ -226,7 +232,57 @@ function Modeles() {
           <textarea className="champ min-h-[180px] text-sm leading-relaxed" value={m.corps} onChange={(e) => maj(i, 'corps', e.target.value)} />
         </div>
       ))}
+      {livret && <LivretMariageReglages livret={livret} setLivret={setLivret} />}
       <div className="flex justify-end"><button className="btn-principal" onClick={() => enregistrer()} disabled={envoi}>{envoi && <Loader2 className="h-4 w-4 animate-spin" />}Enregistrer</button></div>
+    </div>
+  )
+}
+
+/** Livret de messe de mariage : le modèle Word (remplaçable) et le mail qui l'accompagne (bouton « Livret de messe » d'un dossier de mariage). */
+function LivretMariageReglages({ livret, setLivret }) {
+  const notifier = useNotif()
+  const confirmer = useConfirmer()
+  const [travail, setTravail] = useState('')
+  async function telecharger() {
+    setTravail('telecharger')
+    try { const m = await chargerModeleLivret(); telechargerBase64({ nom: m.modele?.nom || 'Livret de messe de mariage - modèle.docx', type: TYPE_DOCX, base64: octetsEnBase64(m.octets) }) }
+    catch (e) { notifier(e.message, 'erreur') } finally { setTravail('') }
+  }
+  async function remplacer(fichier) {
+    if (!fichier) return
+    if (!/\.docx$/i.test(fichier.name)) { notifier('Le modèle doit être un fichier Word (.docx).', 'erreur'); return }
+    setTravail('remplacer')
+    try {
+      // Le fichier a-t-il bien les champs liés (prénoms, date, église) ? Sinon il partirait sans être pré-rempli.
+      const essai = await remplirLivret(new Uint8Array(await fichier.arrayBuffer()), { lui: 'A', elle: 'B', date: 'C', eglise: 'D' }).catch(() => null)
+      if (!essai) { notifier('Ce fichier Word est illisible.', 'erreur'); return }
+      if (!essai.remplis && !(await confirmer({ titre: 'Modèle sans champs à remplir', bouton: 'Déposer quand même',
+        texte: 'Ce fichier ne contient pas les champs du livret (prénoms, date, église) : il partira tel quel, sans être pré-rempli. Partez plutôt du modèle téléchargé ici.' }))) return
+      const r = await api('modeles', { livretFichier: { nom: fichier.name, base64: await fichierEnBase64(fichier) } })
+      setLivret({ ...livret, modele: r.livret_mariage.modele }); notifier('Nouveau modèle du livret en service')
+    } catch (e) { notifier(e.message, 'erreur') } finally { setTravail('') }
+  }
+  async function retablir() {
+    try { const r = await api('modeles', { livret: { retablir: true } }); setLivret(r.livret_mariage); notifier('Texte d\'origine rétabli') } catch (e) { notifier(e.message, 'erreur') }
+  }
+  return (
+    <div className="carte space-y-2 p-4">
+      <div className="flex items-center gap-2"><h3 className="flex-1 text-lg font-semibold">Livret de messe de mariage</h3>
+        {livret.modifie && <button className="btn-clair text-sm" onClick={retablir}><RotateCcw className="h-4 w-4" />Texte d'origine</button>}</div>
+      <p className="text-sm text-nuit-600/80">Envoyé aux fiancés depuis leur dossier (bouton « Livret de messe »), avec leurs prénoms, la date et l'église déjà écrits.
+        Rappel dans « À traiter » quand un livret envoyé n'est pas validé à moins de {livret.mois} mois du mariage.</p>
+      <div className="flex flex-wrap items-center gap-2 rounded-lg bg-nuit-50 px-3 py-2 text-sm">
+        <span className="flex-1">Modèle Word : <strong>{livret.modele ? livret.modele.nom : 'celui fourni avec l\'appli'}</strong>
+          {livret.modele && <span className="text-nuit-600/75"> · déposé le {dateHeure(livret.modele.maj_le)} par {livret.modele.maj_par}</span>}</span>
+        <button className="btn-clair text-sm" onClick={telecharger} disabled={!!travail}>{travail === 'telecharger' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}Télécharger</button>
+        <label className={`btn-clair cursor-pointer text-sm ${travail ? 'pointer-events-none opacity-60' : ''}`}>{travail === 'remplacer' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}Remplacer le modèle
+          <input type="file" accept=".docx" className="hidden" onChange={(e) => { const f = e.target.files[0]; e.target.value = ''; remplacer(f) }} /></label>
+      </div>
+      <label className="etiquette">Objet du mail</label>
+      <input className="champ" value={livret.objet} onChange={(e) => setLivret({ ...livret, objet: e.target.value })} />
+      <label className="etiquette">Texte du mail</label>
+      <p className="text-xs text-nuit-600/75"><code>{'{fiance}'}</code> et <code>{'{fiancee}'}</code> : les prénoms. Le texte reste modifiable avant chaque envoi ; il part signé du curé.</p>
+      <textarea className="champ min-h-[150px] text-sm leading-relaxed" value={livret.corps} onChange={(e) => setLivret({ ...livret, corps: e.target.value })} />
     </div>
   )
 }
