@@ -36,7 +36,7 @@ export default function Dossier() {
   const [erreur, setErreur] = useState(null)
   const [sauvegarde, setSauvegarde] = useState(false)
   const [registre, setRegistre] = useState(false)
-  const [courriers, setCourriers] = useState(false)
+  const [courriers, setCourriers] = useState(false)   // true, ou la clé du modèle à ouvrir directement (lettre en brouillon)
   const [mail, setMail] = useState(null)
   const [sectionsVues, setSectionsVues] = useState(() => new Set())   // sections vides ouvertes à la demande
   const [depot, setDepot] = useState(null)   // { lien, qr } : QR code du dépôt des pièces
@@ -194,6 +194,10 @@ export default function Dossier() {
             {Object.entries(ETATS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
           </select>
           {lecture ? <span className="pastille bg-nuit-50 text-nuit-600">Lecture seule</span> : <>
+          {Object.entries(d.brouillons || {}).map(([cle, x]) => (
+            <button key={cle} className="pastille gap-1.5 bg-amber-100 text-amber-900" title="Reprendre la lettre" onClick={async () => { await avantAction(); setCourriers(cle) }}>
+              <PenLine className="h-3.5 w-3.5" />Lettre en brouillon · {dateRelative(x.maj_le)} · {x.maj_par}</button>
+          ))}
           <button className="btn-clair" onClick={async () => { await avantAction(); setCourriers(true) }}><FileSignature className="h-4 w-4" />Courriers</button>
           <button className="btn-danger" title="Supprimer le dossier" onClick={supprimerDossier}><Trash2 className="h-4 w-4" /><span className="hidden sm:inline">Supprimer</span></button></>}
         </div>
@@ -402,7 +406,8 @@ export default function Dossier() {
       {formAccord && <FormulaireAccord d={d} infos={b.infos} paroisse={app.reglages.paroisse} onFermer={() => setFormAccord(false)} onEnvoye={(x) => { setFormAccord(false); setD(x); setB(champsEditables(x)); notifier('Formulaire envoyé par mail') }} />}
       {imprimer && <Imprimer modele={IMPRIMABLES[imprimer]} dossier={{ ...d, ...b }} reglages={{ ...app.reglages, cure_nom: app.utilisateurs.find((u) => u.role === 'cure')?.nom || '' }}
         onFermer={() => setImprimer(null)} onArchive={(x, msg) => { setD(x); setB(champsEditables(x)); notifier(msg || 'Document archivé dans le dossier') }} />}
-      {courriers && <Courriers dossier={dossierCourant} onFermer={() => setCourriers(false)} onFait={(x) => { setD(x); setB(champsEditables(x)) }} />}
+      {courriers && <Courriers dossier={dossierCourant} modeleInitial={typeof courriers === 'string' ? courriers : undefined} onFermer={() => setCourriers(false)}
+        onFait={(x) => { setD(x); setB(champsEditables(x)) }} onBrouillons={(br) => setD((x) => ({ ...x, brouillons: br }))} />}
       {registre && <InscriptionRegistre id={d.id} nom={d.nom} onFermer={() => setRegistre(false)} onInscrit={(x) => { setD(x); setB(champsEditables(x)) }} />}
     </>
   )

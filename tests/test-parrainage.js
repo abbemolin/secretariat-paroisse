@@ -65,5 +65,24 @@ verif(JSON.parse(T.trouverDossier_(dr.id).donnees).etapes.lettre.fait, 'lettre s
 // modèles
 const m = post('modeles', {}, tokS).data.modeles;
 verif(m.some(x => x.cle === 'recommandation') && /\{charge\}\{en_vue\}/.test(m.find(x => x.cle === 'aptitude').corps), 'modèles : recommandation ajoutée, certificat adapté (charge, en vue de…)');
+
+// ─── Brouillon d'un courrier : gardé dans le dossier, repris par les autres, effacé quand la lettre est rangée ───
+r = post('dossiers.brouillonCourrier', { dossierId: dr.id, modele: 'recommandation', objet: 'Lettre de recommandation – Claire WEBER', corps: 'Madame, Monsieur,\n\nJe connais…', destinataire: 'Collège Saint-Étienne', signataire: 'cure' }, tokS);
+T.oublierLignes_();
+verif(r.ok && r.data.brouillons.recommandation.maj_par === 'Marie', 'brouillon enregistré (auteur et date notés)');
+let lu = post('dossiers.lire', { id: dr.id }, tokS).data;
+verif(lu.brouillons.recommandation.corps === 'Madame, Monsieur,\n\nJe connais…' && lu.brouillons.recommandation.signataire === 'cure', 'le brouillon revient avec le dossier');
+verif(post('dossiers.brouillonCourrier', { dossierId: dr.id, modele: 'recommandation', corps: 'x' }, tokC).ok === false, 'sans droits sur ces dossiers : brouillon refusé');
+verif(post('dossiers.brouillonCourrier', { dossierId: dr.id, modele: 'inconnu', corps: 'x' }, tokS).code === 'PARAMETRE', 'modèle inconnu refusé');
+post('dossiers.modifier', { id: dr.id, infos: { ...lu.infos, classe: '6e' } }, tokS); T.oublierLignes_();
+verif(JSON.parse(T.trouverDossier_(dr.id).donnees).brouillons.recommandation, 'modifier le dossier garde le brouillon');
+post('dossiers.brouillonCourrier', { dossierId: dr.id, modele: 'lettre', corps: 'Autre lettre' }, tokS); T.oublierLignes_();
+verif(post('dossiers.courrier', { dossierId: dr.id, modele: 'recommandation', libelle: 'Lettre de recommandation', pdf: Buffer.from('%PDF').toString('base64') }, tokS).ok === false, 'la secrétaire sans signature prépare le brouillon mais ne range pas la lettre signée');
+const tokCure = post('auth.login', { identifiant: 'cure', motdepasse: 'motdepasse' }).data.token;
+r = post('dossiers.courrier', { dossierId: dr.id, modele: 'recommandation', libelle: 'Lettre de recommandation', pdf: Buffer.from('%PDF').toString('base64') }, tokCure);
+T.oublierLignes_();
+verif(r.ok && !r.data.brouillons.recommandation && r.data.brouillons.lettre && r.data.pieces.length === 1, 'lettre rangée : son brouillon est effacé, pas celui d\'un autre modèle');
+r = post('dossiers.brouillonCourrier', { dossierId: dr.id, modele: 'lettre', effacer: true }, tokS);
+verif(r.ok && !r.data.brouillons.lettre, 'brouillon effacé à la demande');
 console.log(`${ok} vérifications OK, ${ko} échec(s)`);
 process.exit(ko ? 1 : 0);

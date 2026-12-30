@@ -147,6 +147,7 @@ function dossierComplet_(d, leger) {
   res.documents = don.documents || {};
   res.rencontres = don.rencontres || [];
   res.pieces = don.pieces || [];
+  res.brouillons = don.brouillons || {};   // courriers en cours d'écriture (Modeles.gs), un par modèle
   res.historique = (don.historique || []).slice().reverse();
   try { res.rdv = rdvDuDossier_(d); } catch (e) { res.rdv = null; }   // réservé en ligne (RendezVous.gs)
   try { res.fraternite = fraterniteDuDossier_(d); } catch (e) { res.fraternite = null; }
