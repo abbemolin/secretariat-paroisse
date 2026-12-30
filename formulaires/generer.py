@@ -342,6 +342,9 @@ for nom in ('paiement', 'livres'):
 (SITE / 'accord-bapteme' / 'index.html').write_text((sortie / 'accord-bapteme.html').read_text(encoding='utf-8').replace('__URL_SCRIPT__', json.dumps(URL)), encoding='utf-8')
 (SITE / 'depot').mkdir(exist_ok=True)
 (SITE / 'depot' / 'index.html').write_text((sortie / 'depot.html').read_text(encoding='utf-8').replace('__URL_SCRIPT__', json.dumps(URL)), encoding='utf-8')
+# Lien des fiancés (dossier de mariage) : il remplace le formulaire complet de mariage
+(SITE / 'fiances').mkdir(exist_ok=True)
+(SITE / 'fiances' / 'index.html').write_text((sortie / 'fiances.html').read_text(encoding='utf-8').replace('__URL_SCRIPT__', json.dumps(URL)), encoding='utf-8')
 (SITE / 'retraite').mkdir(exist_ok=True)
 (SITE / 'retraite' / 'index.html').write_text((sortie / 'retraite.html').read_text(encoding='utf-8').replace('__URL_SCRIPT__', json.dumps(URL)), encoding='utf-8')
 (SITE / 'rendez-vous').mkdir(exist_ok=True)
@@ -371,7 +374,7 @@ for type_, f in FORMULAIRES.items():
 
 # ─── Les pages publiques sont aussi servies par l'appli du secrétariat (secretariat.croix-glorieuse.org) ───
 APP_PUBLIC = sortie.parent / "app" / "public"
-for nom in ('premiere-communion', 'profession-de-foi', 'demande-bapteme', 'demande-mariage', 'bapteme-adulte', 'confirmation-adulte', 'certificat-parrain', 'lettre-recommandation', 'confirmation-jeunes', 'depot', 'fraternite', 'rejoindre', 'retraite', 'paiement', 'livres', 'accord-bapteme', 'rendez-vous'):
+for nom in ('premiere-communion', 'profession-de-foi', 'demande-bapteme', 'demande-mariage', 'bapteme-adulte', 'confirmation-adulte', 'certificat-parrain', 'lettre-recommandation', 'confirmation-jeunes', 'depot', 'fiances', 'fraternite', 'rejoindre', 'retraite', 'paiement', 'livres', 'accord-bapteme', 'rendez-vous'):
     if (SITE / nom / 'index.html').exists():
         (APP_PUBLIC / nom).mkdir(exist_ok=True)
         shutil.copy(SITE / nom / 'index.html', APP_PUBLIC / nom / 'index.html')

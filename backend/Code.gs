@@ -84,6 +84,7 @@ function doPost(e) {
     if (action === 'public.dons') return json_({ ok: true, data: fonctionActive_('dons') ? causesPubliques_() : [] });
     if (action === 'public.accordBapteme' || action === 'public.accordBaptemeEnvoyer') return json_({ ok: true, data: actionAccordBapteme_(action, p) });
     if (action === 'public.depot' || action === 'public.depotEnvoyer') return json_({ ok: true, data: actionDepotPublic_(action, p) });
+    if (/^public\.fiances/.test(action)) return json_({ ok: true, data: actionFiancesPublic_(action, p) });
     if (action === 'public.surPlace') return json_({ ok: true, data: infosSurPlacePublic_(p) });
     if (action === 'public.fonctions') return json_({ ok: true, data: fonctionsApp_() });
     if (/^par\./.test(action)) return json_({ ok: true, data: actionParrain_(action, p) });
@@ -130,6 +131,8 @@ var ROUTES = {
   'statistiques':          { fn: function (p, s) { return statistiquesRoute_(p, s); }, droit: 'utilisateurs' },
   'modeles':               { fn: function (p, s) { return modelesRoute_(p, s); }, droit: 'dossiers' },
   'dossiers.courrier':     { fn: function (p, s) { return courrierRoute_(p, s); }, droit: 'dossiers' },
+  'dossiers.lienFiances':  { fn: function (p, s) { return lienFiancesRoute_(p, s); }, droit: 'dossiers' },
+  'dossiers.verrouFiances': { fn: function (p, s) { return verrouFiancesRoute_(p, s); }, droit: 'dossiers' },
   'dossiers.livretModele': { fn: function (p, s) { return livretMariageModeleRoute_(p, s); }, droit: 'dossiers' },
   'dossiers.livretMariage': { fn: function (p, s) { return livretMariageEnvoyerRoute_(p, s); }, droit: 'dossiers' },
   'dossiers.brouillonCourrier': { fn: function (p, s) { return brouillonCourrierRoute_(p, s); }, droit: 'dossiers' },

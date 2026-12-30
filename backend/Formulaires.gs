@@ -22,7 +22,8 @@
 
 var FORMULAIRES_ENVOI = {
   bapteme:            { nom: 'Demande de baptême (enfant)', sorte: 'bapteme', slug: 'demande-bapteme' },
-  mariage:            { nom: 'Demande de mariage', sorte: 'mariage', slug: 'demande-mariage' },
+  // ferme : le formulaire complet ne s'envoie plus (mariage : on ouvre le dossier, puis on envoie le lien des fiancés – Fiances.gs)
+  mariage:            { nom: 'Demande de mariage', sorte: 'mariage', slug: 'demande-mariage', ferme: true },
   premiere_communion: { nom: 'Inscription à la première communion', sorte: 'premiere_communion', slug: 'premiere-communion', ecole: true },
   profession_foi:     { nom: 'Inscription à la profession de foi', sorte: 'profession_foi', slug: 'profession-de-foi', ecole: true },
   confirmation_jeune: { nom: 'Inscription à la confirmation (jeunes)', sorte: 'confirmation_jeune', slug: 'confirmation-jeunes', ecole: true },
@@ -87,7 +88,7 @@ function noterEnvoiDossier_(cle, d, mail, lien, sujet, texte, s) {
 // ─── Routes du secrétariat ───
 
 function listerFormulairesRoute_(p, s) {
-  var catalogue = Object.keys(FORMULAIRES_ENVOI).filter(function (k) { return peutEnvoyer_(s, k); })
+  var catalogue = Object.keys(FORMULAIRES_ENVOI).filter(function (k) { return peutEnvoyer_(s, k) && !FORMULAIRES_ENVOI[k].ferme; })
     .map(function (k) { var f = FORMULAIRES_ENVOI[k]; return { cle: k, nom: f.nom, sorte: f.sorte, ecole: !!f.ecole }; });
   var lisibles = function (x) { var f = FORMULAIRES_ENVOI[x.formulaire]; return f && (s.role === 'admin' || peutLire_(s, 'dossiers', f.sorte)); };
   var envois = lignesEnvois_().filter(lisibles).sort(function (a, b) { return String(b.envoye_le).localeCompare(String(a.envoye_le)); }).slice(0, 300).map(envoiPublic_);
@@ -97,6 +98,7 @@ function envoyerFormulaireRoute_(p, s) {
   var cle = String(p.formulaire || ''), f = FORMULAIRES_ENVOI[cle];
   if (!f) throw erreur_('INVALIDE', 'Formulaire inconnu.');
   if (!peutEnvoyer_(s, cle)) throw interdit_('Vous n\'avez pas accès à ces dossiers.');
+  if (f.ferme) throw erreur_('INVALIDE', 'Ce formulaire ne s\'envoie plus : ouvrez le dossier, puis envoyez le lien des fiancés.');
   var mail = normMail_(p.email);
   if (!mail) throw erreur_('INVALIDE', 'Adresse e-mail invalide.');
   var jeton = jeton_(), lien = baseFormulaires_() + f.slug + '/?e=' + jeton;

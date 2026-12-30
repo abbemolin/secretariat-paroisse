@@ -11,10 +11,13 @@ import ChoixFraternite from './ChoixFraternite.jsx'
 import { InscriptionRegistre } from './Registres.jsx'
 import Courriers from './Courriers.jsx'
 import LivretMariage from './LivretMariage.jsx'
+import DossierAdministratif from './DossierAdministratif.jsx'
+import LienFiances from './LienFiances.jsx'
+import { variablesActeBapteme, destinataireActeBapteme, PERSONNES } from '../mariageM1.js'
 import { htmlVersPdf } from '../pdf.js'
 import { useActualisation } from '../actualisation.js'
 import { creerExtrait, PadSignature, chargerSceau } from './Extraits.jsx'
-import { PenLine, RefreshCw, HeartHandshake, Link2, Smartphone, Copy, QrCode, BookOpen } from 'lucide-react'
+import { PenLine, RefreshCw, HeartHandshake, Link2, Smartphone, Copy, QrCode, BookOpen, ClipboardList } from 'lucide-react'
 import qrcode from '../qrcode.js'
 import { MailLienRdv } from './RendezVous.jsx'
 
@@ -40,6 +43,9 @@ export default function Dossier() {
   const [courriers, setCourriers] = useState(false)   // true, ou la clé du modèle à ouvrir directement (lettre en brouillon)
   const [mail, setMail] = useState(null)
   const [livret, setLivret] = useState(false)   // livret de messe de mariage à envoyer aux fiancés
+  const [administratif, setAdministratif] = useState(false)   // mariage : écran « Dossier administratif » (formulaire M 1)
+  const [acte, setActe] = useState(null)        // mariage : fiancé dont on demande l'acte de baptême ('fiance' | 'fiancee')
+  const [lettreActe, setLettreActe] = useState(null)
   const [sectionsVues, setSectionsVues] = useState(() => new Set())   // sections vides ouvertes à la demande
   const [depot, setDepot] = useState(null)   // { lien, qr } : QR code du dépôt des pièces
   const [prepDepot, setPrepDepot] = useState(false)
@@ -153,6 +159,13 @@ export default function Dossier() {
     setDepot({ lien, qr })
   }
 
+  // Mariage : demande d'acte de baptême d'un fiancé, par mail à la paroisse du baptême (l'adresse reste à écrire)
+  async function demanderActeParMail(p) {
+    const v = variablesActeBapteme(dossierCourant, p)
+    await ouvrirMail({ a: '', sujet: `Demande d'acte de baptême en vue du mariage – ${v.bapt_nom_complet}`,
+      corps: `Monsieur le Curé,\n\nJe prépare au mariage ${PERSONNES.map(([q]) => variablesActeBapteme(dossierCourant, q).bapt_nom_complet).join(' et ')}${v.mariage_prevu}. Je vous serais reconnaissant de bien vouloir m'adresser l'acte de baptême, avec ses mentions marginales, de :\n\n${v.bapt_nom_complet},\n${v.bapt_naissance},\n${v.bapt_parents},\n${v.bapt_bapteme}.\n\nAvec l'assurance de nos prières à toutes vos intentions,`,
+      apres: async () => { await api('dossiers.modifier', { id: d.id, infos: { ...bActuel.current.infos, [`${p}_bapteme_demande`]: true } }) } })
+  }
   function mailActeBapteme() {
     const i = b.infos, prenom = i.prenoms || i.enfant_prenoms || ''
     ouvrirMail({ sujet: 'Votre acte de baptême – préparation à la confirmation',
@@ -200,6 +213,7 @@ export default function Dossier() {
             <button key={cle} className="pastille gap-1.5 bg-amber-100 text-amber-900" title="Reprendre la lettre" onClick={async () => { await avantAction(); setCourriers(cle) }}>
               <PenLine className="h-3.5 w-3.5" />Lettre en brouillon · {dateRelative(x.maj_le)} · {x.maj_par}</button>
           ))}
+          {t.administratif && <button className="btn-principal" title="Formulaire M 1 : à remplir avec les fiancés, puis à imprimer" onClick={() => setAdministratif(true)}><ClipboardList className="h-4 w-4" />Dossier administratif</button>}
           {d.type === 'mariage' && <button className="btn-clair" title="Envoyer le livret de messe aux fiancés" onClick={async () => { await avantAction(); setLivret(true) }}><BookOpen className="h-4 w-4" />Livret de messe</button>}
           <button className="btn-clair" onClick={async () => { await avantAction(); setCourriers(true) }}><FileSignature className="h-4 w-4" />Courriers</button>
           <button className="btn-danger" title="Supprimer le dossier" onClick={supprimerDossier}><Trash2 className="h-4 w-4" /><span className="hidden sm:inline">Supprimer</span></button></>}
@@ -291,12 +305,13 @@ export default function Dossier() {
                     <li key={doc.cle} className="flex items-center gap-2 rounded-lg px-1 py-1 text-sm hover:bg-nuit-50/50">
                       <button onClick={() => basculerDoc(doc)} className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border ${recu ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-nuit-100'}`}>{recu && <Check className="h-3 w-3" />}</button>
                       <span className={`min-w-0 flex-1 ${recu ? 'text-nuit-600/70' : ''}`}>{doc.label}</span>
+                      {!recu && b.documents[doc.cle]?.a_verifier && <span className="pastille shrink-0 bg-amber-50 text-amber-900" title="Pièce déposée par les fiancés : regardez-la dans les pièces, puis cochez « reçu »">à vérifier</span>}
                       <button className="btn-icone p-1" title="Joindre le document" onClick={() => choisirFichier(doc)}>{envoiPiece === doc.cle ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}</button>
                     </li>
                   )
                 })}
               </ul>
-              {manquants.length > 0 && (
+              {manquants.length > 0 && !t.administratif && (
                 <div className="mt-3 grid grid-cols-2 gap-2">
                   <button className="btn-clair text-xs" disabled={!d.email || prepDepot} title={d.email ? 'Mail avec un bouton « Déposer mes documents »' : 'Pas d\'adresse e-mail dans le dossier'} onClick={reclamerParMail}>{prepDepot ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />}Réclamer {manquants.length} document{manquants.length > 1 ? 's' : ''}</button>
                   <button className="btn-clair text-xs" disabled={prepDepot} title="QR code à scanner : la personne dépose les pièces depuis son téléphone" onClick={qrDepot}><QrCode className="h-4 w-4" />QR code de dépôt</button>
@@ -305,6 +320,8 @@ export default function Dossier() {
             </section>
           )}
 
+          {t.administratif && <LienFiances d={{ ...d, infos: b.infos }} lecture={lecture} ouvrirMail={ouvrirMail} onMaj={(x) => setD((avant) => ({ ...avant, fiances: x.fiances, historique: x.historique }))}
+            auto={params.get('lien') === '1'} onAuto={() => setParams({}, { replace: true })} />}
           {t.rencontres && <Rencontres liste={b.rencontres} onChange={(rencontres) => setB({ ...b, rencontres })} couleur={t.couleur} />}
         </div>
 
@@ -405,7 +422,33 @@ export default function Dossier() {
           <button className="btn-clair mx-auto text-xs" onClick={() => { navigator.clipboard?.writeText(depot.lien); notifier('Lien copié') }}><Copy className="h-3.5 w-3.5" />Copier le lien</button>
         </div>
       </Modale>}
-      {mail && <Redaction {...mail} onFermer={() => setMail(null)} onEnvoye={async () => { setMail(null); notifier('Message envoyé et rattaché au dossier'); const x = await api('dossiers.lire', { id: d.id }); setD(x); setB(champsEditables(x)) }} />}
+      {mail && <Redaction {...mail} apres={undefined} onFermer={() => setMail(null)} onEnvoye={async () => {
+        const apres = mail.apres
+        setMail(null); notifier('Message envoyé et rattaché au dossier')
+        if (apres) { try { await apres() } catch { /* le mail est parti ; l'état se rattrape à la prochaine lecture */ } }
+        const x = await api('dossiers.lire', { id: d.id }); setD(x); setB(champsEditables(x))
+      }} />}
+      {administratif && (
+        <div className="fixed inset-0 z-40 overflow-y-auto bg-parchemin">
+          <div className="mx-auto max-w-4xl px-3 pb-24 pt-3 sm:px-5">
+            <DossierAdministratif d={d} b={b} setB={setB} lecture={lecture} ctx={{ reglages: app.reglages, utilisateurs: app.utilisateurs }} etat={etatAuto === 'erreur' ? 'erreur' : modifie || sauvegarde ? 'encours' : etatAuto}
+              changerDate={changerDate} basculerDoc={basculerDoc} avantAction={avantAction} onFermer={() => setAdministratif(false)} onDemandeActe={setActe}
+              onArchive={(x) => { setD(x); setB(champsEditables(x)) }} />
+          </div>
+        </div>
+      )}
+      {acte && (
+        <Modale titre={`Acte de baptême ${acte === 'fiancee' ? 'de la fiancée' : 'du fiancé'}`} onFermer={() => setActe(null)}
+          pied={<><button className="btn-clair mr-auto" onClick={() => setActe(null)}>Annuler</button>
+            <button className="btn-clair" onClick={async () => { const p = acte; setActe(null); await demanderActeParMail(p) }}><Mail className="h-4 w-4" />Par mail</button>
+            <button className="btn-principal" onClick={async () => { const p = acte; try { await avantAction() } catch { return } setActe(null); setLettreActe(p) }}><FileSignature className="h-4 w-4" />Lettre à en-tête</button></>}>
+          <p className="text-sm text-nuit-600">La demande est pré-rédigée avec les informations du baptême du dossier : vous la relisez avant de l'envoyer. La case « Acte de baptême demandé » se coche ensuite.</p>
+          <p className="mt-2 whitespace-pre-line rounded-lg bg-nuit-50 p-3 text-sm">{Object.values(variablesActeBapteme(dossierCourant, acte)).slice(0, 4).join(',\n')}.</p>
+        </Modale>
+      )}
+      {lettreActe && <Courriers dossier={dossierCourant} modeleInitial="acte_bapteme" depart={{ variables: variablesActeBapteme(dossierCourant, lettreActe), destinataire: destinataireActeBapteme(dossierCourant, lettreActe) }}
+        onFermer={() => setLettreActe(null)} onBrouillons={(br) => setD((x) => ({ ...x, brouillons: br }))}
+        onFait={(x) => { const p = lettreActe; setD(x); setB({ ...champsEditables(x), infos: { ...x.infos, [`${p}_bapteme_demande`]: true } }) }} />}
       {formAccord && <FormulaireAccord d={d} infos={b.infos} paroisse={app.reglages.paroisse} onFermer={() => setFormAccord(false)} onEnvoye={(x) => { setFormAccord(false); setD(x); setB(champsEditables(x)); notifier('Formulaire envoyé par mail') }} />}
       {imprimer && <Imprimer modele={IMPRIMABLES[imprimer]} dossier={{ ...d, ...b }} reglages={{ ...app.reglages, cure_nom: app.utilisateurs.find((u) => u.role === 'cure')?.nom || '' }}
         onFermer={() => setImprimer(null)} onArchive={(x, msg) => { setD(x); setB(champsEditables(x)); notifier(msg || 'Document archivé dans le dossier') }} />}

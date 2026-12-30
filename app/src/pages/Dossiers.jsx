@@ -158,10 +158,14 @@ export default function Dossiers() {
   )
 }
 
-function NouveauDossier({ typeInitial, onFermer, onCree }) {
+/**
+ * depuis (facultatif) : { demande, infos } — dossier ouvert depuis une demande du site : le type est fixé,
+ * les informations de la demande sont reprises (infos) et la demande est reliée au dossier.
+ */
+export function NouveauDossier({ typeInitial, onFermer, onCree, depuis }) {
   const { utilisateurs } = useApp()
   const [type, setType] = useState(typeInitial)
-  const [infos, setInfos] = useState({})
+  const [infos, setInfos] = useState(depuis?.infos || {})
   const [responsable, setResponsable] = useState('')
   const [envoi, setEnvoi] = useState(false)
   const [erreur, setErreur] = useState(null)
@@ -170,24 +174,36 @@ function NouveauDossier({ typeInitial, onFermer, onCree }) {
   // Lettre de recommandation : les champs utiles à la lettre, pour l'écrire tout de suite
   const directs = TYPES[type].creation
   const tous = TYPES[type].sections.flatMap((s) => s.champs)
-  const champs = directs ? directs.map((k) => tous.find((c) => c.cle === k)).filter((c) => c && (c.cle !== 'motif_autre' || infos.motif === 'Autre'))
+  const lettre = type === 'recommandation'
+  // Champs pris dans plusieurs sections (mariage : fiancé, fiancée) : le nom de la section précède le libellé
+  const sectionDe = (cle) => TYPES[type].sections.find((s) => s.champs.some((c) => c.cle === cle))?.titre
+  const plusieurs = directs && new Set(directs.map(sectionDe)).size > 1
+  const champs = directs ? directs.map((k) => tous.find((c) => c.cle === k)).filter((c) => c && (c.cle !== 'motif_autre' || infos.motif === 'Autre')).map((c) => (plusieurs ? { ...c, label: `${sectionDe(c.cle)} – ${c.label.toLowerCase()}` } : c))
     : [...section.champs.slice(0, 4), ...(contact && contact !== section ? contact.champs.filter((c) => ['telephone', 'email'].includes(c.cle)) : [])]
 
   async function creer(ecrire) {
     setEnvoi(ecrire ? 'ecrire' : 'creer'); setErreur(null)
-    try { onCree(await api('dossiers.creer', { type, infos, responsable }), ecrire) } catch (e) { setErreur(e); setEnvoi(false) }
+    try { onCree(await api('dossiers.creer', { type, infos, responsable, demandeId: depuis?.demande?.id }), ecrire) } catch (e) { setErreur(e); setEnvoi(false) }
   }
   return (
     <Modale titre="Nouveau dossier" onFermer={onFermer}
       pied={<><button className="btn-clair" onClick={onFermer}>Annuler</button>
-        <button className={directs ? 'btn-clair' : 'btn-principal'} onClick={() => creer(false)} disabled={!!envoi}>{envoi === 'creer' && <Loader2 className="h-4 w-4 animate-spin" />}Créer le dossier</button>
-        {directs && <button className="btn-principal" onClick={() => creer(true)} disabled={!!envoi}>{envoi === 'ecrire' ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileSignature className="h-4 w-4" />}Créer et écrire la lettre</button>}</>}>
+        <button className={lettre ? 'btn-clair' : 'btn-principal'} onClick={() => creer(false)} disabled={!!envoi}>{envoi === 'creer' && <Loader2 className="h-4 w-4 animate-spin" />}{depuis ? 'Ouvrir le dossier' : 'Créer le dossier'}</button>
+        {lettre && <button className="btn-principal" onClick={() => creer(true)} disabled={!!envoi}>{envoi === 'ecrire' ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileSignature className="h-4 w-4" />}Créer et écrire la lettre</button>}</>}>
       <div className="space-y-3">
-        <div className="flex flex-wrap gap-1.5">{ORDRE_TYPES.map((t) => (
+        {depuis?.demande && <div className="rounded-lg bg-nuit-50 p-3 text-sm">
+          <div className="text-xs font-semibold uppercase tracking-wide text-or-600">Demande du site</div>
+          <div><strong>{depuis.demande.concerne}</strong> – {depuis.demande.nom}</div>
+          <div className="text-xs text-nuit-600">{[depuis.demande.telephone, depuis.demande.email, depuis.demande.date_souhaitee && `date souhaitée : ${depuis.demande.date_souhaitee}`].filter(Boolean).join(' · ')}</div>
+          {type === 'mariage' && <button type="button" className="mt-1 text-xs text-or-600 hover:underline" onClick={() => setInfos({ ...infos, fiance_prenoms: infos.fiancee_prenoms || '', fiancee_prenoms: infos.fiance_prenoms || '', fiance_nom: infos.fiancee_nom || '', fiancee_nom: infos.fiance_nom || '' })}>Inverser le fiancé et la fiancée</button>}
+        </div>}
+        <div className={depuis ? 'hidden' : 'flex flex-wrap gap-1.5'}>{ORDRE_TYPES.map((t) => (
           <button key={t} onClick={() => { setType(t); setInfos({}) }} className={`pastille gap-1.5 border py-1 ${type === t ? 'border-nuit bg-nuit text-white' : 'border-nuit-100 text-nuit-600'}`}>
             <span className="h-2 w-2 rounded-full" style={{ background: TYPES[t].couleur }} />{TYPES[t].nom}</button>
         ))}</div>
-        <p className="text-xs text-nuit-600/70">{directs ? 'L\'essentiel pour écrire la lettre' : section.titre} — le reste se complète ensuite dans le dossier.</p>
+        <p className="text-xs text-nuit-600/70">{lettre ? 'L\'essentiel pour écrire la lettre — le reste se complète ensuite dans le dossier.'
+          : TYPES[type].administratif ? 'Les prénoms et les noms suffisent : le reste se remplit avec les fiancés, dans le dossier administratif.'
+            : `${section.titre} — le reste se complète ensuite dans le dossier.`}</p>
         <div className="grid grid-cols-2 gap-3">
           {champs.map((c) => (
             <div key={c.cle}><label className="etiquette">{c.label}</label>

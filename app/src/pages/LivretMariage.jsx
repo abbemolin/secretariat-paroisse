@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Download, Loader2, Mail } from 'lucide-react'
 import { api, telechargerBase64 } from '../api.js'
 import { Modale, Erreur, Chargement, useNotif, dateCourte } from '../ui.jsx'
+import { useApp } from '../App.jsx'
 import { Redaction } from './Courrier.jsx'
 import { CHAMPS_LIVRET, TYPE_DOCX, remplirLivret, valeursLivret, nomFichierLivret, remplirMailLivret, octetsEnBase64, base64EnOctets } from '../livretMariage.js'
 
@@ -28,9 +29,10 @@ export async function chargerModeleLivret(dossierId) {
  */
 export default function LivretMariage({ dossier, onFermer, onEnvoye }) {
   const notifier = useNotif()
+  const { reglages } = useApp()
   const [modele, setModele] = useState(null)
   const [erreur, setErreur] = useState(null)
-  const [v, setV] = useState(() => valeursLivret(dossier))
+  const [v, setV] = useState(() => valeursLivret(dossier, reglages))
   const [mail, setMail] = useState(false)
   const [travail, setTravail] = useState(false)
   useEffect(() => { chargerModeleLivret(dossier.id).then(setModele).catch(setErreur) }, [dossier.id])
