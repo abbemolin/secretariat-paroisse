@@ -10,10 +10,11 @@ import { Redaction } from './Courrier.jsx'
 import ChoixFraternite from './ChoixFraternite.jsx'
 import { InscriptionRegistre } from './Registres.jsx'
 import Courriers from './Courriers.jsx'
+import LivretMariage from './LivretMariage.jsx'
 import { htmlVersPdf } from '../pdf.js'
 import { useActualisation } from '../actualisation.js'
 import { creerExtrait, PadSignature, chargerSceau } from './Extraits.jsx'
-import { PenLine, RefreshCw, HeartHandshake, Link2, Smartphone, Copy, QrCode } from 'lucide-react'
+import { PenLine, RefreshCw, HeartHandshake, Link2, Smartphone, Copy, QrCode, BookOpen } from 'lucide-react'
 import qrcode from '../qrcode.js'
 import { MailLienRdv } from './RendezVous.jsx'
 
@@ -38,6 +39,7 @@ export default function Dossier() {
   const [registre, setRegistre] = useState(false)
   const [courriers, setCourriers] = useState(false)   // true, ou la clé du modèle à ouvrir directement (lettre en brouillon)
   const [mail, setMail] = useState(null)
+  const [livret, setLivret] = useState(false)   // livret de messe de mariage à envoyer aux fiancés
   const [sectionsVues, setSectionsVues] = useState(() => new Set())   // sections vides ouvertes à la demande
   const [depot, setDepot] = useState(null)   // { lien, qr } : QR code du dépôt des pièces
   const [prepDepot, setPrepDepot] = useState(false)
@@ -198,6 +200,7 @@ export default function Dossier() {
             <button key={cle} className="pastille gap-1.5 bg-amber-100 text-amber-900" title="Reprendre la lettre" onClick={async () => { await avantAction(); setCourriers(cle) }}>
               <PenLine className="h-3.5 w-3.5" />Lettre en brouillon · {dateRelative(x.maj_le)} · {x.maj_par}</button>
           ))}
+          {d.type === 'mariage' && <button className="btn-clair" title="Envoyer le livret de messe aux fiancés" onClick={async () => { await avantAction(); setLivret(true) }}><BookOpen className="h-4 w-4" />Livret de messe</button>}
           <button className="btn-clair" onClick={async () => { await avantAction(); setCourriers(true) }}><FileSignature className="h-4 w-4" />Courriers</button>
           <button className="btn-danger" title="Supprimer le dossier" onClick={supprimerDossier}><Trash2 className="h-4 w-4" /><span className="hidden sm:inline">Supprimer</span></button></>}
         </div>
@@ -408,6 +411,7 @@ export default function Dossier() {
         onFermer={() => setImprimer(null)} onArchive={(x, msg) => { setD(x); setB(champsEditables(x)); notifier(msg || 'Document archivé dans le dossier') }} />}
       {courriers && <Courriers dossier={dossierCourant} modeleInitial={typeof courriers === 'string' ? courriers : undefined} onFermer={() => setCourriers(false)}
         onFait={(x) => { setD(x); setB(champsEditables(x)) }} onBrouillons={(br) => setD((x) => ({ ...x, brouillons: br }))} />}
+      {livret && <LivretMariage dossier={dossierCourant} onFermer={() => setLivret(false)} onEnvoye={(x) => { setLivret(false); setD(x); setB(champsEditables(x)) }} />}
       {registre && <InscriptionRegistre id={d.id} nom={d.nom} onFermer={() => setRegistre(false)} onInscrit={(x) => { setD(x); setB(champsEditables(x)) }} />}
     </>
   )

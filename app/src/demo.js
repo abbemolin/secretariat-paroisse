@@ -290,7 +290,7 @@ export async function demoApi(action, p) {
     case 'utilisateurs.liste': return etat.utilisateurs.map(pub)
     case 'utilisateurs.creer': { const u = { id: 'u' + Date.now(), ...p, actif: true, derniere_connexion: '' }; delete u.motdepasse; etat.utilisateurs.push(u); return pub(u) }
     case 'utilisateurs.modifier': { const u = etat.utilisateurs.find((x) => x.id === p.id); Object.assign(u, p); delete u.motdepasse; return pub(u) }
-    case 'modeles': return { signatures: [{ cle: 'cure', nom: 'abbé Florent Molin', fonction: 'Curé' }, { cle: 'vicaire', nom: 'Abbé Guillaume LE GALL', fonction: 'Vicaire' }],
+    case 'modeles': return { livret_mariage: { modele: null, objet: 'Votre livret de messe de mariage', mois: 6, modifie: false, corps: 'Chers {fiance} et {fiancee},\n\nVoici le livret de votre Messe de mariage : tout est expliqué sur sa première page. Quand il sera prêt, renvoyez-le-moi en réponse à ce message, pour une dernière vérification avant l\'impression.\n\nAvec l\'assurance de nos prières à toutes vos intentions,' }, signatures: [{ cle: 'cure', nom: 'abbé Florent Molin', fonction: 'Curé' }, { cle: 'vicaire', nom: 'Abbé Guillaume LE GALL', fonction: 'Vicaire' }],
       modeles: [
         { cle: 'attestation', titre: 'Attestation de préparation', objet: 'Attestation de préparation {a_sacrement}', corps: 'Je soussigné, {signataire}, {fonction} de la {paroisse}, atteste que\n\n{nom_complet}, né(e) le {ne_le}{ne_a},\n\na suivi la préparation {a_sacrement} dans notre paroisse.\n\nCette attestation est délivrée pour servir et valoir ce que de droit.' },
         { cle: 'autorisation', titre: 'Autorisation (licence)', objet: 'Autorisation pour la célébration {du_sacrement}', corps: 'Je soussigné, {signataire}, {fonction} de la {paroisse} (diocèse de {diocese}), donne licence pour la célébration {du_sacrement} de\n\n{nom_complet}\n\nle {date_celebration} en l\'église {lieu_celebration}{par_celebrant}.' },
@@ -300,6 +300,9 @@ export async function demoApi(action, p) {
     case 'dossiers.brouillonCourrier': { const d = etat.dossiers.find((x) => x.id === p.dossierId); d.brouillons = { ...d.brouillons }
       if (p.effacer) delete d.brouillons[p.modele]; else d.brouillons[p.modele] = { objet: p.objet, corps: p.corps, destinataire: p.destinataire, signataire: p.signataire, maj_le: new Date().toISOString(), maj_par: moi.nom }
       return { brouillons: d.brouillons } }
+    case 'dossiers.livretModele': return { modele: null, objet: 'Votre livret de messe de mariage', mois: 6, corps: 'Chers {fiance} et {fiancee},\n\nVoici le livret de votre Messe de mariage : tout est expliqué sur sa première page. Quand il sera prêt, renvoyez-le-moi en réponse à ce message, pour une dernière vérification avant l\'impression.\n\nAvec l\'assurance de nos prières à toutes vos intentions,' }
+    case 'dossiers.livretMariage': { const d = etat.dossiers.find((x) => x.id === p.dossierId); d.etapes = { ...d.etapes, livret_envoye: { fait: true, date: new Date().toISOString(), par: moi.nom, libelle: 'Livret de messe envoyé' } }
+      d.historique.push({ date: new Date().toISOString(), par: moi.nom, texte: 'Livret de messe envoyé → ' + p.a }); return demoApi('dossiers.lire', { id: p.dossierId }) }
     case 'dossiers.courrier': { const d = etat.dossiers.find((x) => x.id === p.dossierId); if (d?.brouillons) { d.brouillons = { ...d.brouillons }; delete d.brouillons[p.modele] } return demoApi('dossiers.lire', { id: p.dossierId }) }
     case 'registres': {
       if (p.dossier) return { registre: 'baptemes', nom_registre: 'Baptêmes', annee: String(new Date().getFullYear()), numero: '15' }
