@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Plus, Search, FolderHeart, Loader2, Globe, Printer, CalendarCheck, ScrollText, Send, Download, BellRing, HeartHandshake, FileSpreadsheet, CheckSquare } from 'lucide-react'
+import { Plus, Search, FolderHeart, Loader2, Globe, Printer, CalendarCheck, ScrollText, Send, Download, BellRing, HeartHandshake, FileSpreadsheet, CheckSquare, FileSignature } from 'lucide-react'
 import { Redaction } from './Courrier.jsx'
 import ChoixFraternite from './ChoixFraternite.jsx'
 import { api, precharger } from '../api.js'
@@ -153,7 +153,7 @@ export default function Dossiers() {
         envoiPersonnalise={({ sujet, corps, signature }) => api('dossiers.reclamer', { envois: reclamer.map((x) => ({ id: x.id, documents: x.documents, docs: x.docs })), sujet, corps, signature })}
         onFermer={() => setReclamer(null)} onEnvoye={(r) => { setReclamer(null); notifier(texteRapport(r, 'mail envoyé'), r.ignores?.length ? 'erreur' : undefined); s.quitter(); recharger() }} />}
       {envoiForm && <EnvoiFormulaire onFermer={() => setEnvoiForm(false)} />}
-      {nouveau && <NouveauDossier typeInitial={type || 'bapteme'} onFermer={() => setNouveau(false)} onCree={(d) => nav(`/dossiers/${d.id}`)} />}
+      {nouveau && <NouveauDossier typeInitial={type || 'bapteme'} onFermer={() => setNouveau(false)} onCree={(d, ecrire) => nav(`/dossiers/${d.id}${ecrire ? '?courrier=1' : ''}`)} />}
     </>
   )
 }
@@ -167,25 +167,32 @@ function NouveauDossier({ typeInitial, onFermer, onCree }) {
   const [erreur, setErreur] = useState(null)
   const section = TYPES[type].sections[0]
   const contact = TYPES[type].sections.find((s) => s.champs.some((c) => c.cle === 'telephone'))
-  const champs = [...section.champs.slice(0, 4), ...(contact && contact !== section ? contact.champs.filter((c) => ['telephone', 'email'].includes(c.cle)) : [])]
+  // Lettre de recommandation : les champs utiles à la lettre, pour l'écrire tout de suite
+  const directs = TYPES[type].creation
+  const tous = TYPES[type].sections.flatMap((s) => s.champs)
+  const champs = directs ? directs.map((k) => tous.find((c) => c.cle === k)).filter((c) => c && (c.cle !== 'motif_autre' || infos.motif === 'Autre'))
+    : [...section.champs.slice(0, 4), ...(contact && contact !== section ? contact.champs.filter((c) => ['telephone', 'email'].includes(c.cle)) : [])]
 
-  async function creer() {
-    setEnvoi(true); setErreur(null)
-    try { onCree(await api('dossiers.creer', { type, infos, responsable })) } catch (e) { setErreur(e); setEnvoi(false) }
+  async function creer(ecrire) {
+    setEnvoi(ecrire ? 'ecrire' : 'creer'); setErreur(null)
+    try { onCree(await api('dossiers.creer', { type, infos, responsable }), ecrire) } catch (e) { setErreur(e); setEnvoi(false) }
   }
   return (
     <Modale titre="Nouveau dossier" onFermer={onFermer}
-      pied={<><button className="btn-clair" onClick={onFermer}>Annuler</button><button className="btn-principal" onClick={creer} disabled={envoi}>{envoi && <Loader2 className="h-4 w-4 animate-spin" />}Créer le dossier</button></>}>
+      pied={<><button className="btn-clair" onClick={onFermer}>Annuler</button>
+        <button className={directs ? 'btn-clair' : 'btn-principal'} onClick={() => creer(false)} disabled={!!envoi}>{envoi === 'creer' && <Loader2 className="h-4 w-4 animate-spin" />}Créer le dossier</button>
+        {directs && <button className="btn-principal" onClick={() => creer(true)} disabled={!!envoi}>{envoi === 'ecrire' ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileSignature className="h-4 w-4" />}Créer et écrire la lettre</button>}</>}>
       <div className="space-y-3">
         <div className="flex flex-wrap gap-1.5">{ORDRE_TYPES.map((t) => (
           <button key={t} onClick={() => { setType(t); setInfos({}) }} className={`pastille gap-1.5 border py-1 ${type === t ? 'border-nuit bg-nuit text-white' : 'border-nuit-100 text-nuit-600'}`}>
             <span className="h-2 w-2 rounded-full" style={{ background: TYPES[t].couleur }} />{TYPES[t].nom}</button>
         ))}</div>
-        <p className="text-xs text-nuit-600/70">{section.titre} — le reste se complète ensuite dans le dossier.</p>
+        <p className="text-xs text-nuit-600/70">{directs ? 'L\'essentiel pour écrire la lettre' : section.titre} — le reste se complète ensuite dans le dossier.</p>
         <div className="grid grid-cols-2 gap-3">
           {champs.map((c) => (
             <div key={c.cle}><label className="etiquette">{c.label}</label>
-              <input className="champ" type={c.type === 'date' ? 'date' : c.type === 'email' ? 'email' : c.type === 'tel' ? 'tel' : 'text'} value={infos[c.cle] || ''} onChange={(e) => setInfos({ ...infos, [c.cle]: e.target.value })} /></div>
+              {c.type === 'choix' ? <select className="champ" value={infos[c.cle] || ''} onChange={(e) => setInfos({ ...infos, [c.cle]: e.target.value })}>{c.choix.map((x) => <option key={x} value={x}>{x}</option>)}</select> :
+              <input className="champ" type={c.type === 'date' ? 'date' : c.type === 'email' ? 'email' : c.type === 'tel' ? 'tel' : 'text'} value={infos[c.cle] || ''} onChange={(e) => setInfos({ ...infos, [c.cle]: e.target.value })} />}</div>
           ))}
         </div>
         <div><label className="etiquette">Responsable</label>

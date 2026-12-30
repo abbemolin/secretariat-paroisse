@@ -5,7 +5,7 @@ import { chargerSceau, oublierSceau } from './Extraits.jsx'
 import { useApp } from '../App.jsx'
 import { Chargement, Erreur, useCharger, useNotif, useConfirmer, dateHeure, Interrupteur, nb } from '../ui.jsx'
 import { ApercuSignature } from './Courrier.jsx'
-import { VARIABLES_COURRIER } from './Courriers.jsx'
+import { VARIABLES_COURRIER, PAGE_BLANCHE } from './Courriers.jsx'
 import { ONGLETS_REGLAGES, ongletPermis } from '../acces.js'
 import NewsletterReglages from './NewsletterReglages.jsx'
 import LiturgieReglages from './LiturgieReglages.jsx'
@@ -222,6 +222,7 @@ function Modeles() {
           <label className="etiquette">Objet</label>
           <input className="champ" value={m.objet} onChange={(e) => maj(i, 'objet', e.target.value)} />
           <label className="etiquette">Texte</label>
+          {PAGE_BLANCHE.includes(m.cle) && <p className="text-xs text-nuit-600/75">Cette lettre s'ouvre en page blanche à en-tête : ce texte n'est posé que par le bouton « Insérer le texte proposé ».</p>}
           <textarea className="champ min-h-[180px] text-sm leading-relaxed" value={m.corps} onChange={(e) => maj(i, 'corps', e.target.value)} />
         </div>
       ))}

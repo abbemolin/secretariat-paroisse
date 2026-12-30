@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { FileSignature, Loader2, Printer, Send, FolderInput, ArrowLeft } from 'lucide-react'
+import { FileSignature, Loader2, Printer, Send, FolderInput, ArrowLeft, TextCursorInput } from 'lucide-react'
 import { api } from '../api.js'
 import { useApp } from '../App.jsx'
 import { htmlVersPdf } from '../pdf.js'
@@ -16,6 +16,8 @@ export const VARIABLES_COURRIER = [
   ['recommande', 'Personne recommandée (lettre de recommandation)'], ['pour_motif', '« pour son inscription à … » (lettre de recommandation)'],
   ['paroisse', 'Paroisse'], ['diocese', 'Diocèse'], ['commune', 'Commune'], ['signataire', 'Nom du signataire'], ['fonction', 'Fonction du signataire'], ['date_du_jour', 'Date du jour']
 ]
+/** Modèles ouverts en page blanche à en-tête : le texte du modèle n'est posé que sur demande (« Insérer le texte proposé »). */
+export const PAGE_BLANCHE = ['recommandation']
 const SACREMENTS = {
   bapteme: ['au baptême', 'du baptême'], catechumene: ['au baptême', 'du baptême'],
   premiere_communion: ['à la première communion', 'de la première communion'], profession_foi: ['à la profession de foi', 'de la profession de foi'],
@@ -47,6 +49,9 @@ function variables(d, r, sig) {
   const pourMotif = d.type !== 'recommandation' ? '' : ({
     'École catholique': ` pour son inscription à ${org}${i.classe ? ' (' + i.classe + ')' : ''}`,
     'Emploi ou bénévolat': ` pour sa candidature auprès de ${org}`,
+    'Études': ` pour son admission à ${org}`,
+    'Logement': ` pour sa demande de logement auprès de ${org}`,
+    'Autre paroisse': ` auprès de ${org}`,
     'Vie religieuse, séminaire': ` dans sa démarche auprès de ${org}`,
     'Foyer étudiant': ` pour son admission à ${org}`
   })[i.motif] ?? (i.motif_autre ? ` (${i.motif_autre}, ${org})` : ` auprès de ${org}`)
@@ -126,7 +131,8 @@ export default function Courriers({ dossier, onFermer, onFait }) {
   function choisir(m) {
     const vars = variables(dossier, r, sig)
     setModele(m)
-    setV({ objet: remplir(m.objet, vars), corps: remplir(m.corps, vars), destinataire: destinataireDe(dossier), fait: vars.date_du_jour })
+    // Lettre de recommandation : page blanche (en-tête, date, destinataire, objet, signature) ; le texte du modèle reste à portée de bouton
+    setV({ objet: remplir(m.objet, vars), corps: PAGE_BLANCHE.includes(m.cle) ? '' : remplir(m.corps, vars), destinataire: destinataireDe(dossier), fait: vars.date_du_jour })
     setSigne(null)
   }
   function changerSignataire(cle) {
@@ -135,6 +141,8 @@ export default function Courriers({ dossier, onFermer, onFait }) {
     if (v && ancien && nouveau) setV({ ...v, corps: v.corps.split(ancien.nom).join(nouveau.nom).split((ancien.fonction || '').toLowerCase()).join((nouveau.fonction || '').toLowerCase()) })
   }
   const valeurs = v && { ...v, signataire: sig?.nom || '', fonction: sig?.fonction || '' }
+  const vide = !!v && !v.corps.trim()
+  const proposer = () => setV({ ...v, corps: remplir(modele.corps, variables(dossier, r, sig)) })
   const html = valeurs ? htmlLettre(valeurs, r) : ''
 
   async function signer(png) {
@@ -181,7 +189,7 @@ export default function Courriers({ dossier, onFermer, onFait }) {
       </> : <>
         <button className="btn-clair mr-auto" onClick={() => setModele(null)}><ArrowLeft className="h-4 w-4" />Modèles</button>
         <button className="btn-clair" onClick={() => cadre.current.contentWindow.print()}><Printer className="h-4 w-4" />Imprimer sans signer</button>
-        {peutSigner && <button className="btn-principal" disabled={!!occupe} onClick={() => setPad(true)}>{occupe === 'signer' ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileSignature className="h-4 w-4" />}Signer</button>}
+        {peutSigner && <button className="btn-principal" disabled={!!occupe || vide} title={vide ? 'Écrivez d\'abord le texte de la lettre' : undefined} onClick={() => setPad(true)}>{occupe === 'signer' ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileSignature className="h-4 w-4" />}Signer</button>}
       </>}>
         <div className="grid gap-4 md:grid-cols-[300px_1fr]">
           <div className="space-y-2 md:max-h-[62vh] md:overflow-y-auto md:pr-2">
@@ -200,7 +208,11 @@ export default function Courriers({ dossier, onFermer, onFait }) {
                 <label className="etiquette">Objet</label>
                 <input className="champ py-1.5 text-sm" value={v.objet} onChange={(e) => setV({ ...v, objet: e.target.value })} />
                 <label className="etiquette">Texte</label>
-                <textarea className="champ min-h-[260px] py-1.5 text-sm leading-relaxed" value={v.corps} onChange={(e) => setV({ ...v, corps: e.target.value })} />
+                <textarea className="champ min-h-[260px] py-1.5 text-sm leading-relaxed" value={v.corps} onChange={(e) => setV({ ...v, corps: e.target.value })}
+                  autoFocus={PAGE_BLANCHE.includes(modele.cle)} placeholder={PAGE_BLANCHE.includes(modele.cle) ? 'Écrivez votre lettre ici…' : ''} />
+                {PAGE_BLANCHE.includes(modele.cle) && vide && modele.corps && (
+                  <button type="button" className="btn-clair px-2.5 py-1 text-xs" onClick={proposer}><TextCursorInput className="h-3.5 w-3.5" />Insérer le texte proposé</button>
+                )}
               </>
             )}
           </div>
