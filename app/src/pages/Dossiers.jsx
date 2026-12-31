@@ -195,7 +195,8 @@ export function NouveauDossier({ typeInitial, onFermer, onCree, depuis }) {
           <div className="text-xs font-semibold uppercase tracking-wide text-or-600">Demande du site</div>
           <div><strong>{depuis.demande.concerne}</strong> – {depuis.demande.nom}</div>
           <div className="text-xs text-nuit-600">{[depuis.demande.telephone, depuis.demande.email, depuis.demande.date_souhaitee && `date souhaitée : ${depuis.demande.date_souhaitee}`].filter(Boolean).join(' · ')}</div>
-          {type === 'mariage' && <button type="button" className="mt-1 text-xs text-or-600 hover:underline" onClick={() => setInfos({ ...infos, fiance_prenoms: infos.fiancee_prenoms || '', fiancee_prenoms: infos.fiance_prenoms || '', fiance_nom: infos.fiancee_nom || '', fiancee_nom: infos.fiance_nom || '' })}>Inverser le fiancé et la fiancée</button>}
+          {type === 'mariage' && <div className="text-xs text-nuit-600">{depuis.demande.details?.qui ? `Demande faite par ${depuis.demande.details.qui === 'fiancee' ? 'la fiancée' : 'le fiancé'} : ce téléphone et cet e-mail vont dans ses coordonnées.` : 'Téléphone et e-mail : à attribuer au fiancé ou à la fiancée dans le dossier.'}</div>}
+          {type === 'mariage' && <button type="button" className="mt-1 text-xs text-or-600 hover:underline" onClick={() => setInfos({ ...infos, ...Object.fromEntries(['prenoms', 'nom', 'telephone', 'email'].flatMap((k) => [[`fiance_${k}`, infos[`fiancee_${k}`] || ''], [`fiancee_${k}`, infos[`fiance_${k}`] || '']])) })}>Inverser le fiancé et la fiancée</button>}
         </div>}
         <div className={depuis ? 'hidden' : 'flex flex-wrap gap-1.5'}>{ORDRE_TYPES.map((t) => (
           <button key={t} onClick={() => { setType(t); setInfos({}) }} className={`pastille gap-1.5 border py-1 ${type === t ? 'border-nuit bg-nuit text-white' : 'border-nuit-100 text-nuit-600'}`}>

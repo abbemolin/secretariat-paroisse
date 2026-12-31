@@ -219,7 +219,9 @@ function Demandes({ demandes, catalogue, setData, onEnvoyer }) {
     const iso = /^\d{4}-\d{2}-\d{2}$/.test(x.date_souhaitee || '')
     const noms = det.fiance_prenoms ? { fiance_prenoms: det.fiance_prenoms, fiance_nom: det.fiance_nom || '', fiancee_prenoms: det.fiancee_prenoms || '', fiancee_nom: det.fiancee_nom || '' }
       : { fiancee_prenoms: un || '', fiance_prenoms: deux || '' }
-    return { ...noms, telephone: x.telephone || '', email: x.email || '', date_souhaitee: iso ? x.date_souhaitee : '',
+    // le site demande qui remplit (fiancé ou fiancée) : son téléphone et son e-mail vont dans ses cases ; sinon, contact du couple à attribuer
+    const coord = det.qui === 'fiance' || det.qui === 'fiancee' ? { [`${det.qui}_telephone`]: x.telephone || '', [`${det.qui}_email`]: x.email || '' } : { telephone: x.telephone || '', email: x.email || '' }
+    return { ...noms, ...coord, date_souhaitee: iso ? x.date_souhaitee : '',
       message: [x.message, !iso && x.date_souhaitee ? `Date souhaitée : ${x.date_souhaitee}` : ''].filter(Boolean).join('\n') }
   }
   async function versCor(x) {

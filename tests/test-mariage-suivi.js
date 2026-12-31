@@ -11,7 +11,7 @@ global.Utilities.base64Decode = (s) => [...Buffer.from(s, 'base64')];
 global.Utilities.newBlob = (t, type, nom) => { const octets = Array.isArray(t) ? t : [...Buffer.from(String(t))]; const b = { nom, type, getBytes: () => octets, getName: () => b.nom, setName(n) { b.nom = n; return b; } }; return b; };
 global.GmailApp.getThreadById = () => null;
 vm.runInThisContext(fs.readdirSync(dir).filter(f => f.endsWith('.gs')).map(f => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n') +
-  ';globalThis.__t={doPost,FEUILLES,hacher_,ecrireLigne_,lignes_,oublierLignes_,trouverDossier_,feuilleDemandesSite_,FIANCES_RELANCE_JOURS};');
+  ';globalThis.__t={doPost,FEUILLES,hacher_,ecrireLigne_,lignes_,oublierLignes_,trouverDossier_,feuilleDemandesSite_,FIANCES_RELANCE_JOURS,contactDossier_,personnesDesModules_};');
 const T = globalThis.__t;
 let ok = 0, ko = 0; const verif = (c, m) => { if (c) ok++; else { ko++; console.log('ÉCHEC :', m); } };
 const post = (action, payload, token) => JSON.parse(T.doPost({ postData: { contents: JSON.stringify({ action, payload, token }) } }).t);
@@ -147,6 +147,44 @@ const fichier = (nom) => ({ nom, type: 'image/png', base64: png });
   verif(r.ok && dem.nom === 'Luc Roy et Jeanne Durand' && dem.concerne === 'Luc et Jeanne', 'sans « nom » ni « concerne » : ils sont composés');
   verif(post('public.demandeSite', { ...base, nom: 'Durand', concerne: 'Jeanne et Luc' }).ok, 'page du site pas encore à jour (une seule case) : encore acceptée');
   verif(post('public.demandeSite', { ...base, nom: 'Durand' }).code === 'INVALIDE', 'ni prénoms ni noms : refusée');
+
+  // ─── 6. Mail et téléphone de chacun des fiancés ───
+  const id3 = post('dossiers.creer', { type: 'mariage', responsable: 'vic', infos: { fiance_prenoms: 'Hugo', fiance_nom: 'Lang', fiancee_prenoms: 'Élise', fiancee_nom: 'Roth', fiancee_email: 'elise@ex.fr', fiancee_telephone: '06 11 22 33 44' } }, tokV).data.id;
+  verif(brut(id3).email === 'elise@ex.fr' && brut(id3).telephone === '06 11 22 33 44', 'dossier ouvert avec les coordonnées de la fiancée : colonnes du dossier remplies');
+  r = post('dossiers.modifier', { id: id3, modifs: { infos: { fiance_email: 'hugo@ex.fr', fiance_telephone: '07 55 44 33 22' } } }, tokV);
+  verif(r.ok && r.data.email === 'hugo@ex.fr, elise@ex.fr' && brut(id3).telephone === '07 55 44 33 22, 06 11 22 33 44', 'les deux mails et les deux téléphones : ' + r.data.email);
+  // dossier d'avant : un seul contact pour le couple
+  ecrireDon(id2, (x) => { x.infos.email = 'Zoe.Blum@ex.fr'; x.infos.telephone = '+33 6 01 02 03 04'; });
+  r = post('dossiers.modifier', { id: id2, modifs: { infos: { fiance_email: 'marc@ex.fr' } } }, tokV);
+  verif(r.data.email === 'marc@ex.fr, Zoe.Blum@ex.fr' && don(id2).infos.email === 'Zoe.Blum@ex.fr', 'ancien contact du couple pas encore attribué : il reste, et les mails y partent aussi');
+  r = post('dossiers.modifier', { id: id2, modifs: { infos: { fiancee_email: 'zoe.blum@ex.fr', fiancee_telephone: '06 01 02 03 04' } } }, tokV);
+  dd = don(id2);
+  verif(r.data.email === 'marc@ex.fr, zoe.blum@ex.fr' && !('email' in dd.infos) && !('telephone' in dd.infos) && brut(id2).telephone === '06 01 02 03 04', 'attribué à la fiancée (même adresse, même numéro) : l\'ancien contact disparaît, sans doublon');
+  const c = T.contactDossier_('bapteme', { email: 'a@b.fr', telephone: '06', fiance_email: 'x@y.fr' });
+  verif(c.email === 'a@b.fr' && c.telephone === '06', 'les autres types de dossiers ne changent pas');
+  // les fiancés, dans leur lien
+  const f3 = post('dossiers.lienFiances', { id: id3 }, tokV).data.fiances.lien.split('f=')[1];
+  v = post('public.fiances', { f: f3 });
+  verif(v.data.infos.fiance_email === 'hugo@ex.fr' && v.data.infos.fiancee_telephone === '06 11 22 33 44', 'le lien montre à chacun son mail et son téléphone');
+  verif(post('public.fiancesEcrire', { f: f3, infos: { fiance_email: 'pas une adresse' } }).code === 'INVALIDE', 'adresse e-mail invalide refusée');
+  v = post('public.fiancesEcrire', { f: f3, infos: { fiance_email: 'hugo.lang@ex.fr', fiancee_telephone: '06 99 88 77 66' } });
+  verif(v.ok && brut(id3).email === 'hugo.lang@ex.fr, elise@ex.fr' && brut(id3).telephone === '07 55 44 33 22, 06 99 88 77 66' && don(id3).historique.some(h => /fiancé : e-mail/.test(h.texte) && /fiancée : téléphone/.test(h.texte)), 'les fiancés corrigent leurs coordonnées : le dossier suit');
+  // carnet de contacts : chacun le sien
+  const gens = T.personnesDesModules_().filter(x => x.groupes.some(g => /^Mariages/.test(g)));
+  const hugo = gens.find(x => x.prenom === 'Hugo'), elise = gens.find(x => x.prenom === 'Élise');
+  verif(hugo && hugo.emails[0] === 'hugo.lang@ex.fr' && elise && elise.emails[0] === 'elise@ex.fr' && elise.tels[0] === '06 99 88 77 66', 'carnet de contacts : un contact par fiancé, avec son mail et son téléphone');
+  // demande du site : qui remplit
+  r = post('public.demandeSite', { ...base, email: 'jeanne@ex.fr', fiance_prenoms: 'Luc', fiance_nom: 'Roy', fiancee_prenoms: 'Jeanne', fiancee_nom: 'Durand', qui: 'fiancee' });
+  T.oublierLignes_();
+  verif(r.ok && JSON.parse(T.lignes_('DemandesSite').slice(-1)[0].details).qui === 'fiancee', 'demande du site : « qui remplit » est gardé');
+  r = post('public.demandeSite', { ...base, email: 'autre@ex.fr', fiance_prenoms: 'Luc', fiance_nom: 'Roy', fiancee_prenoms: 'Jeanne', fiancee_nom: 'Durand', qui: 'le curé' });
+  T.oublierLignes_();
+  verif(r.ok && !('qui' in JSON.parse(T.lignes_('DemandesSite').slice(-1)[0].details)), 'valeur inconnue pour « qui remplit » : ignorée');
+  const CM = await import(path.join(__dirname, '..', 'app', 'src', 'contactMariage.js'));
+  const vieux = { fiance_email: 'marc@ex.fr', email: 'Zoe@ex.fr', telephone: '06 01 02 03 04' };
+  verif(CM.adressesMariage(vieux) === 'marc@ex.fr, Zoe@ex.fr' && CM.adressesMariage({ fiance_email: 'a@b.fr', fiancee_email: 'A@b.fr' }) === 'a@b.fr' && CM.adressesMariage({}) === '', 'appli : les mails partent aux deux, sans doublon');
+  verif(JSON.stringify(CM.ancienContact(vieux)) === JSON.stringify({ telephone: '06 01 02 03 04', email: 'Zoe@ex.fr' }) && !CM.ancienContact({ ...vieux, fiancee_email: 'zoe@ex.fr' }).email, 'appli : ancien contact à attribuer');
+  verif(JSON.stringify(CM.attribuerContact(vieux, 'email', 'fiancee')) === JSON.stringify({ fiancee_email: 'Zoe@ex.fr', email: '' }) && Object.keys(CM.attribuerContact(vieux, 'email', 'fiance')).length === 0, 'appli : attribuer remplit la case vide, sans écraser une case déjà remplie');
 
   console.log(ko ? ko + ' échec(s)' : 'OK ' + ok + ' vérifications');
   process.exit(ko ? 1 : 0);

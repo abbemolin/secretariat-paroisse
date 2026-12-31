@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { adressesMariage } from '../contactMariage.js'
 import { Download, Loader2, Mail } from 'lucide-react'
 import { api, telechargerBase64 } from '../api.js'
 import { Modale, Erreur, Chargement, useNotif, dateCourte } from '../ui.jsx'
@@ -46,7 +47,7 @@ export default function LivretMariage({ dossier, onFermer, onEnvoye }) {
     try { telechargerBase64(await fabriquer()) } catch (e) { setErreur(e) } finally { setTravail(false) }
   }
   const envoye = dossier.etapes?.livret_envoye
-  const adresses = String(dossier.infos?.email || dossier.email || '').split(/[\s,;]+/).filter((m) => m.includes('@')).join(', ')
+  const adresses = adressesMariage(dossier.infos) || String(dossier.email || '').split(/[\s,;]+/).filter((m) => m.includes('@')).join(', ')   // aux deux fiancés
 
   if (mail) return (
     <Redaction mode="nouveau" dossier={dossier} a={adresses} signature="cure"

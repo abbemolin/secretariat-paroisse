@@ -738,7 +738,13 @@ function personnesDesModules_() {
       case 'premiere_communion': ajouter(parentDe_(d.email, parents) || enfant, d.email, d.telephone, i.adresse, i.annee_scolaire ? ['Premières communions ' + i.annee_scolaire] : [], 'première communion'); break;
       case 'profession_foi': ajouter(parentDe_(d.email, parents) || enfant, d.email, d.telephone, i.adresse, i.annee_scolaire ? ['Professions de foi ' + i.annee_scolaire] : [], 'profession de foi'); break;
       case 'confirmation_jeune': ajouter(parentDe_(d.email, parents) || enfant, d.email, d.telephone, i.adresse, i.annee_scolaire ? ['Confirmations (jeunes) ' + i.annee_scolaire] : [], 'confirmation'); break;
-      case 'mariage': ajouter(parentDe_(d.email, [{ prenom: i.fiancee_prenoms, nom: i.fiancee_nom }, { prenom: i.fiance_prenoms, nom: i.fiance_nom }]), d.email, d.telephone, i.adresse, ['Mariages ' + anneeDe_(d)], 'mariage'); break;
+      case 'mariage':
+        // chacun des fiancés avec son mail et son téléphone ; l'ancien contact du couple, s'il reste, va à celui que son adresse désigne
+        ['fiance', 'fiancee'].forEach(function (p) { ajouter({ prenom: i[p + '_prenoms'], nom: i[p + '_nom'] }, i[p + '_email'], i[p + '_telephone'], i.adresse, ['Mariages ' + anneeDe_(d)], 'mariage'); });
+        var aChacun = i.fiance_email || i.fiancee_email || i.fiance_telephone || i.fiancee_telephone;
+        var mailCouple = i.email || (aChacun ? '' : d.email), telCouple = i.telephone || (aChacun ? '' : d.telephone);
+        if (mailCouple || telCouple) ajouter(parentDe_(mailCouple, [{ prenom: i.fiancee_prenoms, nom: i.fiancee_nom }, { prenom: i.fiance_prenoms, nom: i.fiance_nom }]), mailCouple, telCouple, i.adresse, ['Mariages ' + anneeDe_(d)], 'mariage');
+        break;
       case 'catechumene':
         var neo = !!(et.sacrements && et.sacrements.fait);
         ajouter({ prenom: i.prenoms, nom: i.nom }, d.email, d.telephone, i.adresse,

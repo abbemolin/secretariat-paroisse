@@ -16,6 +16,7 @@ import LienFiances from './LienFiances.jsx'
 import { modifsDossier, appliquerModifs, aucuneModif } from '../modifsDossier.js'
 import PieceDossier, { etatPieceFiances } from './PieceDossier.jsx'
 import { manquesM1 } from '../mariageM1.js'
+import { adressesMariage, ancienContact, attribuerContact } from '../contactMariage.js'
 import { variablesActeBapteme, destinataireActeBapteme, PERSONNES } from '../mariageM1.js'
 import { htmlVersPdf } from '../pdf.js'
 import { useActualisation } from '../actualisation.js'
@@ -109,6 +110,10 @@ export default function Dossier() {
   const t = TYPES[d.type]
   const dossierCourant = { ...d, ...b, nom: d.nom }
   const nbManques = t.administratif ? manquesM1(dossierCourant).length : 0
+  // Mariage : les mails partent aux deux fiancés (modifiable avant l'envoi) ; l'ancien contact du couple attend d'être attribué
+  const emailDossier = d.type === 'mariage' ? adressesMariage(b.infos) || d.email : d.email
+  const ancien = d.type === 'mariage' ? ancienContact(b.infos) : { telephone: '', email: '' }
+  const sectionRemplie = (x) => x.champs.some((c) => b.infos[c.cle]) || (x.ancienContact && !!(ancien.telephone || ancien.email))
 
   function supprimerDossier() {
     const cible = d.id
@@ -155,7 +160,7 @@ export default function Dossier() {
 
   async function ouvrirMail(opts) {
     try { await avantAction() } catch { return }
-    setMail({ mode: 'nouveau', a: d.email, dossier: dossierCourant, ...opts })
+    setMail({ mode: 'nouveau', a: emailDossier, dossier: dossierCourant, ...opts })
   }
   const manquants = documentsManquants(d.type, Object.keys(b.documents).filter((k) => b.documents[k]?.recu), b.infos)
   const contexteMail = { documents_manquants: manquants.map((m) => '- ' + m.label).join('\n') }
@@ -353,9 +358,9 @@ export default function Dossier() {
             <div className="flex flex-wrap gap-2">
               {t.reponses.filter((r) => r !== 'document_manquant').map((r) => {
                 const rep = app.reponses.find((x) => x.cle === r)
-                return rep && <button key={r} className="btn-clair" disabled={!d.email} onClick={() => ouvrirMail({ reponse: r, contexte: contexteMail })}><Send className="h-4 w-4" />{rep.titre}</button>
+                return rep && <button key={r} className="btn-clair" disabled={!emailDossier} onClick={() => ouvrirMail({ reponse: r, contexte: contexteMail })}><Send className="h-4 w-4" />{rep.titre}</button>
               })}
-              <button className="btn-clair" disabled={!d.email} onClick={() => ouvrirMail({})}><Mail className="h-4 w-4" />Écrire{d.email ? '' : ' (pas d\'e-mail)'}</button>
+              <button className="btn-clair" disabled={!emailDossier} onClick={() => ouvrirMail({})}><Mail className="h-4 w-4" />Écrire{emailDossier ? '' : ' (pas d\'e-mail)'}</button>
               {t.accord && <button className="btn-clair" disabled={!d.email} onClick={async () => { try { await avantAction(); setFormAccord(true) } catch { /* */ } }}><Send className="h-4 w-4" />Formulaire « accord du curé »{d.email ? '' : ' (pas d\'e-mail)'}</button>}
               {t.generer.map((g) => <button key={g} className="btn-or" onClick={async () => { try { await avantAction(); setImprimer(g) } catch { /* */ } }}><Printer className="h-4 w-4" />{IMPRIMABLES[g].titre}</button>)}
               {(t.actions || []).includes('notifier_paroisses') && <button className="btn-clair" onClick={mailNotificationParoisse}><Church className="h-4 w-4" />Notifier les paroisses de baptême</button>}
@@ -373,16 +378,31 @@ export default function Dossier() {
 
           <section className="carte p-4">
             <div className="mb-3 flex items-center justify-between gap-2"><h2 className="text-xl font-semibold">Informations</h2>
-              {t.sections.some((x) => !x.champs.some((c) => b.infos[c.cle])) && <button type="button" className="text-xs text-or-600 hover:underline" onClick={() => setSectionsVues(sectionsVues.size ? new Set() : new Set(t.sections.map((x) => x.titre)))}>{sectionsVues.size ? 'Replier les sections vides' : 'Afficher toutes les sections'}</button>}</div>
+              {t.sections.some((x) => !sectionRemplie(x)) && <button type="button" className="text-xs text-or-600 hover:underline" onClick={() => setSectionsVues(sectionsVues.size ? new Set() : new Set(t.sections.map((x) => x.titre)))}>{sectionsVues.size ? 'Replier les sections vides' : 'Afficher toutes les sections'}</button>}</div>
             {/* Les sections encore vides sont repliées : un clic les ouvre */}
-            {t.sections.some((x) => !x.champs.some((c) => b.infos[c.cle]) && !sectionsVues.has(x.titre)) && (
-              <div className="mb-4 flex flex-wrap gap-1.5">{t.sections.filter((x) => !x.champs.some((c) => b.infos[c.cle]) && !sectionsVues.has(x.titre)).map((x) => (
+            {t.sections.some((x) => !sectionRemplie(x) && !sectionsVues.has(x.titre)) && (
+              <div className="mb-4 flex flex-wrap gap-1.5">{t.sections.filter((x) => !sectionRemplie(x) && !sectionsVues.has(x.titre)).map((x) => (
                 <button type="button" key={x.titre} className="pastille border border-dashed border-nuit-100 bg-white px-2.5 py-1 text-nuit-600 hover:border-or hover:text-or-600" onClick={() => setSectionsVues(new Set([...sectionsVues, x.titre]))}><Plus className="mr-1 h-3 w-3" />{x.titre}</button>))}</div>
             )}
             <div className="space-y-5">
-              {t.sections.filter((x) => x.champs.some((c) => b.infos[c.cle]) || sectionsVues.has(x.titre)).map((s) => (
+              {t.sections.filter((x) => sectionRemplie(x) || sectionsVues.has(x.titre)).map((s) => (
                 <fieldset key={s.titre}>
                   <legend className="mb-2 text-xs font-semibold uppercase tracking-wide text-or-600">{s.titre}</legend>
+                  {s.ancienContact && (ancien.telephone || ancien.email) && (
+                    <div className="mb-3 rounded-lg bg-amber-50 p-2.5 text-sm text-amber-900">
+                      <div className="mb-1 text-xs font-semibold">Ancien contact du couple : à qui est-il ?</div>
+                      {['telephone', 'email'].filter((k) => ancien[k]).map((k) => (
+                        <div key={k} className="flex flex-wrap items-center gap-2 py-0.5">
+                          <span className="min-w-0 flex-1 break-all">{ancien[k]}</span>
+                          {!lecture && [['fiance', 'Au fiancé'], ['fiancee', 'À la fiancée']].map(([p, l]) => (
+                            <button key={p} type="button" className="btn-clair px-2.5 py-1 text-xs" disabled={!Object.keys(attribuerContact(b.infos, k, p)).length}
+                              title={Object.keys(attribuerContact(b.infos, k, p)).length ? '' : 'Cette case est déjà remplie'} onClick={() => setB({ ...b, infos: { ...b.infos, ...attribuerContact(b.infos, k, p) } })}>{l}</button>
+                          ))}
+                        </div>
+                      ))}
+                      <div className="mt-1 text-xs text-amber-900/80">Tant qu'il n'est pas attribué, les mails partent aussi à cette adresse.</div>
+                    </div>
+                  )}
                   <div className="grid gap-3 sm:grid-cols-2">
                     {s.champs.map((c) => (
                       <div key={c.cle} className={c.type === 'paragraphe' ? 'sm:col-span-2' : ''}>

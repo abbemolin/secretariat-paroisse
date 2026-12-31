@@ -157,7 +157,11 @@ input[type=file]{display:none}
       '<div class="onglets"><button type="button" data-personne="fiance" class="' + (personne === 'fiance' ? 'actif' : '') + '">Le fiancé<small>' + e(String(val('fiance_prenoms')).split(/[\s,]+/)[0] || '') + '</small></button>' +
       '<button type="button" data-personne="fiancee" class="' + (personne === 'fiancee' ? 'actif' : '') + '">La fiancée<small>' + e(String(val('fiancee_prenoms')).split(/[\s,]+/)[0] || '') + '</small></button></div>' +
       afficherPersonne() +
-      '<div class="carte"><h2>Pour vous joindre</h2><div class="deux">' + champ('telephone', 'Téléphone', 'tel') + champ('email', 'E-mail', 'email') + '</div>' + champ('adresse', 'Adresse postale') + '</div>' +
+      // chacun son téléphone et son e-mail (un serveur pas encore à jour ne connaît que le contact du couple)
+      '<div class="carte"><h2>Pour vous joindre</h2>' + ('fiance_email' in d.infos
+        ? '<h3>Le fiancé</h3><div class="deux">' + champ('fiance_telephone', 'Téléphone', 'tel') + champ('fiance_email', 'E-mail', 'email') + '</div>' +
+          '<h3>La fiancée</h3><div class="deux">' + champ('fiancee_telephone', 'Téléphone', 'tel') + champ('fiancee_email', 'E-mail', 'email') + '</div><h3>Votre adresse</h3>'
+        : '<div class="deux">' + champ('telephone', 'Téléphone', 'tel') + champ('email', 'E-mail', 'email') + '</div>') + champ('adresse', 'Adresse postale') + '</div>' +
       afficherTemoins() +
       '<div class="carte"><h2>Certificat de mariage civil</h2><p class="petit">Si vous êtes déjà mariés à la mairie, ou dès que vous le serez. Les déclarations d\'intention ne se déposent pas ici : vous les remettrez au prêtre.</p>' + pieceHtml('civil') + '</div>' +
       (d.verrou ? '<div class="carte"><h2>Signaler une erreur</h2><p class="petit">Écrivez ce qui est à corriger : le prêtre fera la modification.</p>' +
