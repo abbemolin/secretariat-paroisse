@@ -22,7 +22,8 @@ var FIANCES_CHAMPS = {
   celibataire: 'célibataire', conjoint_civil: 'conjoint civil', veuf_de: 'veuvage', veuf_mariage_date: 'veuvage', veuf_mariage_lieu: 'veuvage',
   veuf_deces_date: 'veuvage', veuf_deces_lieu: 'veuvage', divorce_de: 'divorce', divorce_mariage_date: 'divorce', divorce_mairie: 'divorce', divorce_date: 'divorce',
   religion: 'religion', bapteme_date: 'baptême', bapteme_eglise: 'baptême', bapteme_paroisse: 'baptême', bapteme_cp: 'baptême', bapteme_ville: 'baptême',
-  parents_domicile: 'domicile des parents au baptême', confirme: 'confirmation', eucharistie: 'eucharistie', catechumenat_date: 'catéchuménat', mariage_anterieur: 'mariage antérieur'
+  parents_domicile: 'domicile des parents au baptême', confirme: 'confirmation', eucharistie: 'eucharistie', catechumenat_date: 'catéchuménat', mariage_anterieur: 'mariage antérieur',
+  telephone: 'téléphone', email: 'e-mail'   // chacun le sien ; l'ancien contact du couple (FIANCES_COMMUNS) reste accepté
 };
 var FIANCES_DATES = ['naissance_date', 'veuf_mariage_date', 'veuf_deces_date', 'divorce_mariage_date', 'divorce_date', 'bapteme_date', 'catechumenat_date'];
 var FIANCES_OUI_NON = ['celibataire', 'confirme', 'eucharistie', 'mariage_anterieur'];
@@ -261,7 +262,7 @@ function actionFiancesPublic_(action, p) {
       var ecrire = function (cle, type, quoi) {
         if (recu[cle] === undefined) return;
         var v = valeurFiances_(type, recu[cle]);
-        if (cle === 'email' && v && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) throw erreur_('INVALIDE', 'Adresse e-mail invalide.');
+        if (type === 'email' && v && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)) throw erreur_('INVALIDE', 'Adresse e-mail invalide.');
         if (String(i[cle] == null ? '' : i[cle]) === v) return;
         i[cle] = v;
         if (changes.indexOf(quoi) === -1) changes.push(quoi);
@@ -280,7 +281,8 @@ function actionFiancesPublic_(action, p) {
       dn.fiances.modifie_le = maintenant_();
       x.donnees = JSON.stringify(dn);
       x.nom = nomDossier_('mariage', i) || x.nom;
-      x.email = i.email || x.email; x.telephone = i.telephone || x.telephone;
+      var contact = contactDossier_('mariage', i);   // mail et téléphone de chacun
+      x.email = contact.email || x.email; x.telephone = contact.telephone || x.telephone;
       ajouterHistorique_(x, 'Lien des fiancés', 'Informations modifiées par les fiancés : ' + changes.join(', '));
       x.maj_le = maintenant_(); x.maj_par = 'Lien des fiancés';
       return ecrireLigne_('Dossiers', x);

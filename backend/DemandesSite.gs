@@ -52,6 +52,7 @@ function recevoirDemandeSite_(p) {
     var fia = {}, donnes = 0;
     ['fiance_prenoms', 'fiance_nom', 'fiancee_prenoms', 'fiancee_nom'].forEach(function (k) { fia[k] = t(p[k], 80).replace(/\s+/g, ' '); if (fia[k]) donnes++; });
     if (donnes === 4) {
+      if (p.qui === 'fiance' || p.qui === 'fiancee') fia.qui = p.qui;   // qui remplit : le téléphone et l'e-mail de la demande sont les siens
       x.details = JSON.stringify(fia);
       x.concerne = fia.fiance_prenoms + ' et ' + fia.fiancee_prenoms;
       if (!x.nom) x.nom = fia.fiance_prenoms + ' ' + fia.fiance_nom + ' et ' + fia.fiancee_prenoms + ' ' + fia.fiancee_nom;

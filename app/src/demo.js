@@ -149,7 +149,7 @@ const etat = {
       infos: { enfant_prenoms: 'Nathan', enfant_nom: 'Roth', preparation: 'Saints Louis et Zélie Martin', annee_scolaire: '2026-2027', pere_nom: 'Roth', email: 'n.roth@example.fr' },
       etapes: { inscription: { fait: true }, validation: { fait: true } }, documents: {}, rencontres: [], pieces: [], fils: [], historique: [] },
     { id: 'd4', type: 'mariage', etat: 'ouvert', cree_le: jour(-200), source: 'Formulaire du site', email: 'sophie.klein@example.fr', telephone: '06 98 76 54 32', date_celebration: jour(23, 15), evenement_id: 'e7', responsable: 'u1', maj_le: jour(-5),
-      infos: { fiancee_prenoms: 'Sophie', fiancee_nom: 'Klein', fiance_prenoms: 'Antoine', fiance_nom: 'Muller', email: 'sophie.klein@example.fr', telephone: '06 98 76 54 32', lieu_celebration: 'Église' },
+      infos: { fiancee_prenoms: 'Sophie', fiancee_nom: 'Klein', fiance_prenoms: 'Antoine', fiance_nom: 'Muller', fiance_email: 'antoine.muller@example.fr', email: 'sophie.klein@example.fr', telephone: '06 98 76 54 32', lieu_celebration: 'Église' },
       etapes: { recue: { fait: true, date: jour(-200), par: 'Formulaire' }, rdv: { fait: true, date: jour(-180), par: 'abbé Florent Molin' }, preparation: { fait: true, date: jour(-60), par: 'abbé Florent Molin' } },
       documents: { bapteme_fiancee: { recu: true }, intention_fiancee: { recu: true }, intention_fiance: { recu: true }, naissance_fiancee: { a_verifier: true, date: jour(-2) } }, rencontres: [],
       pieces: [{ id: 'pf1', nom: 'acte.jpg', libelle: 'Acte de naissance – fiancée (déposé par les fiancés)', fiances: 'naissance_fiancee', a_verifier: true, date: jour(-2), par: 'Lien des fiancés', genere: false }], fils: [], historique: [],

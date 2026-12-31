@@ -187,6 +187,29 @@ function ajouterHistorique_(d, par, texte) {
   d.donnees = JSON.stringify(don);
 }
 
+/**
+ * Mail et téléphone d'un dossier, pour ses colonnes « email » et « telephone ».
+ * Mariage : chacun des fiancés a son mail et son téléphone (fiance_email, fiance_telephone, fiancee_email, fiancee_telephone) ;
+ * les colonnes portent les deux, séparés par une virgule. L'ancien contact du couple (email, telephone) reste compté
+ * tant qu'il n'a pas été attribué à l'un des deux, et s'efface dès que l'un d'eux porte la même valeur.
+ */
+function contactDossier_(type, infos) {
+  var i = infos || {};
+  if (type !== 'mariage') return { email: i.email || '', telephone: i.telephone || '' };
+  var bas = function (v) { return String(v == null ? '' : v).trim().toLowerCase(); }, chiffres = function (v) { return String(v == null ? '' : v).replace(/\D/g, '').replace(/^33/, '0'); };
+  if (bas(i.email) && (bas(i.email) === bas(i.fiance_email) || bas(i.email) === bas(i.fiancee_email))) delete i.email;
+  if (chiffres(i.telephone) && (chiffres(i.telephone) === chiffres(i.fiance_telephone) || chiffres(i.telephone) === chiffres(i.fiancee_telephone))) delete i.telephone;
+  var mails = [], tels = [];
+  [i.fiance_email, i.fiancee_email, i.email].forEach(function (v) {
+    String(v == null ? '' : v).split(/[\s,;]+/).forEach(function (m) { if (/@/.test(m) && !mails.some(function (y) { return bas(y) === bas(m); })) mails.push(m); });
+  });
+  [i.fiance_telephone, i.fiancee_telephone, i.telephone].forEach(function (v) {
+    v = String(v == null ? '' : v).trim();
+    if (chiffres(v) && !tels.some(function (y) { return chiffres(y) === chiffres(v); })) tels.push(v);
+  });
+  return { email: mails.join(', '), telephone: tels.join(', ') };
+}
+
 function creerDossier_(p, s) {
   if (!TYPES_DOSSIER[p.type]) throw erreur_('INVALIDE', 'Type de dossier inconnu.');
   var infos = p.infos || {};
@@ -195,7 +218,7 @@ function creerDossier_(p, s) {
   var d = verrou_(function () {
     var nouveau = {
       id: uid_(), type: p.type, etat: 'ouvert', cree_le: maintenant_(), source: demande ? 'Demande du site' : p.source || 'Saisie : ' + s.nom,
-      nom: nomDossier_(p.type, infos) || p.nom || '(sans nom)', email: infos.email || p.email || '', telephone: infos.telephone || p.telephone || '',
+      nom: nomDossier_(p.type, infos) || p.nom || '(sans nom)', email: contactDossier_(p.type, infos).email || p.email || '', telephone: contactDossier_(p.type, infos).telephone || p.telephone || '',
       date_celebration: '', evenement_id: '', responsable: p.responsable || '',
       donnees: JSON.stringify({ infos: infos, etapes: {}, documents: {}, rencontres: [], pieces: [], fils: p.filId ? [p.filId] : [], historique: [] }),
       maj_le: maintenant_(), maj_par: s.nom
@@ -239,8 +262,9 @@ function modifierDossier_(p, s) {
     if (q.responsable !== undefined) d.responsable = q.responsable;
     if (q.date_celebration !== undefined) d.date_celebration = q.date_celebration;
     d.nom = nomDossier_(d.type, don.infos) || d.nom;
-    d.email = (don.infos || {}).email || d.email;
-    d.telephone = (don.infos || {}).telephone || d.telephone;
+    var contact = contactDossier_(d.type, don.infos || {});
+    d.email = contact.email || d.email;
+    d.telephone = contact.telephone || d.telephone;
 
     // Historique : étapes nouvellement franchies
     Object.keys(don.etapes || {}).forEach(function (k) {

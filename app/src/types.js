@@ -184,7 +184,9 @@ export const TYPES = {
     sections: [
       { titre: 'Fiancé', champs: [T('fiance_prenoms', 'Prénoms'), T('fiance_nom', 'Nom')] },
       { titre: 'Fiancée', champs: [T('fiancee_prenoms', 'Prénoms'), T('fiancee_nom', 'Nom')] },
-      { titre: 'Contact', champs: [T('telephone', 'Téléphone', 'tel'), T('email', 'E-mail', 'email'), T('adresse', 'Adresse')] },
+      // Chacun son mail et son téléphone ; ancienContact : l'ancien contact du couple (telephone, email) reste affiché tant qu'il n'est pas attribué
+      { titre: 'Contact', ancienContact: true, champs: [T('fiance_telephone', 'Téléphone du fiancé', 'tel'), T('fiance_email', 'E-mail du fiancé', 'email'),
+        T('fiancee_telephone', 'Téléphone de la fiancée', 'tel'), T('fiancee_email', 'E-mail de la fiancée', 'email'), T('adresse', 'Adresse')] },
       { titre: 'Célébration', champs: [T('date_souhaitee', 'Date souhaitée', 'date'), T('celebrant', 'Célébrant'), T('lieu_celebration', 'Église')] },
       REGISTRE,
       MESSAGE
