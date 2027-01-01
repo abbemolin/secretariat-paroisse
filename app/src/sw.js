@@ -50,30 +50,46 @@ function lire(cle) {
   })
 }
 
+/** Appel au serveur du secrétariat avec la session gardée sur l'appareil (null si on ne peut pas). */
+async function serveur(action, payload) {
+  const [url, token] = await Promise.all([lire('apiUrl'), lire('token')])
+  if (!url || !token) return null
+  const rep = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action, token, payload }) })
+  const json = await rep.json()
+  return json.ok ? json.data : null
+}
+/** L'appli ouverte met tout de suite sa cloche à jour. */
+async function prevenirAppli() {
+  const fenetres = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+  fenetres.forEach((f) => f.postMessage({ type: 'notifications' }))
+}
+
 // Le serveur envoie une notification « vide » : on va chercher le texte.
 self.addEventListener('push', (event) => {
   event.waitUntil((async () => {
-    let titre = 'Secrétariat – La Croix glorieuse', texte = 'Nouvelle notification', lien = '#/'
+    let titre = 'Secrétariat – La Croix glorieuse', texte = 'Nouvelle notification', lien = '#/', id = ''
     try {
-      const [url, token] = await Promise.all([lire('apiUrl'), lire('token')])
-      if (url && token) {
-        const rep = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ action: 'notifications.liste', token, payload: { nonLues: true, limite: 1 } }) })
-        const json = await rep.json()
-        const n = json.ok && json.data[0]
-        if (n) { titre = n.titre; texte = n.texte; lien = n.lien || lien }
-      }
+      const n = ((await serveur('notifications.liste', { nonLues: true, limite: 1 })) || [])[0]
+      if (n) { titre = n.titre; texte = n.texte; lien = n.lien || lien; id = n.id }
     } catch { /* texte générique */ }
-    await self.registration.showNotification(titre, { body: texte, icon: 'icon-192.png', badge: 'icon-192.png', data: { lien }, tag: 'secretariat' })
+    // Une alerte par notification (elles ne se remplacent plus l'une l'autre en silence) ; sans texte, l'alerte générique sonne à chaque fois
+    await self.registration.showNotification(titre, { body: texte, icon: 'icon-192.png', badge: 'icon-192.png', data: { lien, id }, tag: id ? 'notif-' + id : 'secretariat', renotify: !id })
+    await prevenirAppli().catch(() => {})
   })())
 })
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const cible = new URL(self.registration.scope).href + (event.notification.data?.lien || '#/')
+  const { lien, id } = event.notification.data || {}
+  const racine = new URL(self.registration.scope)
+  const cible = racine.href + (lien || '#/')
   event.waitUntil((async () => {
-    const fenetres = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
-    for (const f of fenetres) { if ('focus' in f) { await f.focus(); f.navigate?.(cible); return } }
+    // Ouverte depuis l'alerte : la notification est lue
+    if (id) await serveur('notifications.lues', { ids: [id] }).catch(() => {})
+    // La fenêtre de l'appli elle-même (pas l'écran de la sacristie ni un formulaire ouverts sur le même appareil)
+    const fenetres = (await self.clients.matchAll({ type: 'window', includeUncontrolled: true }))
+      .filter((f) => { const c = new URL(f.url).pathname; return c === racine.pathname || c === racine.pathname + 'index.html' })
+    for (const f of fenetres) { if ('focus' in f) { await f.focus(); f.navigate?.(cible); f.postMessage({ type: 'notifications' }); return } }
     await self.clients.openWindow(cible)
   })())
 })

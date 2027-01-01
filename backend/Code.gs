@@ -154,6 +154,7 @@ var ROUTES = {
 
   'notifications.liste':   { fn: function (p, s) { return listerNotifications_(p, s); } },
   'notifications.lues':    { fn: function (p, s) { return marquerNotificationsLues_(p, s); } },
+  'notifications.supprimer': { fn: function (p, s) { return supprimerNotifications_(p, s); } },
   'notifications.prefs':   { fn: function (p, s) { return p.ecrire ? ecrirePrefsNotif_(p, s) : lirePrefsNotif_(p, s); } },
   'push.cle':              { fn: function () { return clePubliquePush_(); } },
   'push.abonner':          { fn: function (p, s) { return abonnerPush_(p, s); } },
@@ -985,6 +986,23 @@ function marquerNotificationsLues_(p, s) {
     });
   });
   return true;
+}
+/** Supprime des notifications de celui qui demande : celles de p.ids, ou toutes (p.toutes). Renvoie le nombre supprimé. */
+function supprimerNotifications_(p, s) {
+  var ids = Array.isArray(p.ids) ? p.ids.map(String) : [];
+  if (!ids.length && p.toutes !== true) throw erreur_('INVALIDE', 'Aucune notification à supprimer.');
+  return verrou_(function () {
+    var f = feuille_('Notifications');
+    var v = f.getDataRange().getValues(), entetes = v.shift(), iId = entetes.indexOf('id'), iUid = entetes.indexOf('uid');
+    var texte = function (x) { return x instanceof Date ? x.toISOString() : String(x === null || x === undefined ? '' : x); };
+    // On ne touche jamais aux notifications des autres
+    var garder = v.filter(function (r) { return String(r[iUid]) !== String(s.uid) || (ids.length > 0 && ids.indexOf(String(r[iId])) === -1); });
+    var n = v.length - garder.length;
+    if (!n) return 0;
+    f.getRange(2, 1, v.length, entetes.length).clearContent();
+    if (garder.length) f.getRange(2, 1, garder.length, entetes.length).setNumberFormat('@').setValues(garder.map(function (r) { return r.map(texte); }));
+    return n;
+  });
 }
 
 
