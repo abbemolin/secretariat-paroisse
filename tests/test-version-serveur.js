@@ -24,6 +24,8 @@ const v = post('serveur.version', { fichiers: noms.concat(['Agenda', 'PasUnFichi
 verif(v.ok && noms.length > 0 && noms.every((n) => v.data[n] === attendues[n]), 'chaque fichier suivi donne la version attendue par l\'appli');
 verif(v.data.Agenda === '' && v.data.PasUnFichier === '' && !('../x' in v.data), 'fichier sans version : vide ; nom invalide : ignoré');
 verif(post('serveur.version', { fichiers: noms }).code === 'SESSION', 'réservé aux personnes connectées');
+const pub = post('public.version', { fichiers: noms });
+verif(pub.ok && noms.every((n) => pub.data[n] === attendues[n]), 'public.version (contrôle après l\'envoi par GitHub) : mêmes versions, sans connexion');
 verif(T.estLecture_('serveur.version', {}), 'serveur.version est une lecture');
 
 // ─── Lecture seule : les enregistrements au nom de lecture sont refusés ───

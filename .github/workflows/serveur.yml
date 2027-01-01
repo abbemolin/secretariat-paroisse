@@ -1,0 +1,148 @@
+name: Envoyer le serveur vers Apps Script
+
+# À chaque fusion sur main qui touche au serveur (backend/) :
+#   1. tests ; 2. contrôle du compte Google ; 3. téléchargement de ce qui est dans Apps Script et comparaison au dépôt
+#   (rien d'inconnu n'est écrasé) ; 4. envoi de tous les fichiers ; 5. nouvelle version publiée sur le déploiement web
+#   existant (même adresse /exec) ; 6. contrôle en ligne ; 7. en cas d'échec, retour aux fichiers et à la version d'avant.
+# À la main (Actions → « Envoyer le serveur vers Apps Script » → Run workflow) : « verifier » ne change rien,
+# « envoyer » fait l'envoi complet.
+# Prérequis (une fois) : secret CLASPRC_JSON = contenu de ~/.clasprc.json obtenu par « clasp login » avec le compte
+# de la paroisse (README, « Envoi du serveur par GitHub »). Sans ce secret, rien n'est envoyé.
+
+on:
+  push:
+    branches: [main]
+    paths: ['backend/**', '.github/workflows/serveur.yml']
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "verifier = contrôle sans rien changer · envoyer = envoi et publication"
+        type: choice
+        options: [verifier, envoyer]
+        default: verifier
+      forcer:
+        description: "Remplacer aussi un fichier modifié dans l'éditeur (son contenu sera perdu)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: serveur
+  cancel-in-progress: false
+
+env:
+  SCRIPT_ID: 1uZcXSsElwn-vOJruKelgVj3oDNxc33RPNWR-_v2MFytqzQlTGmioqGhP
+  DEPLOIEMENT_ID: AKfycbzSjwHZONGGz0xfWXo_u4MJRYBon8eZZzyTvWNrgo6418zkoOXpzVDx3Q8nthP5rLAleg
+  COMPTE: saintlouisenville67@gmail.com          # le serveur doit tourner au nom de ce compte (propriétaire de la base)
+  CLASP: npx -y @google/clasp@3.4.1
+  MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.mode || 'envoyer' }}
+  FORCER: ${{ github.event_name == 'workflow_dispatch' && inputs.forcer && '--forcer' || '' }}
+
+jobs:
+  envoyer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # tout l'historique : sert à reconnaître une ancienne version d'un fichier
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Tests du serveur (rien n'est envoyé si un test échoue)
+        run: sh outils/tests.sh
+
+      - name: Autorisation Google
+        id: auth
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+        run: |
+          if [ -z "$CLASPRC_JSON" ]; then
+            echo "::notice::Envoi du serveur pas encore en service : le secret CLASPRC_JSON manque (README, « Envoi du serveur par GitHub »). Rien n'a été envoyé."
+            echo "pret=non" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          umask 077
+          printf '%s' "$CLASPRC_JSON" > ~/.clasprc.json
+          echo "pret=oui" >> "$GITHUB_OUTPUT"
+
+      - name: Compte Google utilisé
+        if: steps.auth.outputs.pret == 'oui'
+        run: |
+          courriel=$($CLASP show-authorized-user --json | node outils/envoi-serveur.mjs compte)
+          if [ "$courriel" != "$COMPTE" ]; then
+            echo "::error::L'autorisation enregistrée n'est pas celle du compte de la paroisse ($COMPTE). Refaire « clasp login » avec ce compte et remplacer le secret CLASPRC_JSON."
+            exit 1
+          fi
+          echo "Compte : $courriel"
+
+      - name: État du serveur avant l'envoi
+        id: etat
+        if: steps.auth.outputs.pret == 'oui'
+        run: |
+          mkdir -p "$RUNNER_TEMP/serveur"
+          printf '{"scriptId":"%s","rootDir":".","scriptExtensions":["gs"]}' "$SCRIPT_ID" > "$RUNNER_TEMP/serveur/.clasp.json"
+          (cd "$RUNNER_TEMP/serveur" && $CLASP pull)
+          version=$(cd "$RUNNER_TEMP/serveur" && $CLASP list-deployments --json | node "$GITHUB_WORKSPACE/outils/envoi-serveur.mjs" deploiement "$DEPLOIEMENT_ID") || { echo "$version"; exit 1; }
+          case "$version" in ''|*[!0-9]*) echo "::error::Version publiée illisible : $version"; exit 1 ;; esac
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Version publiée avant l'envoi : $version" >> "$GITHUB_STEP_SUMMARY"
+          (cd "$RUNNER_TEMP/serveur" && $CLASP list-versions --json) | node outils/envoi-serveur.mjs versions
+
+      - name: Comparaison du serveur au dépôt
+        id: comparer
+        if: steps.auth.outputs.pret == 'oui'
+        run: node outils/envoi-serveur.mjs comparer "$RUNNER_TEMP/serveur" $FORCER
+
+      - name: Mode « verifier » — rien n'est changé
+        if: steps.auth.outputs.pret == 'oui' && env.MODE != 'envoyer'
+        run: |
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "**Contrôle seul : rien n'a été envoyé.** Compte, accès au projet, comparaison et nombre de versions sont bons." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Envoi des fichiers
+        id: envoi
+        if: steps.auth.outputs.pret == 'oui' && env.MODE == 'envoyer' && steps.comparer.outputs.a_envoyer == 'oui'
+        working-directory: backend
+        run: |
+          printf '{"scriptId":"%s","rootDir":".","scriptExtensions":["gs"]}' "$SCRIPT_ID" > .clasp.json
+          $CLASP push --force
+
+      - name: Déjà en ligne ?
+        id: enligne
+        if: steps.auth.outputs.pret == 'oui' && env.MODE == 'envoyer'
+        run: |
+          if [ "${{ steps.envoi.outcome }}" != "success" ] && GITHUB_STEP_SUMMARY= node outils/envoi-serveur.mjs verifier "https://script.google.com/macros/s/$DEPLOIEMENT_ID/exec" --essais 1 > /dev/null; then
+            echo "oui=1" >> "$GITHUB_OUTPUT"
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+            echo "**Rien à faire : le serveur en ligne est déjà dans la bonne version.**" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Nouvelle version publiée (même adresse)
+        id: publier
+        if: steps.auth.outputs.pret == 'oui' && env.MODE == 'envoyer' && steps.enligne.outputs.oui != '1'
+        working-directory: backend
+        run: |
+          [ -f .clasp.json ] || printf '{"scriptId":"%s","rootDir":".","scriptExtensions":["gs"]}' "$SCRIPT_ID" > .clasp.json
+          $CLASP update-deployment "$DEPLOIEMENT_ID" -d "GitHub ${GITHUB_SHA::7}"
+
+      - name: Contrôle en ligne
+        if: steps.auth.outputs.pret == 'oui' && env.MODE == 'envoyer' && steps.enligne.outputs.oui != '1'
+        run: node outils/envoi-serveur.mjs verifier "https://script.google.com/macros/s/$DEPLOIEMENT_ID/exec" --essais 8 --attente 10
+
+      - name: Retour en arrière (fichiers et version d'avant)
+        if: failure() && steps.etat.outputs.version != '' && (steps.envoi.outcome == 'success' || steps.envoi.outcome == 'failure' || steps.publier.outcome == 'success' || steps.publier.outcome == 'failure')
+        working-directory: ${{ runner.temp }}/serveur
+        run: |
+          $CLASP push --force
+          $CLASP update-deployment "$DEPLOIEMENT_ID" -V "${{ steps.etat.outputs.version }}" -d "Retour à la version ${{ steps.etat.outputs.version }} (envoi GitHub ${GITHUB_SHA::7} annulé)"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "**Envoi annulé : le serveur est revenu aux fichiers et à la version ${{ steps.etat.outputs.version }} d'avant.**" >> "$GITHUB_STEP_SUMMARY"
+          sleep 10
+          curl -sS -L -m 60 "https://script.google.com/macros/s/$DEPLOIEMENT_ID/exec" | head -c 200 || true
+
+      - name: Nettoyage
+        if: always()
+        run: rm -f ~/.clasprc.json backend/.clasp.json "$RUNNER_TEMP/serveur/.clasp.json"

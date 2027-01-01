@@ -11,7 +11,7 @@ var FICHIERS_ATTENDUS = {
     'Agenda.gs': ['calendrier_', 'chercherRendezVous_', 126],
     'Catechisme.gs': ['feuilleCate_', 'mailPaiementCate_', 474],
     'Catechumenes.gs': ['prenomNom_', 'exportCatechumenes_', 130],
-    'Code.gs': ['doGet', 'compteurEcran_', 1057],
+    'Code.gs': ['doGet', 'compteurEcran_', 1058],
     'Comptes.gs': ['feuilleComptes_', 'entretienComptes_', 790],
     'Confirmands.gs': ['confessionDe_', 'changerTypeConf_', 244],
     'Contact.gs': ['recevoirContactPublic_', 'rangerContact_', 53],
@@ -71,4 +71,4 @@ function verifierFichiers() {
   Logger.log(r);
   return r;
 }
-var EMPREINTE_Verification = '2512d6a7d6';   // version de ce fichier, écrite par outils/maj-verification.js : ne pas modifier
+var EMPREINTE_Verification = 'fcca625e35';   // version de ce fichier, écrite par outils/maj-verification.js : ne pas modifier
