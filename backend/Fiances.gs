@@ -340,3 +340,4 @@ function actionFiancesPublic_(action, p) {
   }
   throw erreur_('ACTION_INCONNUE', 'Action inconnue : ' + action);
 }
+var EMPREINTE_Fiances = 'ca5051f78a';   // version de ce fichier, écrite par outils/maj-verification.js : ne pas modifier

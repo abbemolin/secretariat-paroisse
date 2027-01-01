@@ -30,6 +30,8 @@ jobs:
       - name: Tests du serveur (rien n'est publié si un test échoue)
         run: sh ../outils/tests.sh
       - run: npm ci
+      - name: Contrôle du code de l'appli (rien n'est publié s'il trouve une erreur)
+        run: npm run lint
       - run: npm run build
         env:
           # Facultatif : Settings → Secrets and variables → Actions → Variables → API_URL

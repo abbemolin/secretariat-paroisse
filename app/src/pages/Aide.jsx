@@ -24,6 +24,8 @@ const RUBRIQUES = [
     ['Couleur des boutons', 'Les boutons or créent quelque chose (« + Nouveau… », « Inscrire », « + Événement »). Les boutons bordeaux valident : enregistrer, envoyer, signer.'],
     ['Sans connexion', 'L\'appli continue de marcher avec ce qu\'elle a gardé sur l\'appareil : dossiers, catéchisme, extraits, agenda, annonces, bréviaire, Bible… Un nuage barré apparaît en haut. Les événements de l\'agenda et les annonces peuvent être créés ou modifiés : ils partent tout seuls au retour du réseau (appuyez sur le nuage pour « Envoyer maintenant »). Le courrier demande une connexion.'],
     ['Nouvelle version de l\'appli', 'Quand une mise à jour est publiée, un bandeau « Une nouvelle version de l\'appli est prête » propose « Mettre à jour ». Sinon, la page se recharge d\'elle-même dès que vous n\'êtes plus en train d\'écrire.'],
+    ['Serveur pas à jour (curé, administrateurs)', 'Quand un fichier du serveur a changé et n\'a pas encore été collé dans Apps Script, un bandeau « Le serveur n\'est pas à jour » donne la liste des fichiers à coller. Après le collage et la publication d\'une nouvelle version, « Vérifier à nouveau » le fait disparaître.'],
+    ['Une erreur est survenue', 'Si une page ne peut pas s\'afficher, un message le dit à la place d\'un écran vide : « Recharger l\'appli » suffit le plus souvent. Ce qui était enregistré le reste.'],
     ['Charte de confidentialité', 'Chaque année, chacun accepte la charte avant d\'ouvrir les pages qui contiennent des données personnelles. Les données ne servent qu\'au service de la paroisse et ne sortent pas de l\'appli.']
   ] },
   { titre: 'Ma journée (prêtres)', droit: ['liturgie', 'intentions'], guides: [

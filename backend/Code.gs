@@ -139,6 +139,7 @@ var ROUTES = {
   'dossiers.brouillonCourrier': { fn: function (p, s) { return brouillonCourrierRoute_(p, s); }, droit: 'dossiers' },
   'sauvegardes':           { fn: function (p, s) { return sauvegardesRoute_(p, s); }, droit: 'utilisateurs' },
   'recherche':             { fn: function (p, s) { return rechercheGlobale_(p, s); } },
+  'serveur.version':       { fn: function (p) { return versionServeur_(p); } },
 
   'utilisateurs.liste':    { fn: function (p, s) { return listerUtilisateurs_(p, s); } },
   'utilisateurs.creer':    { fn: function (p, s) { return creerUtilisateur_(p, s); }, droit: 'utilisateurs' },
@@ -489,9 +490,10 @@ function ecrireCacheFeuille_(nom, valeurs) {
   } catch (e) { /* cache plein ou indisponible : sans copie */ }
 }
 /** Lecture sans enregistrement : les feuilles peuvent venir de la copie. */
-var LECTURES_EN_PLUS_ = ['app.init', 'app.demarrage', 'accueil.resume', 'journee.resume', 'intentions.agenda', 'recherche', 'registres', 'statistiques', 'signatures.liste', 'reglages.lire', 'auth.me', 'sacmsg.rapport'];
+var LECTURES_EN_PLUS_ = ['app.init', 'app.demarrage', 'accueil.resume', 'journee.resume', 'intentions.agenda', 'recherche', 'registres', 'statistiques', 'signatures.liste', 'reglages.lire', 'auth.me', 'sacmsg.rapport', 'serveur.version'];
 function estLecture_(action, p) {
   if (p && (p.ecrire || p.inscrire || p.depart)) return false;
+  if (typeof ecritMalgreNom_ === 'function' && ecritMalgreNom_(action, p)) return false;   // Acces.gs : enregistrements au nom de lecture
   return LECTURE_.test(action) || LECTURES_EN_PLUS_.indexOf(action) > -1 || action === 'notifications.prefs';
 }
 var LECTURES_MS_ = {};   // durée de lecture de chaque feuille pendant l'appel (mesure de rapidité)
@@ -691,6 +693,22 @@ function listerJournal_(p) {
 }
 
 // ─────────────────────────────── RÉGLAGES, SIGNATURES, RÉPONSES TYPES ────────
+
+/**
+ * Version de chaque fichier du serveur tel qu'il est collé dans Apps Script.
+ * Chaque fichier modifié dans le dépôt porte à sa dernière ligne « var EMPREINTE_<Nom> = '…' » (écrite par
+ * outils/maj-verification.js). L'appli envoie les noms qu'elle attend et compare : elle affiche les fichiers à coller.
+ */
+function versionServeur_(p) {
+  var g = (function () { return this; })(), r = {};
+  ((p && p.fichiers) || []).slice(0, 200).forEach(function (nom) {
+    nom = String(nom);
+    if (!/^[A-Za-z0-9]{1,40}$/.test(nom)) return;
+    var v = g['EMPREINTE_' + nom];
+    r[nom] = typeof v === 'string' ? v : '';
+  });
+  return r;
+}
 
 function reglages_() {
   var r = {};
@@ -1036,3 +1054,4 @@ function compteurEcran_(cle) {
     messes_jour: jour
   };
 }
+var EMPREINTE_Code = '1d5ba0af4f';   // version de ce fichier, écrite par outils/maj-verification.js : ne pas modifier

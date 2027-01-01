@@ -544,11 +544,6 @@ export default function Sacristie() {
     } catch (e) { dire(e.message, { erreur: true }) } finally { setOccupe(false) }
   }
 
-  // ─── Sans clé ───
-  if (!cle || erreurCle) {
-    return <SansCle message={erreurCle} onCle={(c) => { try { localStorage.setItem(CLE_CLE, c) } catch { /* ignore */ } setErreurCle(''); setCle(c) }} />
-  }
-
   // Rappel : intentions d'hier, ou d'aujourd'hui commencées depuis plus d'une heure, sans « J'ai célébré »
   const nonDeclarees = useMemo(() => {
     const hier = decaler(aujourdhui, -1), mn = maintenant.getHours() * 60 + maintenant.getMinutes()
@@ -569,6 +564,11 @@ export default function Sacristie() {
   const mp = (estAujourdhui && jour.prochaine?.am) || null
   const m = mp || o?.det?.messe
   const horsLigne = etat?.recu && Date.now() - etat.recu > 25 * 60000
+
+  // ─── Sans clé ─── (après tous les « use… » : React exige le même nombre d'appels à chaque affichage)
+  if (!cle || erreurCle) {
+    return <SansCle message={erreurCle} onCle={(c) => { try { localStorage.setItem(CLE_CLE, c) } catch { /* ignore */ } setErreurCle(''); setCle(c) }} />
+  }
 
   return (
     <div onPointerDownCapture={toucher} onPointerUpCapture={pleinEcran} onClickCapture={pleinEcran} style={{ position: 'fixed', inset: 0, background: '#000', overflow: 'hidden', touchAction: 'manipulation', userSelect: 'none' }}>

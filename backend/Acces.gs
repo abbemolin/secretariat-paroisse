@@ -138,6 +138,17 @@ function zoneAction_(action) {
   if (/^contacts\./.test(action)) return 'contacts';
   return null;
 }
+/**
+ * Enregistrements dont le nom ressemble à une lecture (LECTURE_) : ils demandent le droit de modifier.
+ * Catalogue des livres, fraternités (créer, renommer, supprimer, reprendre des onglets), nouveau lien, message dans un fil.
+ */
+function ecritMalgreNom_(action, p) {
+  p = p || {};
+  if (/^(livres\.catalogue|cor\.equipe|cor\.onglets)$/.test(action)) return true;
+  if (/^cor\.(lienChef|lienInscription)$/.test(action)) return !!p.nouveau;
+  if (action === 'cor.fil') return !!p.texte;
+  return false;
+}
 function interdit_(texte) { return erreur_('INTERDIT', texte || 'Vous n\'avez pas accès à cette fonction.'); }
 
 /** Contrôle d'accès d'une action (appelé avant chaque route connectée). */
@@ -166,6 +177,7 @@ function verifierAcces_(action, p, s, route) {
   if (/^intentions\.(liste|agenda|apercu)$/.test(action)) ecrit = false;   // lecture, et ses propres marque-pages : l'accès en lecture suffit
   if (action === 'catechumenat.export') ecrit = false;
   if (action === 'catechumenat.reglages' && (p.ecrire || p.consigne_lettre !== undefined)) ecrit = true;
+  if (ecritMalgreNom_(action, p)) ecrit = true;
   if (zone === 'dossiers') return verifierDossier_(action, p, s, ecrit);
   if (!(ecrit ? peutModifier_ : peutLire_)(s, zone)) {
     throw interdit_(ecrit && peutLire_(s, zone) ? 'Lecture seule : vous ne pouvez pas modifier (' + NOMS_ZONES_[zone] + ').' : 'Vous n\'avez pas accès à cette partie de l\'appli (' + NOMS_ZONES_[zone] + ').');
@@ -200,3 +212,4 @@ function verifierFilAttribue_(action, p, s) {
   if (!fil && action === 'mail.envoyer') return;   // nouveau message
   if (!fil || !filsAttribues_(s)[fil]) throw interdit_('Ce mail ne vous est pas attribué.');
 }
+var EMPREINTE_Acces = '0b49def9ae';   // version de ce fichier, écrite par outils/maj-verification.js : ne pas modifier
