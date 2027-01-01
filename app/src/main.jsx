@@ -13,6 +13,7 @@ import '@fontsource/inter/500.css'
 import '@fontsource/inter/600.css'
 import './index.css'
 import App from './App.jsx'
+import FiletErreur from './FiletErreur.jsx'
 import { appliquerAffichage } from './affichage.js'
 import { chargerCacheLocal } from './api.js'
 
@@ -23,16 +24,20 @@ if (location.hash.startsWith('#/sacristie')) {
   // (sacristie.html : son propre manifeste, installable en appli plein écran)
   import('./sacristie/Sacristie.jsx').then(({ default: Sacristie }) => createRoot(document.getElementById('root')).render(
     <StrictMode>
-      <Sacristie />
+      <FiletErreur sombre rechargeAuto={30}>
+        <Sacristie />
+      </FiletErreur>
     </StrictMode>
   ))
 } else {
   // Les copies gardées sur l'appareil sont lues avant le premier affichage (affichage instantané, hors connexion)
   chargerCacheLocal().finally(() => createRoot(document.getElementById('root')).render(
     <StrictMode>
-      <HashRouter>
-        <App />
-      </HashRouter>
+      <FiletErreur pleinePage>
+        <HashRouter>
+          <App />
+        </HashRouter>
+      </FiletErreur>
     </StrictMode>
   ))
 }

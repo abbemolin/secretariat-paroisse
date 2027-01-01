@@ -674,3 +674,4 @@ function photoDossier_(p) {
   var b = DriveApp.getFileById(ph.fichier).getBlob();
   return { type: b.getContentType(), base64: Utilities.base64Encode(b.getBytes()) };
 }
+var EMPREINTE_Dossiers = '6cc88f1eab';   // version de ce fichier, écrite par outils/maj-verification.js : ne pas modifier

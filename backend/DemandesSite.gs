@@ -212,3 +212,4 @@ function entretienDemandesSite_() {
   });
   if (n) journaliser_(null, 'Demandes du site de plus d\'un an effacées', String(n));
 }
+var EMPREINTE_DemandesSite = '9189dcf939';   // version de ce fichier, écrite par outils/maj-verification.js : ne pas modifier

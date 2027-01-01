@@ -9,7 +9,8 @@ var CLES_FEUILLE = ['ACCUEIL_PREFS', 'AGENDAS', 'CATE', 'CATECHUMENAT', 'CONF', 
   'PROMOTIONS', 'REGLAGES', 'REPONSES', 'SIGNATURES', 'TRI', 'TRI_VUS', 'MODELES', 'REGISTRES',
   'NL_SEMAINES', 'NL_BROUILLONS', 'MARQUES_BIBLE', 'PROPRE_HISTORIQUE', 'RGPD_LISTE',
   'CONTACTS_GROUPES', 'CONTACTS_AUTO', 'CONTACTS_VUS', 'CONTACTS_PAS_DOUBLONS', 'CONTACTS_AUTO_RAPPORT',
-  'LIVRETS', 'LIVRET_CHOIX', 'SITE_INDEX', 'FM_BROUILLONS'];
+  'LIVRETS', 'LIVRET_CHOIX', 'SITE_INDEX', 'FM_BROUILLONS',
+  'ORDO_REGLES', 'ORDO_REGLES_HISTORIQUE'];   // règles de l'ordo : jusqu'à 300 corrections de jours, bien plus que 9 Ko
 var MORCEAU_STOCK = 40000;   // une cellule contient au plus 50 000 caractères
 var STOCKAGE_ = null;
 
@@ -72,3 +73,4 @@ function ecrireStock_(cle, valeur) {
   for (var j = morceaux.length; j < lignes.length; j++) f.getRange(lignes[j], 1, 1, 3).setValues([['', '', '']]);   // morceaux en trop vidés
   stockage_()[cle] = valeur;
 }
+var EMPREINTE_Stockage = '15523fa08e';   // version de ce fichier, écrite par outils/maj-verification.js : ne pas modifier

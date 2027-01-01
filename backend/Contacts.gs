@@ -988,3 +988,4 @@ function contactsRoute_(action, p, s) {
   }
   throw erreur_('ACTION_INCONNUE', 'Action inconnue : ' + action);
 }
+var EMPREINTE_Contacts = 'cf72596c6f';   // version de ce fichier, écrite par outils/maj-verification.js : ne pas modifier

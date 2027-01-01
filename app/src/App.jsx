@@ -6,13 +6,15 @@ import { Home, Mail, CalendarDays, FolderHeart, FolderOpen, Users, Settings, Use
 import { api, ecrireToken, enCache, fournir, lireToken, quandSessionExpire, estDemo, suivreFile, suivreReseau, viderFile, fileAttente } from './api.js'
 import { demarrerActualisation } from './actualisation.js'
 import { derniereMiseAJour, preparerHorsLigne } from './horsligne.js'
-import { Chargement, FournisseurNotif, ROLES, useNotif } from './ui.jsx'
+import { Chargement, FournisseurNotif, ROLES, pluriel, useNotif } from './ui.jsx'
 import { FournisseurLecteur } from './lecteur.jsx'
 import PageNotifications, { Cloche, VoletNotifications, grandEcran, useSuiviNotifications } from './Notifications.jsx'
 import Connexion from './pages/Connexion.jsx'
 import { peutVoir, peutModifier } from './acces.js'
 import { definirTuileLiturgie, lireBarre } from './affichage.js'
 import Accueil from './pages/Accueil.jsx'
+import FiletErreur from './FiletErreur.jsx'
+import { fichiersAColler } from './versionServeur.js'
 import CharteConfidentialite from './CharteConfidentialite.jsx'
 
 // Pages chargées à la demande (ouverture plus légère), puis toutes préchargées en arrière-plan une fois l'appli affichée
@@ -390,6 +392,26 @@ function BandeauVersion() {
   )
 }
 
+/** Curé et administrateurs : les fichiers du serveur qui restent à coller dans Apps Script. */
+function BandeauServeur({ role }) {
+  const concerne = role === 'admin' || role === 'cure'
+  const [fichiers, setFichiers] = useState([])
+  const [ferme, setFerme] = useState(false)
+  const [occupe, setOccupe] = useState(false)
+  const verifier = useCallback(() => { setOccupe(true); return fichiersAColler().then((l) => { if (l) setFichiers(l) }).finally(() => setOccupe(false)) }, [])
+  useEffect(() => { if (concerne) verifier() }, [concerne, verifier])
+  if (!concerne || ferme || !fichiers.length) return null
+  return (
+    <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-or-100 px-4 py-2 text-center text-xs text-nuit-800" role="status">
+      <span><strong>Le serveur n'est pas à jour.</strong> {pluriel(fichiers.length, 'Fichier', 'Fichiers')} à coller dans Apps Script, puis publier une nouvelle version : {fichiers.join(', ')}.</span>
+      <span className="flex gap-2">
+        <button className="rounded bg-nuit px-2 py-0.5 font-semibold text-white hover:bg-nuit-600 disabled:opacity-50" disabled={occupe} onClick={verifier}>{occupe ? 'Vérification…' : 'Vérifier à nouveau'}</button>
+        <button className="rounded px-2 py-0.5 underline hover:bg-white/50" onClick={() => setFerme(true)}>Plus tard</button>
+      </span>
+    </div>
+  )
+}
+
 function Cadre() {
   const { utilisateur, peut, ecrit, deconnecter } = useApp()
   const loc = useLocation()
@@ -458,11 +480,13 @@ function Cadre() {
           <div className="flex items-center">{NOM_TUILE[tuile] && <NavLink to="/" className="rounded-lg p-2 hover:bg-white/10" aria-label="Accueil" title="Accueil"><Home className="h-5 w-5" /></NavLink>}<PastilleReseau /><BoutonRecherche mobile /><Cloche onOuvrir={ouvrirNotifs} ouvert={volet || loc.pathname === '/notifications'} /><NavLink to="/compte" aria-label="Mon compte" title="Mon compte" className="rounded-lg p-2 hover:bg-white/10"><UserCircle className="h-6 w-6" /></NavLink></div>
         </header>
         <BandeauVersion />
+        <BandeauServeur role={utilisateur?.role} />
         {lectureSeule && <div className="bg-nuit-50 px-4 py-1.5 text-center text-xs text-nuit-600">Lecture seule : vous pouvez consulter cette page, mais pas la modifier.</div>}
         {estDemo() && <div className="bg-or-100 px-4 py-1.5 text-center text-xs text-or-600">{({ secretaire: 'Aperçu : vous voyez l\'appli comme une secrétaire. ', cure: 'Aperçu : vous voyez l\'appli comme un prêtre. ', diacre: 'Aperçu : vous voyez l\'appli comme un diacre aux accès ajustés. ' })[new URLSearchParams(location.search).get('role')] || 'Mode démonstration — '}Données fictives, rien n'est enregistré ni envoyé.</div>}
 
         <main className={pleinEcran ? 'min-h-0 flex-1 overflow-hidden pb-16 lg:pb-0' : 'flex-1 overflow-y-auto px-4 pb-24 pt-5 sm:px-6 lg:px-10 lg:pb-10 lg:pt-8'}>
           <div className={pleinEcran ? 'h-full' : 'mx-auto max-w-6xl animate-entree'} key={tuile === 'site' ? 'site' + (pleinEcran ? '-plein' : '') : loc.pathname}>
+            <FiletErreur cle={loc.pathname}>
             <Suspense fallback={<Chargement />}>
             <Routes>
               <Route path="/" element={<Accueil />} />
@@ -512,6 +536,7 @@ function Cadre() {
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
             </Suspense>
+            </FiletErreur>
           </div>
         </main>
 

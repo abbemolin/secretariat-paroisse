@@ -21,9 +21,11 @@ Les utilisateurs (curé, vicaire, secrétaire) ont leur **propre compte dans l'a
 
 | Dossier | Rôle |
 |---|---|
-| `backend/` | Le serveur Apps Script (7 fichiers `.gs` + `appsscript.json`) |
+| `backend/` | Le serveur Apps Script (52 fichiers `.gs` + `appsscript.json`), collés à la main dans l'éditeur |
 | `app/` | L'appli (React), publiée sur GitHub Pages |
-| `formulaires/` | Les 4 formulaires HTML à placer sur croix-glorieuse.org |
+| `formulaires/` | Les pages publiques (formulaires de demande, dépôt de pièces, fiancés, paiement, rendez-vous…), publiées avec l'appli |
+| `espace/` | L'app des paroissiens (publiée depuis `abbemolin/croix-glorieuse-app`) |
+| `outils/`, `tests/` | Vérification des fichiers du serveur et tests (lancés avant chaque mise en ligne) |
 
 ## Ce que fait l'appli
 
@@ -142,6 +144,8 @@ Protection : case de consentement RGPD, champ piège anti-robots, 20 demandes pa
 - **Serveur** : recollez dans l'éditeur Apps Script les fichiers modifiés (en ouvrant **le fichier du même nom** : jamais dans un autre),
   puis **Déployer → Gérer les déploiements → ✏️ → Nouvelle version**. L'URL reste la même (ne faites pas « Nouveau déploiement »).
   Contrôle : fonction `verifierFichiers` (Verification.gs) → « Tout est en place ». Si `FEUILLES` a changé, relancez `installer()`.
+  **Serveur à jour ?** Chaque fichier modifié porte à sa dernière ligne sa version (`var EMPREINTE_… = '…'`, écrite par `node outils/maj-verification.js`).
+  L'appli la compare à ce que le serveur annonce : le curé et les administrateurs voient le bandeau « Le serveur n'est pas à jour » avec les fichiers à coller.
 - **Après l'arrivée de Contacts.gs** (droit d'écrire dans Google Contacts) : dans l'éditeur, sélectionnez la fonction `autoriserContacts`, ▶ Exécuter, acceptez le nouveau droit, puis nouvelle version du déploiement.
 - **Appli** : envoyez sur `main`, GitHub redéploie.
 - **Ajouter une étape, un champ ou un document à un type de dossier** : `app/src/types.js` (un seul endroit).
