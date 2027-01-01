@@ -21,7 +21,7 @@ var FICHIERS_ATTENDUS = {
     'DemandesSite.gs': ['feuilleDemandesSite_', 'entretienDemandesSite_', 215],
     'Diffusion.gs': ['notifsAnnonces_', 'changerAbonnementNewsletter_', 103],
     'Documents.gs': ['racine_', 'deplacerDocument_', 142],
-    'Dossiers.gs': ['anneeScolaire_', 'photoDossier_', 677],
+    'Dossiers.gs': ['anneeScolaire_', 'photoDossier_', 683],
     'Entretien.gs': ['assurerEntretien_', 'sauvegardesRoute_', 102],
     'Espace.gs': ['feuilleEsp_', 'pushEspace_', 953],
     'Extraits.gs': ['feuilleExtraits_', 'supprimerExtrait_', 178],
@@ -49,7 +49,7 @@ var FICHIERS_ATTENDUS = {
     'Recherche.gs': ['rechercheGlobale_', 'ecrirePrefsAccueil_', 107],
     'Registres.gs': ['registreDuType_', 'registresRoute_', 108],
     'RendezVous.gs': ['feuillesRdv_', 'entretienRdv_', 437],
-    'Retraites.gs': ['feuilleRet_', 'mailConfirmationRetraite_', 400],
+    'Retraites.gs': ['feuilleRet_', 'mailConfirmationRetraite_', 420],
     'Rgpd.gs': ['rgpdListe_', 'rgpdRoute_', 160],
     'Sacrements.gs': ['demanderSacrementApp_', 'ecrireCausesDons_', 137],
     'Sacristie.gs': ['actionSacristie_', 'sacristieMois_', 188],
@@ -71,4 +71,4 @@ function verifierFichiers() {
   Logger.log(r);
   return r;
 }
-var EMPREINTE_Verification = 'fcca625e35';   // version de ce fichier, écrite par outils/maj-verification.js : ne pas modifier
+var EMPREINTE_Verification = '49ee40ed40';   // version de ce fichier, écrite par outils/maj-verification.js : ne pas modifier

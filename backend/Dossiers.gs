@@ -95,7 +95,8 @@ function dossierResume_(d) {
     alertes: alertesDossier_(d.type, don.infos || {}),
     photo: (don.photo || {}).mini || '',
     liste: d.type === 'catechumene' ? { prenom_bapteme: (don.infos || {}).prenom_bapteme || '', parrain: (don.infos || {}).parrain_marraine || '', accompagnateur: (don.infos || {}).accompagnateurs || '',
-      lieu: [(don.infos || {}).lieu_celebration, (don.infos || {}).commune_celebration].filter(String).join(', ') } : undefined,
+      lieu: [(don.infos || {}).lieu_celebration, (don.infos || {}).commune_celebration].filter(String).join(', ') }
+      : d.type === 'confirmand' ? { parrain: (don.infos || {}).parrain_marraine || '' } : undefined,   // vue d'ensemble des confirmands
     preparation: (don.infos || {}).preparation === 'Autre école' ? ((don.infos || {}).ecole_autre || 'Autre école') : ((don.infos || {}).preparation || '')
   };
 }
@@ -130,9 +131,12 @@ function listerDossiers_(p, s) {
   if (ds.some(function (x) { return TYPES_LIES_COR.indexOf(x.type) > -1; })) { try { frat = fraternitesDesDossiers_(); } catch (e) { frat = {}; } }
   var apps = null;
   if (ds.some(function (x) { return x.type === 'catechumene'; })) { try { apps = etatsAppEspaces_(); } catch (e) { apps = null; } }
+  var rets = {};   // vue d'ensemble des adultes : inscription à une retraite
+  if (ds.some(function (x) { return TYPES_LIES_COR.indexOf(x.type) > -1; })) { try { rets = retraitesDesDossiers_(); } catch (e) { rets = {}; } }
   return ds.sort(function (a, b) { return String(b.maj_le).localeCompare(String(a.maj_le)); }).map(function (d) {
     var r = dossierResume_(d);
     if (frat[d.id]) r.fraternite = frat[d.id];
+    if (rets[d.id]) r.retraite = rets[d.id];
     if (apps && d.type === 'catechumene') r.app = apps[d.id] || { etat: 'aucun' };
     return r;
   });
@@ -242,7 +246,9 @@ function modifierDossier_(p, s) {
     var d = trouverDossier_(p.id);
     var don = json2_(d.donnees, {});
     var avant = { date: d.date_celebration, lieu: (don.infos || {}).lieu_celebration, etat: d.etat, resp: d.responsable };
-    var etapesAvant = don.etapes || {};
+    // Copie : avec p.modifs, don.etapes est modifié sur place ; sans copie, aucune étape ne paraissait « nouvellement franchie »
+    var etapesAvant = {};
+    Object.keys(don.etapes || {}).forEach(function (k) { etapesAvant[k] = { fait: !!(don.etapes[k] && don.etapes[k].fait) }; });
 
     // p.modifs : modifications champ par champ ({ infos: { cle: valeur | null }, etapes, documents, rencontres, etat, responsable, date_celebration }).
     // Seul ce que l'utilisateur a changé est écrit : ce que les fiancés (ou un collègue) ont modifié entre-temps n'est pas effacé.
@@ -674,4 +680,4 @@ function photoDossier_(p) {
   var b = DriveApp.getFileById(ph.fichier).getBlob();
   return { type: b.getContentType(), base64: Utilities.base64Encode(b.getBytes()) };
 }
-var EMPREINTE_Dossiers = '6cc88f1eab';   // version de ce fichier, écrite par outils/maj-verification.js : ne pas modifier
+var EMPREINTE_Dossiers = 'd9c636f5b3';   // version de ce fichier, écrite par outils/maj-verification.js : ne pas modifier

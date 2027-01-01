@@ -467,7 +467,7 @@ export async function demoApi(action, p) {
     case 'agenda.creer': { const e = { ...p, id: 'e' + Date.now(), recurrent: false, dossier: '' }; etat.evenements.push(e); return e }
     case 'agenda.modifier': { const e = etat.evenements.find((x) => x.id === p.id); Object.assign(e, p); if (e.dossier) etat.dossiers.find((d) => d.id === e.dossier).date_celebration = p.debut; return e }
     case 'agenda.supprimer': { const e = etat.evenements.find((x) => x.id === p.id); if (e?.dossier) etat.dossiers.find((d) => d.id === e.dossier).date_celebration = ''; etat.evenements = etat.evenements.filter((x) => x.id !== p.id); return true }
-    case 'dossiers.liste': return etat.dossiers.map((d, k) => ({ ...resume(d), fraternite: fratDemo(d.id) || undefined, app: d.type === 'catechumene' ? { etat: ['installee', 'ouverte', 'jamais', 'aucun'][k % 4], installee_le: k % 4 ? '' : new Date().toISOString(), vu_le: k % 4 < 2 ? new Date().toISOString() : '' } : undefined })).sort((a, b) => b.maj_le.localeCompare(a.maj_le))
+    case 'dossiers.liste': return etat.dossiers.map((d, k) => ({ ...resume(d), fraternite: fratDemo(d.id) || undefined, retraite: ['catechumene', 'confirmand'].includes(d.type) && k % 3 === 0 ? { id: 'r2', date: '2027-03-06' } : undefined, app: d.type === 'catechumene' ? { etat: ['installee', 'ouverte', 'jamais', 'aucun'][k % 4], installee_le: k % 4 ? '' : new Date().toISOString(), vu_le: k % 4 < 2 ? new Date().toISOString() : '' } : undefined })).sort((a, b) => b.maj_le.localeCompare(a.maj_le))
     case 'dossiers.lire': { const d = complet(etat.dossiers.find((x) => x.id === p.id)); return { ...d, fraternite: fratDemo(d.id) } }
     case 'dossiers.importerCatechumenes': {
       const trouve = (x) => etat.dossiers.find((d) => d.type === 'catechumene' && String(d.infos.nom || '').toLowerCase() === String(x.nom).toLowerCase() && String(d.infos.prenoms || '').split(' ')[0].toLowerCase() === String(x.prenoms).split(' ')[0].toLowerCase())
@@ -581,8 +581,9 @@ export async function demoApi(action, p) {
     case 'dossiers.modifier': {
       const d = etat.dossiers.find((x) => x.id === p.id)
       const avant = d.date_celebration
-      const { modifs: _modifs, ...entier } = p   // la démonstration applique les objets complets
+      const { modifs, ...entier } = p   // la démonstration applique les objets complets, sinon les modifications champ par champ
       Object.assign(d, entier, { maj_le: new Date().toISOString() })
+      if (modifs && !('etapes' in entier) && !('documents' in entier) && !('infos' in entier)) for (const k of ['infos', 'etapes', 'documents']) for (const [c, v] of Object.entries(modifs[k] || {})) { d[k] ||= {}; if (v === null) delete d[k][c]; else d[k][c] = v }
       if (d.date_celebration !== avant) {
         etat.evenements = etat.evenements.filter((e) => e.dossier !== d.id)
         if (d.date_celebration && d.etat !== 'annule') { const e = { id: 'e' + Date.now(), titre: TITRES[d.type], lieu: d.infos.lieu_celebration || '', description: '', journee: false, debut: d.date_celebration, fin: new Date(new Date(d.date_celebration).getTime() + 3600000).toISOString(), recurrent: false, dossier: d.id }; etat.evenements.push(e); d.evenement_id = e.id }

@@ -93,6 +93,25 @@ function signerDossierRet_(rid, did) {
 
 // ─── Administration (appli) ───
 
+/**
+ * Retraite à laquelle chaque dossier est inscrit (inscription non annulée) : { idDossier: { id, date } }.
+ * S'il y en a plusieurs, la plus récente. Sert à la vue d'ensemble des catéchumènes et des confirmands.
+ */
+function retraitesDesDossiers_() {
+  var base = db_();
+  if (!base.getSheetByName('Retraites') || !base.getSheetByName('RetraitesInscrits')) return {};
+  var dates = {}, res = {};
+  lignes_('Retraites').forEach(function (r) { dates[r.id] = String(r.date_debut || '').slice(0, 10); });
+  lignes_('RetraitesInscrits').forEach(function (x) {
+    if (x.statut === 'annule' || dates[x.retraite_id] === undefined) return;
+    json2_(x.participants, []).forEach(function (pa) {
+      if (!pa || !pa.dossier_id) return;
+      var date = dates[x.retraite_id];
+      if (!res[pa.dossier_id] || date > res[pa.dossier_id].date) res[pa.dossier_id] = { id: x.retraite_id, date: date };
+    });
+  });
+  return res;
+}
 function inscritsRet_(rid) { return lignes_('RetraitesInscrits').filter(function (x) { return x.retraite_id === rid; }); }
 function resumeRetraite_(r, inscrits) {
   var actives = inscrits.filter(function (x) { return x.statut !== 'annule'; });
@@ -398,3 +417,4 @@ function mailConfirmationRetraite_(r, x, modif) {
   GmailApp.sendEmail(x.contact_email, (modif ? 'Inscription modifiée – ' : 'Inscription reçue – ') + titreRetraite_(r), corpsTexte_(t, 'paroisse', boutons),
     { name: opts.name, from: opts.from, htmlBody: corpsHtml_(t, 'paroisse', boutons) });
 }
+var EMPREINTE_Retraites = 'a88be9187a';   // version de ce fichier, écrite par outils/maj-verification.js : ne pas modifier

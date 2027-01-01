@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Plus, Search, FolderHeart, Loader2, Globe, Printer, CalendarCheck, ScrollText, Send, Download, BellRing, HeartHandshake, FileSpreadsheet, CheckSquare, FileSignature } from 'lucide-react'
+import { LayoutGrid, List, Plus, Search, FolderHeart, Loader2, Globe, Printer, CalendarCheck, ScrollText, Send, Download, BellRing, HeartHandshake, FileSpreadsheet, CheckSquare, FileSignature } from 'lucide-react'
 import { Redaction } from './Courrier.jsx'
 import ChoixFraternite from './ChoixFraternite.jsx'
 import { api, precharger } from '../api.js'
@@ -9,6 +9,7 @@ import { useApp } from '../App.jsx'
 import { TYPES, ORDRE_TYPES, ETATS, prochaineEtape, documentsManquants, PAR_ANNEE, anneeSacrements, etapesDe, documentsDe, libelleAnnee, TITRES_COLLECTIFS, anneeScolaireActuelle, estOptionnel, ALERTES, choixAnnees, choixAnneesScolaires } from '../types.js'
 import { Chargement, Erreur, Modale, Vide, useCharger, enSuppression, Aide, useNotif, imprimerHtml, dateCourte, initiales, versLocal, jourLong, heure, COULEURS_STATUT, nb, MenuPlusActions } from '../ui.jsx'
 import { useSelection, BoutonSelection, BarreSelection, MenuAction, useActionGroupee, texteRapport } from '../selection.jsx'
+import VueEnsemble from '../adultes/VueEnsemble.jsx'
 
 export default function Dossiers() {
   const nav = useNavigate()
@@ -38,7 +39,9 @@ export default function Dossiers() {
     (!parAnnee || !annee || (annee === 'aucune' ? !anneeSacrements(d) : anneeSacrements(d) === annee)) &&
     (!texte || `${d.nom} ${d.email} ${d.telephone}`.toLowerCase().includes(texte.toLowerCase())))
   const compte = (t) => tous.filter((d) => d.type === t && (etat === 'tous' || d.etat === etat)).length
-  const changer = (p) => setParams(Object.fromEntries(Object.entries({ type, etat, annee, ...p }).filter(([, v]) => v)))
+  // Confirmands : « Liste » ou « Vue d'ensemble » (tableau de suivi) ; changer de sorte de dossier revient à la liste
+  const vueEnsemble = type === 'confirmand' && params.get('vue') === 'ensemble'
+  const changer = (p) => setParams(Object.fromEntries(Object.entries({ type, etat, annee, vue: p.type === undefined || p.type === type ? params.get('vue') || '' : '', ...p }).filter(([, v]) => v)))
 
   return (
     <>
@@ -75,6 +78,14 @@ export default function Dossiers() {
           </button>
         ))}
       </div>
+      {type === 'confirmand' && (
+        <div className="mb-3 flex gap-1.5">
+          {[['', 'Liste', List], ['ensemble', 'Vue d\'ensemble', LayoutGrid]].map(([k, nom, Icone]) => (
+            <button key={k} onClick={() => changer({ vue: k })} className={`pastille gap-1 border px-3 py-1.5 text-sm ${(vueEnsemble ? 'ensemble' : '') === k ? 'border-nuit bg-nuit text-white' : 'border-nuit-100 bg-white text-nuit-600'}`}><Icone className="h-3.5 w-3.5" />{nom}</button>
+          ))}
+        </div>
+      )}
+      {vueEnsemble ? <div className="mb-16 sm:mb-0"><VueEnsemble type="confirmand" /></div> : <>
       {parAnnee && data && (() => {
         const base = tous.filter((d) => d.type === type && (etat === 'tous' || d.etat === etat))
         const annees = [...new Set(base.map(anneeSacrements).filter(Boolean))].sort()
@@ -132,6 +143,7 @@ export default function Dossiers() {
           )}
         </div>
       )}
+      </>}
       <BarreSelection s={s} tous={liste.map((d) => d.id)}
         raccourcis={[['Avec des documents manquants', liste.filter((d) => d.etat === 'ouvert' && documentsManquants(d.type, d.documents, d).length).map((d) => d.id)],
           ...(placable ? [['Sans fraternité', liste.filter((d) => !d.fraternite?.equipe || d.fraternite?.ancien).map((d) => d.id)]] : [])]}>
