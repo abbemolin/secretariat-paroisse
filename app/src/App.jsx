@@ -2,12 +2,13 @@ import { Suspense, createContext, lazy, useCallback, useContext, useEffect, useS
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { BoutonRecherche } from './pages/RechercheGlobale.jsx'
 import { CalendarClock, Hourglass, Globe, FileText, PanelTop, Images, Send, Recycle, Headphones, Menu as IconeMenu } from 'lucide-react'
-import { Home, Mail, CalendarDays, FolderHeart, FolderOpen, Users, Settings, UserCircle, LogOut, Bell, CloudOff, RefreshCw, ScrollText, GraduationCap, HeartHandshake, Mountain, Flame, BookOpen, BookMarked, BarChart3, LifeBuoy, MoreHorizontal, X, Megaphone, CalendarRange, Newspaper, ChevronDown, Church, BookOpenText, Sun, Cross, BookHeart, Smartphone, Sparkles, ClipboardList, Contact, Music } from 'lucide-react'
+import { Home, Mail, CalendarDays, FolderHeart, FolderOpen, Users, Settings, UserCircle, LogOut, CloudOff, RefreshCw, ScrollText, GraduationCap, HeartHandshake, Mountain, Flame, BookOpen, BookMarked, BarChart3, LifeBuoy, MoreHorizontal, X, Megaphone, CalendarRange, Newspaper, ChevronDown, Church, BookOpenText, Sun, Cross, BookHeart, Smartphone, Sparkles, ClipboardList, Contact, Music } from 'lucide-react'
 import { api, ecrireToken, enCache, fournir, lireToken, quandSessionExpire, estDemo, suivreFile, suivreReseau, viderFile, fileAttente } from './api.js'
 import { demarrerActualisation } from './actualisation.js'
 import { derniereMiseAJour, preparerHorsLigne } from './horsligne.js'
-import { Chargement, FournisseurNotif, ROLES, dateRelative, useNotif } from './ui.jsx'
+import { Chargement, FournisseurNotif, ROLES, useNotif } from './ui.jsx'
 import { FournisseurLecteur } from './lecteur.jsx'
+import PageNotifications, { Cloche, VoletNotifications, grandEcran, useSuiviNotifications } from './Notifications.jsx'
 import Connexion from './pages/Connexion.jsx'
 import { peutVoir, peutModifier } from './acces.js'
 import { definirTuileLiturgie, lireBarre } from './affichage.js'
@@ -377,60 +378,6 @@ function PastilleReseau({ haut }) {
   )
 }
 
-function Cloche() {
-  const { nonLues, majDonnees } = useApp()
-  const [ouvert, setOuvert] = useState(false)
-  const [liste, setListe] = useState(null)
-  const nav = useNavigate()
-  // « Ma journée » : ouvrir la cloche depuis « À traiter »
-  useEffect(() => {
-    const f = async () => { setOuvert(true); setListe(await api('notifications.liste', { limite: 20 }).catch(() => [])) }
-    window.addEventListener('ouvrir-cloche', f); return () => window.removeEventListener('ouvrir-cloche', f)
-  }, [])
-  useEffect(() => {
-    const t = setInterval(() => api('notifications.liste', { nonLues: true, limite: 50 }).then((l) => majDonnees({ nonLues: l.length })).catch(() => {}), 120000)
-    return () => clearInterval(t)
-  }, [majDonnees])
-  async function ouvrir() {
-    setOuvert(!ouvert)
-    if (!ouvert) setListe(await api('notifications.liste', { limite: 20 }).catch(() => []))
-  }
-  async function aller(n) {
-    setOuvert(false)
-    if (!n.lu) { api('notifications.lues', { ids: [n.id] }).catch(() => {}); majDonnees({ nonLues: Math.max(0, nonLues - 1) }) }
-    if (n.lien) nav(n.lien.replace(/^#/, ''))
-  }
-  return (
-    <div className="relative">
-      <button onClick={ouvrir} className="relative rounded-lg p-2 text-current hover:bg-white/10" aria-label="Notifications">
-        <Bell className="h-5 w-5" />
-        {nonLues > 0 && <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-or px-1 text-[10px] font-bold text-white">{nonLues}</span>}
-      </button>
-      {ouvert && (
-        <>
-          <div className="fixed inset-0 z-40" onClick={() => setOuvert(false)} />
-          <div className="carte absolute right-0 z-50 mt-2 w-80 max-w-[90vw] overflow-hidden text-nuit-800">
-            <div className="flex items-center justify-between border-b border-nuit-50 px-4 py-2.5">
-              <span className="font-titre text-lg font-semibold">Notifications</span>
-              {nonLues > 0 && <button className="text-xs text-or-600 hover:underline" onClick={() => { api('notifications.lues', {}); majDonnees({ nonLues: 0 }); setListe((l) => l?.map((n) => ({ ...n, lu: true }))) }}>Tout marquer lu</button>}
-            </div>
-            <div className="max-h-96 overflow-y-auto">
-              {!liste ? <Chargement /> : !liste.length ? <p className="p-4 text-sm text-nuit-600/70">Aucune notification.</p> : liste.map((n) => (
-                <button key={n.id} onClick={() => aller(n)} className={`block w-full border-b border-nuit-50 px-4 py-2.5 text-left text-sm hover:bg-nuit-50/60 ${n.lu ? 'opacity-60' : ''}`}>
-                  <div className="flex items-start gap-2">{!n.lu && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-or" />}
-                    <div className="min-w-0 flex-1"><div className="font-medium">{n.titre}</div><div className="truncate text-xs text-nuit-600/70">{n.texte}</div></div>
-                    <span className="shrink-0 text-xs text-nuit-600/75">{dateRelative(n.date)}</span></div>
-                </button>
-              ))}
-            </div>
-          </div>
-        </>
-      )}
-    </div>
-  )
-}
-
-/** Nouvelle version de l'appli prête : proposer de recharger tout de suite. */
 function BandeauVersion() {
   const [prete, setPrete] = useState(false)
   useEffect(() => { const f = () => setPrete(true); window.addEventListener('nouvelle-version', f); return () => window.removeEventListener('nouvelle-version', f) }, [])
@@ -468,6 +415,16 @@ function Cadre() {
   // Secrétariat : « Accueil » puis 3 rubriques choisies dans Mon compte ; dans une tuile, le menu de la tuile
   const bas = NOM_TUILE[tuile] ? aplatir(menu).filter((m) => m.bas) : [MENU[0], ...barreChoisie(peut, choixBarre)]
   const pleinEcran = /^\/site\/(page|article|bloc)\/|^\/site\/accueil/.test(loc.pathname)   // éditeur du site : toute la largeur
+  // Notifications : volet à droite sur ordinateur, page sur téléphone (une seule cloche active, un seul compteur)
+  const [volet, setVolet] = useState(false)
+  useSuiviNotifications()
+  const ouvrirNotifs = useCallback(() => {
+    if (loc.pathname === '/notifications') { if (!grandEcran()) { if (loc.key !== 'default') nav(-1); else nav('/') } return }
+    if (grandEcran()) setVolet((v) => !v); else nav('/notifications')
+  }, [loc.pathname, loc.key, nav])
+  useEffect(() => { window.addEventListener('ouvrir-cloche', ouvrirNotifs); return () => window.removeEventListener('ouvrir-cloche', ouvrirNotifs) }, [ouvrirNotifs])
+  useEffect(() => { setVolet(false) }, [loc.pathname])
+  const fermerVolet = useCallback(() => setVolet(false), [])
   if (loc.pathname === '/tuiles') return <Navigate to="/" replace />   // ancien écran des tuiles : fusionné avec l'accueil
   return (
     <FournisseurLecteur>
@@ -489,7 +446,7 @@ function Cadre() {
               <div className="min-w-0 leading-tight"><div className="line-clamp-2 break-words" title={utilisateur.nom}>{utilisateur.nom}</div><div className="text-xs text-white/50">{ROLES[utilisateur.role]}</div></div>
             </NavLink>
             <PastilleReseau haut />
-            <Cloche />
+            <Cloche onOuvrir={ouvrirNotifs} ouvert={volet || loc.pathname === '/notifications'} />
           </div>
           <button onClick={deconnecter} className="mt-1 flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm text-white/60 hover:bg-white/5 hover:text-white"><LogOut className="h-4 w-4" />Se déconnecter</button>
         </div>
@@ -498,7 +455,7 @@ function Cadre() {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex items-center justify-between bg-nuit px-4 py-2.5 text-white lg:hidden" style={{ paddingTop: 'max(0.6rem, env(safe-area-inset-top))' }}>
           <div className="flex min-w-0 items-center gap-2"><img src="./logo-128.png" alt="" className="h-8 w-8 rounded-full" /><span className="truncate font-titre text-lg font-semibold">{NOM_TUILE[tuile] || 'La Croix glorieuse'}</span></div>
-          <div className="flex items-center">{NOM_TUILE[tuile] && <NavLink to="/" className="rounded-lg p-2 hover:bg-white/10" aria-label="Accueil" title="Accueil"><Home className="h-5 w-5" /></NavLink>}<PastilleReseau /><BoutonRecherche mobile /><Cloche /><NavLink to="/compte" aria-label="Mon compte" title="Mon compte" className="rounded-lg p-2 hover:bg-white/10"><UserCircle className="h-6 w-6" /></NavLink></div>
+          <div className="flex items-center">{NOM_TUILE[tuile] && <NavLink to="/" className="rounded-lg p-2 hover:bg-white/10" aria-label="Accueil" title="Accueil"><Home className="h-5 w-5" /></NavLink>}<PastilleReseau /><BoutonRecherche mobile /><Cloche onOuvrir={ouvrirNotifs} ouvert={volet || loc.pathname === '/notifications'} /><NavLink to="/compte" aria-label="Mon compte" title="Mon compte" className="rounded-lg p-2 hover:bg-white/10"><UserCircle className="h-6 w-6" /></NavLink></div>
         </header>
         <BandeauVersion />
         {lectureSeule && <div className="bg-nuit-50 px-4 py-1.5 text-center text-xs text-nuit-600">Lecture seule : vous pouvez consulter cette page, mais pas la modifier.</div>}
@@ -551,6 +508,7 @@ function Cadre() {
               <Route path="/livret" element={<Navigate to={'/partitions' + loc.search} replace />} />
               <Route path="/aide" element={<Aide />} />
               <Route path="/compte" element={<Compte />} />
+              <Route path="/notifications" element={<PageNotifications />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
             </Suspense>
@@ -565,6 +523,7 @@ function Cadre() {
             : <button onClick={() => setPlus(true)} className="flex flex-1 flex-col items-center gap-0.5 py-2 text-xs text-nuit-600/80"><MoreHorizontal className="h-5 w-5" />Plus</button>}
         </nav>
         {plus && <MenuPlus menu={menu} bas={bas} onFermer={() => setPlus(false)} />}
+        {volet && <VoletNotifications onFermer={fermerVolet} />}
       </div>
     </div>
     </FournisseurLecteur>

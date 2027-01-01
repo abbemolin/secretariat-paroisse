@@ -312,6 +312,7 @@ export async function demoApi(action, p) {
     }
     case 'notifications.liste': return etat.notifications.filter((n) => !p.nonLues || !n.lu).slice(0, p.limite || 50)
     case 'notifications.lues': etat.notifications.forEach((n) => { if (!p.ids || p.ids.includes(n.id)) n.lu = true }); return true
+    case 'notifications.supprimer': { const avant = etat.notifications.length; etat.notifications = etat.notifications.filter((n) => (p.ids?.length ? !p.ids.includes(n.id) : !p.toutes)); return avant - etat.notifications.length }
     case 'utilisateurs.liste': return etat.utilisateurs.map(pub)
     case 'utilisateurs.creer': { const u = { id: 'u' + Date.now(), ...p, actif: true, derniere_connexion: '' }; delete u.motdepasse; etat.utilisateurs.push(u); return pub(u) }
     case 'utilisateurs.modifier': { const u = etat.utilisateurs.find((x) => x.id === p.id); Object.assign(u, p); delete u.motdepasse; return pub(u) }
