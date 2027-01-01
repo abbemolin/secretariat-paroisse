@@ -87,6 +87,7 @@ function doPost(e) {
     if (/^public\.fiances/.test(action)) return json_({ ok: true, data: actionFiancesPublic_(action, p) });
     if (action === 'public.surPlace') return json_({ ok: true, data: infosSurPlacePublic_(p) });
     if (action === 'public.fonctions') return json_({ ok: true, data: fonctionsApp_() });
+    if (action === 'public.version') return json_({ ok: true, data: versionServeur_(p) });   // contrôle après l'envoi du serveur par GitHub (versions des fichiers, rien de privé)
     if (/^par\./.test(action)) return json_({ ok: true, data: actionParrain_(action, p) });
     if (/^rej\./.test(action)) return json_({ ok: true, data: actionRejoindre_(action, p) });
     if (/^chef\./.test(action)) return json_({ ok: true, data: actionChef_(action, p) });
@@ -1054,4 +1055,4 @@ function compteurEcran_(cle) {
     messes_jour: jour
   };
 }
-var EMPREINTE_Code = '1d5ba0af4f';   // version de ce fichier, écrite par outils/maj-verification.js : ne pas modifier
+var EMPREINTE_Code = 'dc667eabb9';   // version de ce fichier, écrite par outils/maj-verification.js : ne pas modifier

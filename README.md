@@ -146,9 +146,41 @@ Protection : case de consentement RGPD, champ piège anti-robots, 20 demandes pa
   Contrôle : fonction `verifierFichiers` (Verification.gs) → « Tout est en place ». Si `FEUILLES` a changé, relancez `installer()`.
   **Serveur à jour ?** Chaque fichier modifié porte à sa dernière ligne sa version (`var EMPREINTE_… = '…'`, écrite par `node outils/maj-verification.js`).
   L'appli la compare à ce que le serveur annonce : le curé et les administrateurs voient le bandeau « Le serveur n'est pas à jour » avec les fichiers à coller.
+- **Serveur envoyé par GitHub** (`.github/workflows/serveur.yml`, en service dès que le secret `CLASPRC_JSON` existe) : à chaque fusion sur `main`
+  qui touche à `backend/`, GitHub télécharge ce qui est dans Apps Script, le compare au dépôt, envoie tous les fichiers, publie une nouvelle version
+  sur le même déploiement, puis contrôle le serveur en ligne. Voir « Envoi du serveur par GitHub » ci-dessous. Le collage à la main reste possible.
 - **Après l'arrivée de Contacts.gs** (droit d'écrire dans Google Contacts) : dans l'éditeur, sélectionnez la fonction `autoriserContacts`, ▶ Exécuter, acceptez le nouveau droit, puis nouvelle version du déploiement.
 - **Appli** : envoyez sur `main`, GitHub redéploie.
 - **Ajouter une étape, un champ ou un document à un type de dossier** : `app/src/types.js` (un seul endroit).
+
+## Envoi du serveur par GitHub
+
+**Ce que fait GitHub à chaque envoi** (onglet Actions → « Envoyer le serveur vers Apps Script ») :
+1. lance les tests ; vérifie que l'autorisation est bien celle de `saintlouisenville67@gmail.com` (le serveur tourne au nom de ce compte) ;
+2. télécharge les fichiers présents dans Apps Script et les compare au dépôt. **Refus** si un fichier a un contenu que le dépôt n'a jamais eu
+   (modifié dans l'éditeur), si un fichier n'existe que dans l'éditeur, ou si les autorisations (`appsscript.json`) changent : rien n'est écrasé ;
+3. refuse aussi près de la limite de 200 versions de Google (avertissement à partir de 160) ;
+4. envoie les fichiers, publie une nouvelle version sur le déploiement existant (même adresse `/exec`) ;
+5. contrôle en ligne : le serveur répond, lit sa base, et chaque fichier suivi est dans la version attendue (`public.version`) ;
+6. si l'envoi ou le contrôle échoue : remet les fichiers d'avant et la version d'avant.
+
+**À la main** : Actions → « Envoyer le serveur vers Apps Script » → *Run workflow* → `verifier` (ne change rien : compte, accès, comparaison,
+nombre de versions) ou `envoyer`. La case « Remplacer aussi un fichier modifié dans l'éditeur » passe outre le refus du point 2 (pas pour les autorisations).
+
+**Mise en service (une fois)**
+1. Avec le compte de la paroisse : <https://script.google.com/home/usersettings> → « API Google Apps Script » → activée.
+2. Sur un ordinateur où Node.js est installé : `npx @google/clasp@3.4.1 login`. Le navigateur s'ouvre : choisir **saintlouisenville67@gmail.com**, autoriser.
+   Le fichier `.clasprc.json` est créé dans le dossier personnel (`C:\Users\<nom>\.clasprc.json` sous Windows, `~/.clasprc.json` sinon).
+3. GitHub → dépôt → Settings → Secrets and variables → Actions → *New repository secret* : nom `CLASPRC_JSON`, valeur = tout le contenu de ce fichier.
+   Puis supprimer le fichier de l'ordinateur. Ce contenu est une clé : ne la coller nulle part ailleurs (ni dans une conversation).
+4. Actions → « Envoyer le serveur vers Apps Script » → *Run workflow* → `verifier`. Si tout est vert : `envoyer`.
+
+**À savoir**
+- La clé permet de gérer les projets Apps Script du compte (et donc le code qui tourne avec ses droits). Pour la retirer :
+  <https://myaccount.google.com/permissions> → « clasp » → Supprimer l'accès, et supprimer le secret dans GitHub.
+- Google garde 200 versions par projet : de temps en temps, éditeur Apps Script → Historique du projet → « Supprimer des versions de manière groupée ».
+- Un changement d'autorisations (`oauthScopes`) se fait toujours à la main dans l'éditeur (Google demande l'accord du compte), puis on relance l'envoi.
+- Ne plus modifier le serveur dans l'éditeur : l'envoi suivant le refuserait (ou, forcé, l'effacerait).
 
 ## Bon à savoir
 
